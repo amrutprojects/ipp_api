@@ -61,7 +61,8 @@ export const cmsApi = new Api('CMS: landing page');
 const COURSE =
   'Course { id, title, short_title, description, icon, tags[], registration_open, display_order, is_active, updated_at }';
 const FAQ = 'Faq { id, question, answer, answer_kind, display_order, is_active, updated_at }';
-const LANDING = 'Landing { content, defaults, logo: { mime_type, size_bytes, version, path } | null, updated_at, updated_by }';
+const LANDING =
+  'Landing { content, defaults, portal_links: { register_url, login_url }, logo: { mime_type, size_bytes, version, path } | null, updated_at, updated_by }';
 
 cmsApi.get(
   '/manage/cms/landing',

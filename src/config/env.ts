@@ -2,6 +2,7 @@ import path from 'node:path';
 import dotenv from 'dotenv';
 import { z } from 'zod';
 import { linkProblems } from './link';
+import { portalLinks } from './portal-links';
 
 /* The project folder (src/config or dist/config is two levels below it). */
 export const projectRoot = path.resolve(__dirname, '..', '..');
@@ -14,6 +15,11 @@ dotenv.config({ path: path.join(projectRoot, NODE_ENV === 'test' ? '.env.test' :
 const blank = <T extends z.ZodTypeAny>(schema: T) => z.preprocess((v) => (v === '' ? undefined : v), schema);
 const flag = (fallback: boolean) =>
   z.preprocess((v) => (v === undefined || v === '' ? fallback : v === true || v === 'true' || v === '1'), z.boolean());
+const webAddress = (name: string) =>
+  z
+    .string()
+    .url(`${name} must be a web address`)
+    .refine((v) => /^https?:\/\//i.test(v), `${name} must start with https:// or http://`);
 const key32 = (name: string) =>
   z.string().refine((v) => Buffer.from(v, 'base64').length === 32, `${name} must be 32 random bytes, base64-encoded`);
 
@@ -25,6 +31,12 @@ const schema = z.object({
   CORS_ORIGINS: z.string().default('http://localhost:5176'),
   /* The portal's address, for links in e-mails. */
   PORTAL_URL: z.string().url().default('http://localhost:5176'),
+  /*
+   * The portal's registration and login pages, where the landing page's buttons lead while Manage → CMS leaves them empty
+   * (config/portal-links.ts). Empty = PORTAL_URL + /register and + /login.
+   */
+  PORTAL_REGISTER_URL: blank(webAddress('PORTAL_REGISTER_URL').optional()),
+  PORTAL_LOGIN_URL: blank(webAddress('PORTAL_LOGIN_URL').optional()),
   /* Reverse proxies in front of the server (for the client's IP address). */
   TRUST_PROXY: z.coerce.number().int().min(0).default(1),
   APP_TIMEZONE: z.string().default('Asia/Kolkata'),
@@ -131,6 +143,7 @@ export const env = {
   isProduction: raw.NODE_ENV === 'production',
   isTest: raw.NODE_ENV === 'test',
   isLocal: raw.NODE_ENV === 'development' || raw.NODE_ENV === 'test',
+  portalLinks: portalLinks(raw),
   corsOrigins: raw.CORS_ORIGINS.split(',')
     .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean),

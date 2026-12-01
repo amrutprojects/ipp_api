@@ -98,7 +98,6 @@ const webAddress = (label: string) =>
     .trim()
     .max(500, `${label} must be at most 500 characters`)
     .refine((v) => v === '' || isWebAddress(v), `${label} must be a full address starting with https://`);
-const requiredAddress = (label: string) => webAddress(label).refine((v) => v !== '', `${label} is required`);
 
 const cta = z
   .object({
@@ -120,8 +119,9 @@ const head = { enabled: on, eyebrow: t(80), title: t(160), subtitle: t(400) };
 export const contentShape = {
   seo: z.object({ title: t(160), description: t(320), keywords: t(600) }),
   links: z.object({
-    register_url: requiredAddress('Registration page'),
-    login_url: requiredAddress('Login page'),
+    /* Empty = the server's page (PORTAL_REGISTER_URL / PORTAL_LOGIN_URL, else PORTAL_URL + /register, /login). */
+    register_url: webAddress('Registration page'),
+    login_url: webAddress('Login page'),
     /* Where the landing page itself is published (the panel's Preview button). */
     landing_url: webAddress('Landing page address'),
   }),

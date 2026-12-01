@@ -16,9 +16,10 @@ export const DEFAULT_CONTENT: LandingContent = {
     keywords:
       '3 Month Internship Program, Free Skill Development Training Maharashtra, Free Technical Training, AI ML Training, Data Science Training, Full Stack Development Training, Python Internship, Java Internship, .NET Internship, MERN Stack Internship, Software Testing Training, Cyber Security Training, Placement Assistance Maharashtra',
   },
+  /* Empty = the server's own registration and login pages (config/portal-links.ts), so a test server leads to itself. */
   links: {
-    register_url: 'https://ipp.sumago.ai/register',
-    login_url: 'https://ipp.sumago.ai/login',
+    register_url: '',
+    login_url: '',
     landing_url: '',
   },
   branding: {

@@ -1,4 +1,8 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { env, projectRoot } from '../../src/config/env';
+import { portalLinks } from '../../src/config/portal-links';
 import { pool } from '../../src/db/pool';
 import { VIEW_ONLY } from '../../src/http/auth';
 import { cmsApis } from '../../src/modules/cms';
@@ -50,6 +54,15 @@ const course = (title: string, over: object = {}) =>
 const faq = (question: string, over: object = {}) =>
   post(admin, '/cms/faqs', { question, answer: `Answer to ${question}`, ...over });
 const landing = () => request('get', '/landing');
+/* A document as the public page gets it: an empty registration or login page is the server's. */
+const shown = (content: typeof DEFAULT_CONTENT) => ({
+  ...content,
+  links: {
+    ...content.links,
+    register_url: content.links.register_url || env.portalLinks.register_url,
+    login_url: content.links.login_url || env.portalLinks.login_url,
+  },
+});
 
 describe('who may call what', () => {
   it('has exactly these endpoints', () => {
@@ -87,7 +100,7 @@ describe('the public landing page', () => {
     expect(res.status).toBe(200);
     expect(res.headers['access-control-allow-origin']).toBe('*');
     expect(res.headers['cache-control']).toBe('public, max-age=60');
-    expect(res.body.data).toEqual({ content: DEFAULT_CONTENT, courses: [], faqs: [], logo: null, updated_at: null });
+    expect(res.body.data).toEqual({ content: shown(DEFAULT_CONTENT), courses: [], faqs: [], logo: null, updated_at: null });
   });
 
   it('shows only the active courses and FAQs, in order', async () => {
@@ -122,7 +135,7 @@ describe('the page document', () => {
     expect(res.body.message).toBe('Landing page saved');
     expect(res.body.data).toMatchObject({ content, defaults: DEFAULT_CONTENT, logo: null, updated_by: admin.name });
 
-    expect((await landing()).body.data.content).toEqual(content);
+    expect((await landing()).body.data.content).toEqual(shown(content));
     expect((await get(viewer, '/cms/landing')).body.data.content).toEqual(content);
     expect(await audits('edp.cms.%')).toEqual([
       expect.objectContaining({ action: 'edp.cms.landing.update', resource: 'cms', resource_id: 'landing', actor_id: admin.id }),
@@ -142,7 +155,7 @@ describe('the page document', () => {
       'body.content.final_cta.primary.url': 'Link is required',
       'body.content.benefits.items.0.icon': 'Choose an icon from the list',
     });
-    expect((await landing()).body.data.content).toEqual(DEFAULT_CONTENT);
+    expect((await landing()).body.data.content).toEqual(shown(DEFAULT_CONTENT));
   });
 
   it('reads a stored part that no longer passes as its default, keeping the other parts', async () => {
@@ -150,11 +163,67 @@ describe('the page document', () => {
     await pool.query(`INSERT INTO cms_documents (key, value) VALUES ('landing', $1)`, [JSON.stringify(stored)]);
     const { content } = (await landing()).body.data;
     expect(content.hero).toEqual(DEFAULT_CONTENT.hero);
-    expect(content.links).toEqual(DEFAULT_CONTENT.links);
+    expect(content.links).toEqual(shown(DEFAULT_CONTENT).links);
     expect(content).not.toHaveProperty('extra');
 
     await pool.query(`UPDATE cms_documents SET value = $1`, [JSON.stringify({ hero: { title_line1: 'Kept' } })]);
     expect((await landing()).body.data.content.hero).toEqual({ ...DEFAULT_CONTENT.hero, title_line1: 'Kept' });
+  });
+});
+
+describe('the registration and login pages', () => {
+  it('come from PORTAL_REGISTER_URL and PORTAL_LOGIN_URL, else from PORTAL_URL', () => {
+    expect(portalLinks({ PORTAL_URL: 'https://testipp.example.test/' })).toEqual({
+      register_url: 'https://testipp.example.test/register',
+      login_url: 'https://testipp.example.test/login',
+    });
+    expect(
+      portalLinks({
+        PORTAL_URL: 'https://testipp.example.test',
+        PORTAL_REGISTER_URL: 'https://apply.example.test/sign-up',
+        PORTAL_LOGIN_URL: 'https://apply.example.test/sign-in',
+      }),
+    ).toEqual({ register_url: 'https://apply.example.test/sign-up', login_url: 'https://apply.example.test/sign-in' });
+  });
+
+  it("are the server's own while the CMS leaves them empty, and an address saved in the CMS wins", async () => {
+    expect((await landing()).body.data.content.links).toEqual({ ...env.portalLinks, landing_url: '' });
+    const panel = (await get(viewer, '/cms/landing')).body.data;
+    expect(panel.content.links).toEqual({ register_url: '', login_url: '', landing_url: '' });
+    expect(panel.portal_links).toEqual(env.portalLinks);
+
+    const content = clone(DEFAULT_CONTENT);
+    content.links.register_url = 'https://apply.example.test/register';
+    expect((await put(admin, '/cms/landing', { content })).status).toBe(200);
+    expect((await landing()).body.data.content.links).toEqual({
+      register_url: 'https://apply.example.test/register',
+      login_url: env.portalLinks.login_url,
+      landing_url: '',
+    });
+  });
+
+  it('replace {register_url} and {login_url} in the answers the page shows, not in the panel', async () => {
+    await faq('Where?', { answer: 'Register at {register_url}, then log in at {login_url}.' });
+    expect((await landing()).body.data.faqs[0].answer).toBe(
+      `Register at ${env.portalLinks.register_url}, then log in at ${env.portalLinks.login_url}.`,
+    );
+    expect((await get(viewer, '/cms/faqs')).body.data[0].answer).toBe('Register at {register_url}, then log in at {login_url}.');
+  });
+
+  it('migration 0014 gives the two starting answers the tokens, leaving an edited answer alone', async () => {
+    await pool.query(
+      `INSERT INTO cms_faqs (question, answer, answer_kind, display_order) VALUES
+         ('Where can I register?', 'Register on the official portal: https://ipp.sumago.ai/register', 'TEXT', 10),
+         ('How can I access my account?', 'Log in to your account at: https://ipp.sumago.ai/login', 'TEXT', 20),
+         ('Edited?', 'Our own words: https://ipp.sumago.ai/register', 'TEXT', 30)`,
+    );
+    await pool.query(fs.readFileSync(path.join(projectRoot, 'src/db/migrations/0014_landing_link_tokens.sql'), 'utf8'));
+    const { rows } = await pool.query<{ answer: string }>('SELECT answer FROM cms_faqs ORDER BY display_order');
+    expect(rows.map((r) => r.answer)).toEqual([
+      'Register on the official portal: {register_url}',
+      'Log in to your account at: {login_url}',
+      'Our own words: https://ipp.sumago.ai/register',
+    ]);
   });
 });
 

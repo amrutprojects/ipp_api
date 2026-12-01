@@ -1,3 +1,5 @@
+import { env } from '../../config/env';
+import type { PortalLinks } from '../../config/portal-links';
 import { one, rows, transaction, type Db } from '../../db/pool';
 import { AppError } from '../../http/errors';
 import { ORDER_MAX } from '../../program/constants';
@@ -93,6 +95,20 @@ function assertAnswer(kind: FaqRow['answer_kind'], answer: string): void {
   if (kind === 'TEXT' && !answer.trim()) throw AppError.validation([{ field: 'body.answer', message: 'Answer is required' }]);
 }
 
+/*
+ * The page's links as the page uses them: a registration or login page Manage → CMS leaves empty is this server's
+ * (PORTAL_REGISTER_URL / PORTAL_LOGIN_URL, else PORTAL_URL + /register, /login: config/portal-links.ts).
+ */
+export const pageLinks = (links: LandingContent['links'], server: PortalLinks = env.portalLinks): LandingContent['links'] => ({
+  ...links,
+  register_url: links.register_url || server.register_url,
+  login_url: links.login_url || server.login_url,
+});
+
+/* {register_url} and {login_url} in a written answer become those pages, so an answer names the server it is shown on. */
+export const answerWithLinks = (answer: string, links: PortalLinks): string =>
+  answer.split('{register_url}').join(links.register_url).split('{login_url}').join(links.login_url);
+
 const COURSE_TITLE = { uq_cms_courses_title: 'A course with this title already exists' };
 const FAQ_QUESTION = { uq_cms_faqs_question: 'This question is already in the list' };
 
@@ -113,10 +129,12 @@ export const cmsService = {
       ),
       logoMeta(),
     ]);
+    const content = readContent(page?.value);
+    const links = pageLinks(content.links);
     return {
-      content: readContent(page?.value),
+      content: { ...content, links },
       courses,
-      faqs,
+      faqs: faqs.map((f) => ({ ...f, answer: answerWithLinks(f.answer, links) })),
       logo: logo ? { path: LOGO_PATH, version: logo.version } : null,
       updated_at: page?.updated_at ?? null,
     };
@@ -136,6 +154,8 @@ export const cmsService = {
     return {
       content: readContent(page?.value),
       defaults: DEFAULT_CONTENT,
+      /* What an empty registration or login page leads to on this server. */
+      portal_links: env.portalLinks,
       logo: logo ? { ...logo, path: LOGO_PATH } : null,
       updated_at: page?.updated_at ?? null,
       updated_by: page?.updated_by ?? null,

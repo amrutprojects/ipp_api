@@ -78,7 +78,9 @@ Students who were further than the Divisional Officer before the link existed ar
 ## Deploy
 
 1. PostgreSQL role and database; `.env` with `NODE_ENV=production`, `PORTAL_URL` and `CORS_ORIGINS` of the portal's domain, real secrets,
-   SMS and SMTP settings, storage. `TRUST_PROXY` = the number of reverse proxies in front.
+   SMS and SMTP settings, storage. `TRUST_PROXY` = the number of reverse proxies in front. The landing page's Register and Login buttons
+   lead to `PORTAL_REGISTER_URL` and `PORTAL_LOGIN_URL` (empty = `PORTAL_URL` + `/register`, `/login`), unless Manage → CMS → Site &
+   links sets its own addresses; `{register_url}` and `{login_url}` in an FAQ answer become the same pages.
 2. `npm ci && npm run build && npm run db:migrate:prod && npm run db:seed:prod`
 3. Run `node dist/server.js` under a process manager (PM2, systemd). It starts only when no migration is pending and stops cleanly on SIGTERM.
 4. nginx: proxy `/api/` to the port, `client_max_body_size 120m` (videos up to 50 MB), `proxy_read_timeout 300s` for ZIP downloads,
