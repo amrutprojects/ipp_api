@@ -1,8 +1,12 @@
+import { Readable } from 'node:stream';
 import { Api } from '../../http/api';
 import { panelOf } from '../../http/auth';
 import { created, ok } from '../../http/respond';
+import { XLSX_MIME } from '../../lib/xlsx';
+import { batchExport } from './batch-export.service';
 import { batchListQuery, batchParams, batchRunBody, createBatchBody, updateBatchBody } from './batches.schemas';
 import { batch, createBatch, endBatch, listBatches, startBatch, updateBatch } from './batches.service';
+import { disposition, send } from './files.service';
 
 export const batchesApi = new Api('Panel: batches');
 const api = batchesApi;
@@ -40,6 +44,22 @@ api.get(
   '/manage/batches/:id',
   { auth: 'panel', summary: 'One batch with its students', returns: 'BatchDetail', params: batchParams, notFound: NOT_FOUND },
   async ({ res, params }) => ok(res, await batch(params.id)),
+);
+
+api.get(
+  '/manage/batches/:id/export.xlsx',
+  {
+    auth: 'panel',
+    summary:
+      'The batch as an Excel workbook: its saved details, then one row per student with each registration field (every active one, and a switched-off one a student of the batch answered) and Yes / No for each document',
+    file: XLSX_MIME,
+    params: batchParams,
+    notFound: NOT_FOUND,
+  },
+  async ({ res, params }) => {
+    const { fileName, data } = await batchExport(params.id);
+    await send(res, Readable.from(data), XLSX_MIME, disposition('attachment', fileName));
+  },
 );
 
 api.patch(

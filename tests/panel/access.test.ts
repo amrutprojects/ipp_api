@@ -34,6 +34,7 @@ const ENDPOINTS: [method: string, path: string, auth: 'public' | 'panel' | 'admi
   ['get', '/manage/batches', 'panel'],
   ['post', '/manage/batches', 'admin'],
   ['get', '/manage/batches/:id', 'panel'],
+  ['get', '/manage/batches/:id/export.xlsx', 'panel'],
   ['patch', '/manage/batches/:id', 'admin'],
   ['post', '/manage/batches/:id/start', 'admin'],
   ['post', '/manage/batches/:id/end', 'admin'],
@@ -70,10 +71,10 @@ beforeAll(async () => {
 afterAll(closeDatabase);
 
 describe('who may call the panel', () => {
-  it('has the 46 endpoints of the panel, each with its guard', () => {
+  it('has the 47 endpoints of the panel, each with its guard', () => {
     const sorted = (list: string[][]) => list.map((e) => e.join(' ')).sort();
     expect(sorted(declared().map((e) => [e.method, e.path, e.auth]))).toEqual(sorted(ENDPOINTS));
-    expect(ENDPOINTS).toHaveLength(46);
+    expect(ENDPOINTS).toHaveLength(47);
   });
 
   it.each(ENDPOINTS.filter(([, , auth]) => auth !== 'public'))('%s %s needs a panel session', async (method, path) => {

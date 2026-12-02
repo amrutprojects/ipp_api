@@ -37,7 +37,7 @@ const fileLabel = (program: Program, code: string) =>
     .replace(/^_+|_+$/g, '') || code;
 
 /* A name in Content-Disposition: an ASCII one for old clients, and the exact one (RFC 6266 / 5987). */
-function disposition(kind: 'inline' | 'attachment', name: string): string {
+export function disposition(kind: 'inline' | 'attachment', name: string): string {
   const exact = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
   return `${kind}; filename="${name.replace(/[^A-Za-z0-9._-]/g, '_')}"; filename*=UTF-8''${exact}`;
 }
@@ -46,7 +46,7 @@ function disposition(kind: 'inline' | 'attachment', name: string): string {
  * Sends a file: never cached, never sniffed, and, opened on its own, not allowed to run or load anything. A file that breaks
  * off while it is sent breaks the answer off too, so it is never taken for a whole one; a client that has gone closes it.
  */
-async function send(res: Response, body: Readable, mime: string, contentDisposition: string): Promise<void> {
+export async function send(res: Response, body: Readable, mime: string, contentDisposition: string): Promise<void> {
   res.setHeader('Content-Type', mime);
   res.setHeader('Content-Disposition', contentDisposition);
   res.setHeader('Cache-Control', 'private, no-store');
