@@ -4,7 +4,12 @@ import { one, rows, type Db } from '../../db/pool';
  * The messages to Sarthi (table link_outbox). One is added in the transaction of the change it tells of, so either both are
  * kept or neither is; the worker sends it later (worker.ts).
  */
-export type MessageKind = 'BATCH' | 'BATCH_UPDATE' | 'RESUBMIT' | 'UPDATE';
+export type MessageKind = 'BATCH' | 'BATCH_UPDATE' | StudentKind | 'TRANSFER';
+/*
+ * Of one student: RESUBMIT = sent again after the correction; UPDATE = corrected where the form is now; SUBMIT = added to a
+ * batch that was already sent (Add Candidates); CLEAR = their approval history was cleared; TRANSFER = moved to another batch.
+ */
+export type StudentKind = 'RESUBMIT' | 'UPDATE' | 'SUBMIT' | 'CLEAR';
 export type MessageStatus = 'PENDING' | 'SENT' | 'FAILED';
 
 export interface OutboxRow {
@@ -13,6 +18,8 @@ export interface OutboxRow {
   kind: MessageKind;
   batch_id: string;
   application_id: string | null;
+  /* TRANSFER: the batch the student left. */
+  from_batch_id: string | null;
   status: MessageStatus;
   attempts: number;
 }
@@ -31,10 +38,10 @@ export async function enqueueBatch(db: Db, kind: 'BATCH' | 'BATCH_UPDATE', batch
 }
 
 /*
- * A student of a batch: sent again after the correction (RESUBMIT), or corrected where the form is now (UPDATE). Nothing for
- * a form that is in no batch, or finally approved. The rows of the applications are locked by the caller.
+ * A student of a batch (StudentKind), queued under the batch they are in now. Nothing for a form that is in no batch, or
+ * finally approved. The rows of the applications are locked by the caller.
  */
-export async function enqueueApplications(db: Db, kind: 'RESUBMIT' | 'UPDATE', applicationIds: string[]): Promise<void> {
+export async function enqueueApplications(db: Db, kind: StudentKind, applicationIds: string[]): Promise<void> {
   const list = await rows<{ id: string; batch_id: string }>(
     `SELECT id, batch_id FROM applications
      WHERE id = ANY($1::uuid[]) AND batch_id IS NOT NULL AND approval_stage IS DISTINCT FROM 'APPROVED' ORDER BY id`,
@@ -50,6 +57,19 @@ export async function enqueueApplications(db: Db, kind: 'RESUBMIT' | 'UPDATE', a
   );
 }
 
+/*
+ * A student moved from one batch to another (Change Batch): queued under the new batch, after which every later message of the
+ * student is too. The student's row is locked by the caller.
+ */
+export async function enqueueTransfer(db: Db, applicationId: string, fromBatchId: string, toBatchId: string): Promise<void> {
+  await lockBatches(db, [fromBatchId, toBatchId]);
+  await db.query(`INSERT INTO link_outbox (kind, batch_id, application_id, from_batch_id) VALUES ('TRANSFER', $1, $2, $3)`, [
+    toBatchId,
+    applicationId,
+    fromBatchId,
+  ]);
+}
+
 /* Batches nothing was ever sent of (made by an older server): queued once. */
 export async function enqueueMissingBatches(db: Db): Promise<number> {
   const { rowCount } = await db.query(
@@ -63,13 +83,21 @@ export async function enqueueMissingBatches(db: Db): Promise<number> {
   return rowCount ?? 0;
 }
 
-/* The first message of each batch that is not sent: what comes after it waits. Those that may be tried now, in order. */
+/*
+ * The first message of each batch that is not sent: what comes after it waits. A student's message also waits for every earlier
+ * one of the same student that is not sent, in any batch: a student moved to another batch (TRANSFER) is never told of in the new
+ * batch before what was queued for them in the old one. Every wait is for an earlier seq, so nothing waits in a circle. Those
+ * that may be tried now, in order.
+ */
 export const dueMessages = (db: Db, now: Date, limit = 50): Promise<OutboxRow[]> =>
   rows<OutboxRow>(
-    `SELECT seq, id, kind, batch_id, application_id, status, attempts FROM (
+    `SELECT seq, id, kind, batch_id, application_id, from_batch_id, status, attempts FROM (
        SELECT DISTINCT ON (batch_id) * FROM link_outbox WHERE status <> 'SENT' ORDER BY batch_id, seq
      ) head
-     WHERE status = 'PENDING' AND next_attempt_at <= $1 ORDER BY seq LIMIT $2`,
+     WHERE status = 'PENDING' AND next_attempt_at <= $1
+       AND (head.application_id IS NULL OR NOT EXISTS (
+         SELECT 1 FROM link_outbox o WHERE o.application_id = head.application_id AND o.status <> 'SENT' AND o.seq < head.seq))
+     ORDER BY seq LIMIT $2`,
     [now, limit],
     db,
   );

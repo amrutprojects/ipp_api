@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { one, pool } from '../../src/db/pool';
+import { loadProgram } from '../../src/program/masters';
 import { closeDatabase, resetDatabase } from '../helpers/db';
 import {
   activeDocuments,
@@ -10,10 +11,11 @@ import {
   makeCentre,
   makePanelUser,
   optionId,
+  request,
   type TestApplication,
   type TestPanelUser,
 } from '../helpers/factory';
-import { applicationRow, audits, detailsOf, fieldsOf, get, post, put, setStage, UNKNOWN_ID } from './helpers';
+import { applicationRow, audits, detailsOf, fieldsOf, get, patch, post, put, setStage, UNKNOWN_ID } from './helpers';
 
 afterAll(closeDatabase);
 
@@ -108,7 +110,14 @@ describe('counts, filters and the list', () => {
     await pool.query(`UPDATE program_options SET is_active = false WHERE kind = 'CASTE' AND code = 'SAR03'`);
     await pool.query(`UPDATE districts SET is_active = false WHERE code = 'AKO'`);
     const data = (await get('/manage/filters', viewer.token)).body.data;
-    expect(Object.keys(data).sort()).toEqual(['categories', 'centres', 'districts', 'stages', 'technologies']);
+    expect(Object.keys(data).sort()).toEqual(['categories', 'centres', 'districts', 'follow_ups', 'stages', 'technologies']);
+    /* The follow-up statuses of Masters → Dropdown lists → Follow-up status, in order. */
+    expect(data.follow_ups).toEqual([
+      { code: 'PENDING', label: 'Pending follow-up' },
+      { code: 'CALLED', label: 'Follow-up call' },
+      { code: 'SECOND_CALL', label: 'Second follow-up' },
+      { code: 'FORM_FILLED', label: 'Form filled' },
+    ]);
     /* The technologies by name, in their order. */
     expect(data.technologies[0]).toEqual({
       id: await optionId('TECHNOLOGY', 'T01'),
@@ -219,6 +228,11 @@ describe('counts, filters and the list', () => {
         register_id: null,
         batch: null,
         reason_required: false,
+        /* Submitted, never decided: nothing to clear, in no batch. */
+        actions: {
+          clear_history: { allowed: false, reason: 'There is no approval or rejection history to clear.' },
+          change_batch: { allowed: false, reason: 'This application is not in a batch.' },
+        },
       },
     });
     expect(row.registration_id).toMatch(/^IPP-\d{6}$/);
@@ -370,6 +384,40 @@ describe('counts, filters and the list', () => {
     ).toHaveLength(10);
   });
 
+  it('filters by the day the account was created (India time), both days included', async () => {
+    const T = viewer.token;
+    /* 1 Dec 23:30 and 2 Dec 00:15 in India are both 1 Dec in UTC; 3 Dec 23:59 India is 3 Dec. */
+    const at = async (s: { id: string }, isoUtc: string) =>
+      pool.query(`UPDATE student_accounts SET created_at = $2 WHERE id = $1`, [s.id, isoUtc]);
+    /* Everyone else long before. */
+    await pool.query(`UPDATE student_accounts SET created_at = '2026-01-10T06:00:00Z'`);
+    await at(pending, '2026-12-01T18:00:00Z');
+    await at(verified, '2026-12-01T18:45:00Z');
+    await at(submitted.student, '2026-12-03T18:29:00Z');
+    expect(await ids(T, '?created_from=2026-12-01&created_to=2026-12-01')).toEqual([pending.id]);
+    expect(await ids(T, '?created_from=2026-12-02&created_to=2026-12-02')).toEqual([verified.id]);
+    expect(await ids(T, '?created_from=2026-12-01&created_to=2026-12-03')).toEqual(sorted(pending, verified, submitted.student));
+    expect(await ids(T, '?created_from=2026-12-04')).toEqual([]);
+    /* One side only. */
+    expect(await ids(T, '?created_from=2026-12-02')).toEqual(sorted(verified, submitted.student));
+    expect(await ids(T, '?created_to=2026-11-30')).toHaveLength(7);
+    expect(await ids(T, '?created_to=2026-12-01')).toHaveLength(8);
+    /* With the other filters. */
+    expect(await ids(T, `?created_from=2026-12-01&created_to=2026-12-03&district_id=${await districtId('PUN')}`)).toEqual([
+      submitted.student.id,
+    ]);
+    /* Blank is the same as none. */
+    expect(await ids(T, '?created_from=&created_to=')).toHaveLength(10);
+    /* Wrong dates, and an end before the start. */
+    expect(detailsOf(await list(T, '?created_from=2026-02-30&created_to=x'))).toEqual([
+      { field: 'query.created_from', message: 'Enter a valid start date' },
+      { field: 'query.created_to', message: 'Enter a valid end date' },
+    ]);
+    expect(detailsOf(await list(T, '?created_from=2026-12-03&created_to=2026-12-01'))).toEqual([
+      { field: 'query.created_to', message: 'End date must be on or after the start date' },
+    ]);
+  });
+
   it('searches name, email, mobile and registration ID; wildcards are literal', async () => {
     const T = viewer.token;
     expect(await ids(T, '?search=pending@')).toEqual([pending.id]);
@@ -390,7 +438,7 @@ describe('counts, filters and the list', () => {
   it('refuses wrong filters with the field that is wrong', async () => {
     const bad = await list(
       viewer.token,
-      '?mobile=abc&district_id=x&caste_id=x&technology_id=x&centre_id=x&documents=MAYBE&final=x&stage=x&application_stage=SUBMITTED&follow_up=x&approval=x&page=0&limit=101&sortBy=email',
+      '?mobile=abc&district_id=x&caste_id=x&technology_id=x&centre_id=x&documents=MAYBE&final=x&stage=x&application_stage=SUBMITTED&follow_up=x-y&approval=x&page=0&limit=101&sortBy=email',
     );
     expect(bad.status).toBe(422);
     expect(fieldsOf(bad)).toEqual(
@@ -502,6 +550,8 @@ describe('GET /manage/applicants/:id', () => {
         'returned',
         'approval',
         'history',
+        'active_rejection',
+        'history_clears',
       ].sort(),
     );
     expect(d.account).toEqual({
@@ -753,13 +803,16 @@ describe('follow-ups', () => {
   });
 
   it('check the status and the note', async () => {
-    expect(detailsOf(await post(url(), admin.token, { status: 'MAYBE', note: 'x'.repeat(1001) }))).toEqual([
+    expect(detailsOf(await post(url(), admin.token, { status: '', note: 'x'.repeat(1001) }))).toEqual([
       { field: 'body.status', message: 'Choose a follow-up status' },
       { field: 'body.note', message: 'Note must be at most 1000 characters' },
     ]);
-    expect(detailsOf(await post(url(), admin.token, {}))).toEqual([
-      { field: 'body.status', message: 'Choose a follow-up status' },
-    ]);
+    for (const body of [{}, { status: 7 }, { status: 'x'.repeat(21) }, { status: 'MAYBE' }, { status: 'pending' }])
+      expect([body, detailsOf(await post(url(), admin.token, body))]).toEqual([
+        body,
+        [{ field: 'body.status', message: 'Choose a follow-up status' }],
+      ]);
+    expect(await audits('edp.follow_up.create')).toEqual([]);
     expect(detailsOf(await post(url(), admin.token, { status: 'CALLED', note: 'a\u0000b' }))).toEqual([
       { field: 'body.note', message: 'Note contains characters that cannot be saved' },
     ]);
@@ -790,5 +843,149 @@ describe('follow-ups', () => {
     expect((await get(url(), admin.token)).body.data).toEqual([
       expect.objectContaining({ status: 'FORM_FILLED', note: 'Done', by: gone.name }),
     ]);
+  });
+});
+
+describe('follow-up statuses: the list "Follow-up status" of Masters → Dropdown lists', () => {
+  let admin: TestPanelUser;
+  let viewer: TestPanelUser;
+  let student: { id: string };
+  beforeEach(async () => {
+    await resetDatabase();
+    admin = await makePanelUser('ADMIN');
+    viewer = await makePanelUser('VIEWER');
+    student = await makeAccount();
+  });
+  const MASTER = '/manage/masters/FOLLOW_UP_STATUS';
+  const codes = async () => ((await get('/manage/follow-up-statuses', viewer.token)).body.data as { code: string }[]).map((s) => s.code);
+  const entry = async (code: string) =>
+    ((await get(`${MASTER}?limit=100`, admin.token)).body.data as { id: string; code: string; in_use: boolean }[]).find(
+      (o) => o.code === code,
+    )!;
+  const record = (status: string) => post(`/manage/applicants/${student.id}/follow-ups`, admin.token, { status });
+  const history = async () => (await get(`/manage/applicants/${student.id}/follow-ups`, admin.token)).body.data;
+  const filterCodes = async () =>
+    ((await get('/manage/filters', viewer.token)).body.data.follow_ups as { code: string }[]).map((s) => s.code);
+  const followUpCounts = async () => (await get('/manage/summary', viewer.token)).body.data.follow_ups;
+
+  it('are the four of the program at first, in order; a list of the panel, never offered to students', async () => {
+    const res = await get('/manage/follow-up-statuses', viewer.token);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([
+      { code: 'PENDING', label: 'Pending follow-up' },
+      { code: 'CALLED', label: 'Follow-up call' },
+      { code: 'SECOND_CALL', label: 'Second follow-up' },
+      { code: 'FORM_FILLED', label: 'Form filled' },
+    ]);
+    expect((await get('/manage/follow-up-statuses')).status).toBe(401);
+    const lists = (await get('/manage/masters', viewer.token)).body.data as { kind: string }[];
+    expect(lists.find((k) => k.kind === 'FOLLOW_UP_STATUS')).toEqual({
+      kind: 'FOLLOW_UP_STATUS',
+      name: 'Follow-up status',
+      count: 4,
+      active: 4,
+      can_add: true,
+      can_delete: true,
+      stored_as: 'code',
+    });
+    expect((await entry('PENDING')).in_use).toBe(false);
+    expect((await loadProgram()).kinds()).not.toContain('FOLLOW_UP_STATUS');
+  });
+
+  it('one added to the list gets a code of its own (never given again) and can be recorded, filtered and counted', async () => {
+    const added = await post(MASTER, admin.token, { name_en: 'Not reachable', order: 25 });
+    expect(added.status).toBe(201);
+    expect(added.body.data).toMatchObject({ code: 'FU1', value: 'FU1', name_en: 'Not reachable', order: 25, is_active: true, in_use: false });
+    expect(await codes()).toEqual(['PENDING', 'CALLED', 'FU1', 'SECOND_CALL', 'FORM_FILLED']);
+    const saved = await record('FU1');
+    expect(saved.status).toBe(201);
+    expect(saved.body.data[0]).toMatchObject({ status: 'FU1', status_label: 'Not reachable' });
+    expect((await entry('FU1')).in_use).toBe(true);
+    const listed = await get('/manage/applicants?follow_up=FU1', viewer.token);
+    expect((listed.body.data as Row[]).map((r) => [r.id, (r.follow_up as { status_label: string }).status_label])).toEqual([
+      [student.id, 'Not reachable'],
+    ]);
+    expect(await filterCodes()).toEqual(['PENDING', 'CALLED', 'FU1', 'SECOND_CALL', 'FORM_FILLED']);
+    expect(await followUpCounts()).toEqual({ NONE: 0, PENDING: 0, CALLED: 0, FU1: 1, SECOND_CALL: 0, FORM_FILLED: 0 });
+    /* A deleted code is never given again. */
+    const second = (await post(MASTER, admin.token, { name_en: 'Call back later' })).body.data;
+    expect(second.code).toBe('FU2');
+    expect((await request('delete', `${MASTER}/${second.id}`, admin.token)).status).toBe(200);
+    expect((await post(MASTER, admin.token, { name_en: 'Wrong number' })).body.data.code).toBe('FU3');
+    /* Only an admin changes the list. */
+    expect((await post(MASTER, viewer.token, { name_en: 'Busy' })).status).toBe(403);
+  });
+
+  it('a new name shows everywhere; switched off or deleted it is no longer offered, and kept where it was recorded', async () => {
+    await record('CALLED');
+    const called = await entry('CALLED');
+    expect(called.in_use).toBe(true);
+    expect((await patch(`${MASTER}/${called.id}`, admin.token, { name_en: 'First call done' })).status).toBe(200);
+    expect((await history())[0]).toMatchObject({ status: 'CALLED', status_label: 'First call done' });
+    expect(((await get('/manage/applicants', viewer.token)).body.data[0] as Row).follow_up).toMatchObject({
+      status: 'CALLED',
+      status_label: 'First call done',
+    });
+    expect((await get('/manage/follow-up-statuses', viewer.token)).body.data[1]).toEqual({ code: 'CALLED', label: 'First call done' });
+
+    /* Switched off: not offered, not accepted; still a choice of the filter and counted. */
+    await patch(`${MASTER}/${called.id}`, admin.token, { is_active: false });
+    expect(await codes()).toEqual(['PENDING', 'SECOND_CALL', 'FORM_FILLED']);
+    expect(detailsOf(await record('CALLED'))).toEqual([{ field: 'body.status', message: 'Choose a follow-up status' }]);
+    expect(await filterCodes()).toContain('CALLED');
+    expect(await ids(viewer.token, '?follow_up=CALLED')).toEqual([student.id]);
+
+    /* Deleted: not a choice of the filter any more; the follow-up still shows its name, and the student is still counted. */
+    expect((await request('delete', `${MASTER}/${called.id}`, admin.token)).status).toBe(200);
+    expect(await filterCodes()).toEqual(['PENDING', 'SECOND_CALL', 'FORM_FILLED']);
+    expect((await history())[0]).toMatchObject({ status: 'CALLED', status_label: 'First call done' });
+    expect(await followUpCounts()).toEqual({ NONE: 0, PENDING: 0, CALLED: 1, SECOND_CALL: 0, FORM_FILLED: 0 });
+
+    /* With none switched on, nothing can be recorded. */
+    await pool.query(`UPDATE program_options SET is_active = false WHERE kind = 'FOLLOW_UP_STATUS'`);
+    expect(await codes()).toEqual([]);
+    expect(detailsOf(await record('PENDING'))).toEqual([{ field: 'body.status', message: 'Choose a follow-up status' }]);
+  });
+});
+
+describe('sorting the list', () => {
+  let viewer: TestPanelUser;
+  const made: Record<string, string> = {};
+  beforeAll(async () => {
+    await resetDatabase();
+    viewer = await makePanelUser('VIEWER');
+    /* Created on these days; two of the same name. */
+    for (const [key, first, last, day] of [
+      ['chetan', 'chetan', 'Kale', '2026-01-01'],
+      ['asha', 'Asha', 'Patil', '2026-02-01'],
+      ['bhavesh', 'Bhavesh', 'More', '2026-03-01'],
+      ['asha2', 'Asha', 'Patil', '2026-04-01'],
+    ]) {
+      made[key] = (await makeAccount({ first_name: first, last_name: last })).id;
+      await pool.query(`UPDATE student_accounts SET created_at = $2 WHERE id = $1`, [made[key], `${day}T06:00:00Z`]);
+    }
+  });
+  const order = async (query: string) => {
+    const res = await list(viewer.token, query);
+    expect([query, res.status]).toEqual([query, 200]);
+    const byId = Object.fromEntries(Object.entries(made).map(([k, v]) => [v, k]));
+    return (res.body.data as Row[]).map((r) => byId[r.id]);
+  };
+
+  it('by name A–Z or Z–A (capitals or not; the same names newest first), or by the day the account was created', async () => {
+    expect(await order('?sortBy=name&sortOrder=asc')).toEqual(['asha2', 'asha', 'bhavesh', 'chetan']);
+    expect(await order('?sortBy=name&sortOrder=desc')).toEqual(['chetan', 'bhavesh', 'asha2', 'asha']);
+    expect(await order('?sortBy=createdAt&sortOrder=asc')).toEqual(['chetan', 'asha', 'bhavesh', 'asha2']);
+    expect(await order('?sortBy=createdAt&sortOrder=desc')).toEqual(['asha2', 'bhavesh', 'asha', 'chetan']);
+    /* Newest first unless asked. */
+    expect(await order('')).toEqual(['asha2', 'bhavesh', 'asha', 'chetan']);
+    expect(await order('?sortBy=name')).toEqual(['chetan', 'bhavesh', 'asha2', 'asha']);
+  });
+
+  it('sorts before paging and with the filters', async () => {
+    expect(await order('?sortBy=name&sortOrder=asc&limit=2&page=2')).toEqual(['bhavesh', 'chetan']);
+    expect(await order('?sortBy=name&sortOrder=asc&search=asha')).toEqual(['asha2', 'asha']);
+    expect(await order('?sortBy=createdAt&sortOrder=asc&created_from=2026-02-01')).toEqual(['asha', 'bhavesh', 'asha2']);
+    expect(fieldsOf(await list(viewer.token, '?sortBy=mobile&sortOrder=up'))).toEqual(['query.sortBy', 'query.sortOrder']);
   });
 });

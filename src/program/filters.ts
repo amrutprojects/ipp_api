@@ -1,14 +1,18 @@
 import { z } from 'zod';
+import { env } from '../config/env';
 import { rows } from '../db/pool';
 import { blankAsMissing, contains } from '../lib/paging';
-import { uuid } from '../lib/text';
+import { isDate, uuid } from '../lib/text';
 
 /*
  * The filters every student list offers, over student_accounts `a` and its application `p` (may be missing). Name and mobile
  * match a part; a blank value is the same as none. documents = every uploaded document verified by the Auditor, or not;
- * final = finally approved or not.
+ * final = finally approved or not. created_from / created_to = the account was created on or after / on or before that day
+ * where the program is run (APP_TIMEZONE), both days included.
  */
 const checkState = z.enum(['VERIFIED', 'NOT_VERIFIED'], { errorMap: () => ({ message: 'Choose Verified or Not verified' }) });
+const day = (message: string) =>
+  z.preprocess(blankAsMissing, z.string({ invalid_type_error: message }).trim().refine(isDate, message).optional());
 export const studentFilterFields = {
   name: z.preprocess(blankAsMissing, z.string().trim().max(100, 'Name must be at most 100 characters').optional()),
   mobile: z.preprocess(
@@ -25,6 +29,8 @@ export const studentFilterFields = {
   centre_id: z.preprocess(blankAsMissing, uuid('Centre').optional()),
   documents: z.preprocess(blankAsMissing, checkState.optional()),
   final: z.preprocess(blankAsMissing, checkState.optional()),
+  created_from: day('Enter a valid start date'),
+  created_to: day('Enter a valid end date'),
 };
 export type StudentFilters = z.infer<z.ZodObject<typeof studentFilterFields>> & { search?: string };
 
@@ -90,6 +96,12 @@ export function filterSql(q: StudentFilters, params: unknown[]): string {
   if (q.centre_id) where += ` AND p.centre_id = ${add(q.centre_id)}`;
   if (q.documents) where += ` AND p.documents_verified_at IS ${q.documents === 'VERIFIED' ? 'NOT NULL' : 'NULL'}`;
   if (q.final) where += ` AND p.approval_stage IS ${q.final === 'VERIFIED' ? 'NOT DISTINCT' : 'DISTINCT'} FROM 'APPROVED'`;
+  /* From the start of the first day to the end of the last one, where the program is run. */
+  if (q.created_from || q.created_to) {
+    const zone = add(env.APP_TIMEZONE);
+    if (q.created_from) where += ` AND a.created_at >= (${add(q.created_from)}::date)::timestamp AT TIME ZONE ${zone}`;
+    if (q.created_to) where += ` AND a.created_at < (${add(q.created_to)}::date + 1)::timestamp AT TIME ZONE ${zone}`;
+  }
   return where;
 }
 

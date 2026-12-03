@@ -8,7 +8,7 @@ import { approvalDto, batchProgress, recordMove, type BatchProgress } from '../.
 import { allVerified } from '../../program/document-checks';
 import { filterDto } from '../../program/filters';
 import { loadProgram } from '../../program/masters';
-import { batchSync, enqueueBatch } from '../../program/link/outbox';
+import { batchSync, enqueueApplications, enqueueBatch } from '../../program/link/outbox';
 import { kickLink } from '../../program/link/runtime';
 import { batchSettings, batchSizeOf } from '../../program/settings';
 import { audit } from '../../services/audit';
@@ -26,11 +26,15 @@ import { actor, people } from './common';
 import { confirmIdentity } from './users.service';
 
 /*
- * Batches: a named group of exactly as many students as the batch size of their district is set to (Settings: the default, or
- * the district's own), all of one district, at a center of the Center Master. While the form does not require a district, students without one go with any; a batch of only such
+ * Batches: a named group of at most as many students as the batch size of their district is set to (Settings: the default, or
+ * the district's own), all of one district, at a center of the Center Master; one made with fewer has free places. While the form does not require a district, students without one go with any; a batch of only such
  * students is of its center's district. The Auditor makes one of approved forms that wait for a batch, which sends them to
- * the Divisional Officer at once. Its students are fixed from then on (one sent back stays in it); its name, center, dates,
- * delivery mode and technology can be changed at any time.
+ * the Divisional Officer at once. Its name, center, dates, delivery mode and technology can be changed at any time.
+ *
+ * Capacity: the size is taken from Settings when the batch is made and saved with it (batches.size); a later change of the
+ * setting, up or down, is for new batches only. A batch may be made with fewer students than its size. A student sent back to
+ * the Auditor may be moved to another batch with a free place (batch-transfer.service); the batch left then has a free place.
+ * Add Candidates fills free places with approved students waiting for a batch. A batch starts only when it is complete (students = its saved size) and every student is final approved.
  */
 
 const NAME_TAKEN = 'A batch with this name already exists. Choose another name.';
@@ -56,9 +60,33 @@ export type RunStatus = 'NOT_STARTED' | 'ONGOING' | 'ENDED';
 export const runStatus = (b: { started_at: Date | null; ended_at: Date | null }): RunStatus =>
   b.ended_at ? 'ENDED' : b.started_at ? 'ONGOING' : 'NOT_STARTED';
 const allApproved = (p: BatchProgress) => p.students > 0 && p.stages.APPROVED === p.students;
+
+/* How full the batch is, by its own saved size (never by today's Settings). */
+export const capacityOf = (size: number, students: number) => ({
+  size,
+  students,
+  remaining: Math.max(size - students, 0),
+  complete: students >= size,
+});
+/* "This batch contains 29 out of 30 candidates. Please add 1 more candidate to complete this batch." / "Batch is complete." */
+export function capacityMessage(size: number, students: number): string {
+  const missing = size - students;
+  if (missing <= 0) return 'Batch is complete.';
+  return `This batch contains ${students} out of ${size} candidates. Please add ${missing} more candidate${missing === 1 ? '' : 's'} to complete this batch.`;
+}
+/* Why the batch cannot start now; null = it can (or it already did). */
+function notReady(b: BatchRow, p: BatchProgress): string | null {
+  if (b.started_at) return null;
+  if (p.students < b.size) return capacityMessage(b.size, p.students);
+  if (!allApproved(p))
+    return `A batch starts once every student of it is final approved: ${p.stages.APPROVED} of ${p.students} are now.`;
+  return null;
+}
 const runDto = (b: BatchRow, p: BatchProgress) => ({
   status: runStatus(b),
-  ready: allApproved(p),
+  /* Complete (students = saved size) and every student final approved. */
+  ready: p.students >= b.size && allApproved(p),
+  ready_reason: notReady(b, p),
   started_at: b.started_at,
   started_by: b.started_by,
   ended_at: b.ended_at,
@@ -78,6 +106,7 @@ async function batchDtos(list: BatchRow[], db: Db) {
     district: { id: b.district_id, name: b.district_name },
     size: b.size,
     ...progress.get(b.id)!,
+    capacity: capacityOf(b.size, progress.get(b.id)!.students),
     run: runDto(b, progress.get(b.id)!),
     /* Whether Sarthi has it as it is now; null = nothing was sent of it. */
     sync: sync.get(b.id) ?? null,
@@ -190,10 +219,11 @@ export async function createBatch(req: Request, user: PanelUser, body: CreateBat
       const required = (await loadProgram(db)).requires('district_id');
       const district = districtOf(candidates, required) ?? centre.district_id;
       const { size, name: districtName } = await batchSizeOf(db, district);
-      if (selected !== size)
+      /* Fewer is allowed: the batch then has free places, filled with Add Candidates, and cannot start until it is complete. */
+      if (selected > size)
         throw invalid(
           'ids',
-          `A batch of ${districtName} must have exactly ${people(size)} (Settings → Batch size); ${selected} selected.`,
+          `A batch of ${districtName} can have at most ${people(size)} (Settings → Batch size); ${selected} selected.`,
         );
       if (await one(`SELECT 1 FROM batches WHERE lower(name) = lower($1) AND deleted_at IS NULL`, [body.name], db))
         throw nameTaken();
@@ -284,6 +314,66 @@ export async function updateBatch(req: Request, user: PanelUser, id: string, bod
   return saved;
 }
 
+/* --------------------------------------------------------------------------------------------------------- add candidates */
+
+/* How many students a batch holds now (within the caller's lock of it). */
+export const studentsIn = async (db: Db, batchId: string): Promise<number> =>
+  (await one<{ n: number }>(
+    `SELECT count(*)::int AS n FROM applications WHERE batch_id = $1 AND deleted_at IS NULL`,
+    [batchId],
+    db,
+  ))!.n;
+
+/*
+ * Add Candidates: fills the free places of a batch that has not started (a student was moved out of it) with approved
+ * students waiting for a batch, of its district, every document verified; never beyond its saved size. They go to the
+ * Divisional Officer at once, as the students of a new batch do.
+ */
+export async function addMembers(req: Request, user: PanelUser, id: string, ids: string[]) {
+  const saved = await transaction(async (db) => {
+    /* The forms first, then the batch: the order every change of a batch keeps. */
+    const candidates = await lockCandidates(ids, db);
+    if (!(await lockBatch(id, db))) throw AppError.notFound('Batch not found');
+    const b = (await findBatch(id, db))!;
+    if (b.started_at) throw AppError.conflict('Candidates can be added only before the batch starts.');
+    const students = await studentsIn(db, id);
+    const free = b.size - students;
+    if (free <= 0) throw AppError.conflict(`This batch is complete: it has ${students} of ${b.size} candidates.`);
+    if (ids.length > free)
+      throw AppError.conflict(
+        `Only ${free} more candidate${free === 1 ? '' : 's'} can be added to this batch (${students} of ${b.size}); ${ids.length} selected.`,
+      );
+    const waiting = candidates.filter((c) => c.approval_stage === 'BATCH' && !c.batch_id);
+    if (waiting.length !== ids.length)
+      throw AppError.conflict(
+        `${people(ids.length - waiting.length)} of the selected cannot be added: only approved forms waiting for a batch can be.`,
+      );
+    const required = (await loadProgram(db)).requires('district_id');
+    const elsewhere = waiting.filter((c) => (c.district_id ? c.district_id !== b.district_id : required)).length;
+    if (elsewhere) throw invalid('ids', `${people(elsewhere)} of the selected are not of ${b.district_name}.`);
+    const unverified = waiting.filter((c) => !allVerified(c)).length;
+    if (unverified)
+      throw AppError.conflict(`${people(unverified)} of the selected cannot be added: every document must be verified first.`);
+    const added = waiting.map((c) => c.id);
+    await db.query(
+      `UPDATE applications SET batch_id = $1, approval_stage = 'DIVISION', stage_updated_at = now() WHERE id = ANY($2::uuid[])`,
+      [id, added],
+    );
+    for (const c of added) await recordMove(db, { applicationId: c, action: 'APPROVE', from: 'BATCH', to: 'DIVISION', by: user });
+    await enqueueApplications(db, 'SUBMIT', added);
+    await audit.inTx(db, req, {
+      action: 'edp.batch.add_members',
+      resource: 'batch',
+      resourceId: id,
+      actor: actor(user),
+      details: { added: added.length, applicationIds: added, students: students + added.length, size: b.size },
+    });
+    return batch(id, db);
+  });
+  kickLink();
+  return saved;
+}
+
 /* ------------------------------------------------------------------------------------------------------------ start, end */
 
 /* A date and time a little ahead of the server's clock is still now (the browser's clock may run ahead). */
@@ -304,11 +394,9 @@ async function runBatch(req: Request, user: PanelUser, id: string, body: BatchRu
     const b = (await findBatch(id, db))!;
     if (action === 'START') {
       if (b.started_at) throw AppError.conflict('This batch has already started.');
-      const p = (await batchProgress([id], db)).get(id)!;
-      if (!allApproved(p))
-        throw AppError.conflict(
-          `A batch starts once every student of it is final approved: ${p.stages.APPROVED} of ${p.students} are now.`,
-        );
+      /* Complete by its saved size, and every student final approved. */
+      const reason = notReady(b, (await batchProgress([id], db)).get(id)!);
+      if (reason) throw AppError.conflict(reason);
       if (at < b.created_at) throw invalid('at', 'The start cannot be before the batch was created.');
       await db.query(`UPDATE batches SET started_at = $2, started_by = $3 WHERE id = $1`, [id, at, user.id]);
     } else {

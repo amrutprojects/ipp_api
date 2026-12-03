@@ -171,6 +171,13 @@ export const OPTIONS: Record<string, SeedOption[]> = {
     ['T11', 'Blockchain', null],
     ['T12', 'Office Process Automation (OPA)', null],
   ],
+  /* Student tracking: the status of a follow-up (also made by migration 0016 for a database that has follow-ups already). */
+  FOLLOW_UP_STATUS: [
+    ['PENDING', 'Pending follow-up', null],
+    ['CALLED', 'Follow-up call', null],
+    ['SECOND_CALL', 'Second follow-up', null],
+    ['FORM_FILLED', 'Form filled', null],
+  ],
 };
 
 /* The documents of step 3. One that is not asked for today starts switched off. */

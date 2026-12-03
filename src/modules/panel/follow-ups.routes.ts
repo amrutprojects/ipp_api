@@ -3,10 +3,20 @@ import { panelOf } from '../../http/auth';
 import { created, ok } from '../../http/respond';
 import { STUDENT_NOT_FOUND, studentParams } from './common';
 import { followUpBody } from './follow-ups.schemas';
-import { addFollowUp, followUps } from './follow-ups.service';
+import { addFollowUp, followUps, followUpStatuses } from './follow-ups.service';
 
 export const followUpsApi = new Api('Panel: follow-ups');
 const api = followUpsApi;
+
+api.get(
+  '/manage/follow-up-statuses',
+  {
+    auth: 'panel',
+    summary: 'The follow-up statuses that can be recorded now (Masters → Dropdown lists → Follow-up status), in order',
+    returns: '{ code, label }[]',
+  },
+  async ({ res }) => ok(res, await followUpStatuses()),
+);
 
 api.get(
   '/manage/applicants/:id/follow-ups',

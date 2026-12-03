@@ -5,6 +5,7 @@ import { STAGES, type ApprovalFilter, type FollowUpStatus, type Stage } from '..
 import { DOCUMENT_COUNTS } from '../../program/document-checks';
 import { OPEN_RETURN } from '../../program/returns';
 import { FILTER_COLUMNS, FILTER_JOINS, filterSql, type FilterRow } from '../../program/filters';
+import { statusName } from './follow-ups.service';
 import type { StudentListQuery } from './students.schemas';
 
 /* The SQL of the student list and its counts, over student_accounts `a` and its application `p` (may be missing). */
@@ -21,16 +22,18 @@ const STAGE = `CASE
   ELSE 'VERIFIED' END`;
 
 /*
- * With the Auditor; of those, sent back by the Divisional Officer (the latest event is a rejection). A form the Auditor sent
- * back to the candidate is with the candidate until resubmitted (WITH_CANDIDATE).
+ * With the Auditor; of those, sent back by the Divisional Officer: in a batch, since only the Divisional Officer's rejection
+ * brings a student of a batch back to the Auditor (told by where the form is, not by its history, which may be cleared). A form
+ * the Auditor sent back to the candidate is with the candidate until resubmitted (WITH_CANDIDATE).
  */
 const AWAITING = `p.status = 'SUBMITTED' AND p.approval_stage IS NULL AND NOT ${OPEN_RETURN('p')}`;
 const WITH_CANDIDATE = `p.status = 'SUBMITTED' AND p.approval_stage IS NULL AND ${OPEN_RETURN('p')}`;
-const SENT_BACK = `(SELECT e.action FROM approval_events e WHERE e.application_id = p.id ORDER BY e.seq DESC LIMIT 1) = 'REJECT'`;
+const SENT_BACK = `p.batch_id IS NOT NULL`;
 
 /*
  * Ever approved by the Auditor (over applications `p`): at a stage now, or approved before and sent back since. Such a record
- * can no longer be deleted (moved to the Trash), at any later stage either.
+ * can no longer be deleted (moved to the Trash), at any later stage either. Cleared history counts too (Clear History hides
+ * it, it does not make the record deletable).
  */
 export const AUDITOR_APPROVED = `coalesce(p.approval_stage IS NOT NULL OR p.approved_at IS NOT NULL OR EXISTS (
   SELECT 1 FROM approval_events e WHERE e.application_id = p.id AND e.action = 'APPROVE' AND e.from_stage = 'AUDITOR'), false)`;
@@ -79,6 +82,7 @@ export interface StudentRow extends ApprovalRow, FilterRow {
   uploaded: number;
   verified: number;
   follow_up_status: FollowUpStatus | null;
+  follow_up_label: string | null;
   follow_up_note: string | null;
   follow_up_at: Date | null;
   follow_up_by: string | null;
@@ -96,7 +100,10 @@ export async function findStudents(q: StudentListQuery, trash = false): Promise<
   const params: unknown[] = [];
   const where = conditions(q, params);
   const trashCondition = trash ? 'a.manage_deleted_at IS NOT NULL' : 'a.manage_deleted_at IS NULL';
-  const order = `a.created_at ${q.sortOrder === 'ASC' ? 'ASC' : 'DESC'}, a.id`;
+  const direction = q.sortOrder === 'ASC' ? 'ASC' : 'DESC';
+  /* By name (A–Z or Z–A; the same names newest first), or by when the account was created. */
+  const order =
+    q.sortBy === 'name' ? `lower(btrim(a.full_name)) ${direction}, a.created_at DESC, a.id` : `a.created_at ${direction}, a.id`;
   const pageParams = [...params];
   const limit = `LIMIT $${pageParams.push(q.limit)} OFFSET $${pageParams.push(offset(q))}`;
   const [count, items] = await Promise.all([
@@ -109,7 +116,7 @@ export async function findStudents(q: StudentListQuery, trash = false): Promise<
               p.status, p.basic_completed_at, p.main_completed_at, p.submitted_at, p.centre_id, p.registration_number,
               greatest(a.created_at, a.verified_at, a.last_login_at, p.student_active_at) AS last_activity_at,
               dc.uploaded, dc.verified,
-              fu.status AS follow_up_status, fu.note AS follow_up_note, fu.created_at AS follow_up_at, fu.by AS follow_up_by,
+              fu.status AS follow_up_status, ${statusName('fu.status')} AS follow_up_label, fu.note AS follow_up_note, fu.created_at AS follow_up_at, fu.by AS follow_up_by,
               ${FILTER_COLUMNS}, ${APPROVAL_COLUMNS},
               (SELECT r.created_at FROM application_returns r WHERE r.application_id = p.id AND r.resubmitted_at IS NULL)
                 AS returned_at,

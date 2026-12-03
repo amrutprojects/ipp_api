@@ -2,11 +2,19 @@ import { one, pool, rows } from '../../db/pool';
 import { openReturn } from '../../program/returns';
 import type { PanelUser } from '../../http/auth';
 import { pageMeta } from '../../lib/paging';
-import { APPROVAL_COLUMNS, APPROVAL_JOINS, approvalDto, approvalHistory, type ApprovalRow } from '../../program/approval';
+import {
+  activeRejection,
+  APPROVAL_COLUMNS,
+  APPROVAL_JOINS,
+  approvalDto,
+  approvalHistory,
+  historyClearsOf,
+  type ApprovalRow,
+} from '../../program/approval';
 import {
   APPLICATION_STAGES,
   APPROVAL_FILTERS,
-  FOLLOW_UP_STATUS,
+  FOLLOW_UP_KIND,
   STAGES,
   type ApprovalFilter,
   type FollowUpStatus,
@@ -35,17 +43,20 @@ import type { StudentListQuery } from './students.schemas';
 const zeros = <T extends string>(keys: readonly T[]) => Object.fromEntries(keys.map((k) => [k, 0])) as Record<T, number>;
 const keysOf = <T extends string>(of: Record<T, string>) => Object.keys(of) as T[];
 
-/* Students per stage, per current follow-up status (NONE = not followed up yet) and per approval; never narrowed by filters. */
+/*
+ * Students per stage, per current follow-up status (NONE = not followed up yet; every status of the list that is not
+ * deleted, and any other one a student has) and per approval; never narrowed by filters.
+ */
 export async function summary() {
   const counts = zeros<Stage>(keysOf(STAGES));
-  const followUps = zeros<FollowUpStatus | 'NONE'>(['NONE', ...keysOf(FOLLOW_UP_STATUS)]);
+  const followUps = zeros<FollowUpStatus>(['NONE', ...(await followUpChoices()).map((s) => s.code)]);
   /* AWAITING = submitted, with the Auditor; RETURNED = of those, sent back. */
   const approvals = zeros<ApprovalFilter>(APPROVAL_FILTERS);
   let total = 0;
   for (const r of await countStudents()) {
     total += r.n;
     counts[r.stage] += r.n;
-    followUps[r.follow_up] += r.n;
+    followUps[r.follow_up] = (followUps[r.follow_up] ?? 0) + r.n;
     if (r.approval) approvals[r.approval] += r.n;
     if (r.approval === 'RETURNED') approvals.AWAITING += r.n;
   }
@@ -53,15 +64,23 @@ export async function summary() {
   return { total, counts, stages, follow_ups: followUps, approvals };
 }
 
+/* Every follow-up status that is not deleted, in order: also a switched-off one (students may still have it). */
+const followUpChoices = () =>
+  rows<{ code: string; label: string }>(
+    `SELECT code, name_en AS label FROM program_options WHERE kind = $1 AND deleted_at IS NULL ORDER BY display_order, lower(name_en), id`,
+    [FOLLOW_UP_KIND],
+  );
+
 /* The choices of the list's filters; a caste that is switched off is one too (forms may hold it). */
 export async function filters() {
-  const [choices, program] = await Promise.all([filterChoices(), loadProgram()]);
+  const [choices, program, followUps] = await Promise.all([filterChoices(), loadProgram(), followUpChoices()]);
   return {
     ...choices,
     categories: program.allOf('CASTE').map((o) => ({ id: o.id, name: shownName(o) })),
     /* Also a switched-off one: forms that chose it can still be found. */
     technologies: program.allOf('TECHNOLOGY').map((o) => ({ id: o.id, name: shownName(o) })),
     stages: keysOf(APPLICATION_STAGES).map((code) => ({ code, label: APPLICATION_STAGES[code] })),
+    follow_ups: followUps,
   };
 }
 
@@ -91,7 +110,13 @@ export async function listStudents(q: StudentListQuery, trash = false) {
         /* The student's own last activity; what the panel changes does not count. */
         last_activity_at: r.last_activity_at,
         follow_up: r.follow_up_status
-          ? followUpDto({ status: r.follow_up_status, note: r.follow_up_note, created_at: r.follow_up_at!, by: r.follow_up_by })
+          ? followUpDto({
+              status: r.follow_up_status,
+              status_label: r.follow_up_label ?? r.follow_up_status,
+              note: r.follow_up_note,
+              created_at: r.follow_up_at!,
+              by: r.follow_up_by,
+            })
           : null,
         /* Submitted, with the Auditor (not sent back to the candidate), every uploaded document verified. */
         can_approve: r.status === 'SUBMITTED' && !r.approval_stage && !r.returned_at && allVerified(documents),
@@ -150,12 +175,15 @@ export async function student(accountId: string, user: PanelUser) {
   const form = formOf(p, program);
   const masked = aadhaarMasked(p);
   if (program.field('email')?.isActive) form.email ||= account.email;
-  const [names, files, check, rest, returned] = await Promise.all([
+  const [names, files, check, rest, returned, rejection, clears] = await Promise.all([
     referenceNames(program, form),
     p ? storedFiles(program, p.id) : [],
     p ? documentChecks(p.id) : () => ({ verified: false, at: null, by: null }),
     p ? approvalOf(p) : { documents_verified: { verified: false, at: null, by: null }, approval: null, history: [], edits: [] },
     p ? openReturn(pool, p.id) : null,
+    p ? activeRejection(p.id) : null,
+    /* Who cleared the history and when: an ADMIN's to know only. */
+    p && user.role === 'ADMIN' ? historyClearsOf(p.id) : null,
   ]);
   return {
     account: {
@@ -187,5 +215,9 @@ export async function student(accountId: string, user: PanelUser) {
     locked_fields: lockedFields(p),
     /* Sent back to the candidate, not resubmitted yet: { reason, by, at, email_status, … } (GET …/returns lists them all). */
     returned,
+    /* The rejection that brought the form back to the Auditor: the reason for the correction, kept after Clear History. */
+    active_rejection: rejection,
+    /* ADMIN only (left out for a VIEWER): when the approval history was cleared and by whom, the latest first. */
+    ...(clears ? { history_clears: clears } : {}),
   };
 }

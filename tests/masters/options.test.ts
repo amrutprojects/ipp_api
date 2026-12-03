@@ -53,6 +53,7 @@ describe('GET /manage/masters', () => {
       ['CGPA_SCALE', 'CGPA Scale'],
       ['QUALIFICATION_CLASS', 'Class / Division'],
       ['TECHNOLOGY', 'Technology'],
+      ['FOLLOW_UP_STATUS', 'Follow-up status'],
     ]);
     expect(kinds.find((k) => k.kind === 'GENDER')).toEqual({
       kind: 'GENDER',

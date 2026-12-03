@@ -36,7 +36,10 @@ export interface LinkMessage {
 }
 
 export interface LinkApplication {
-  action: 'SUBMIT' | 'RESUBMIT' | 'UPDATE';
+  /* TRANSFER = moved to this batch from from_batch_id; CLEAR_HISTORY = the approval history was cleared (Sarthi hides it). */
+  action: 'SUBMIT' | 'RESUBMIT' | 'UPDATE' | 'TRANSFER' | 'CLEAR_HISTORY';
+  /* TRANSFER only: the IPP id of the batch the student left. */
+  from_batch_id?: string;
   id: string;
   registration_id: string;
   registration_number: string | null;
@@ -151,6 +154,7 @@ async function applicationOf(
   program: Program,
   p: ApplicationData,
   action: LinkApplication['action'],
+  fromBatchId: string | null = null,
 ): Promise<LinkApplication> {
   const form = storedForm(program, p.data);
   if (program.field('email')?.isActive) form.email ||= p.email;
@@ -167,6 +171,7 @@ async function applicationOf(
   );
   return {
     action,
+    ...(fromBatchId ? { from_batch_id: fromBatchId } : {}),
     id: p.id,
     registration_id: p.registration_code,
     registration_number: p.registration_number,
@@ -212,9 +217,19 @@ async function applicationOf(
   };
 }
 
+/* The action a message of this kind tells Sarthi of. */
+const ACTION: Record<Exclude<OutboxRow['kind'], 'BATCH_UPDATE'>, LinkApplication['action']> = {
+  BATCH: 'SUBMIT',
+  SUBMIT: 'SUBMIT',
+  RESUBMIT: 'RESUBMIT',
+  UPDATE: 'UPDATE',
+  TRANSFER: 'TRANSFER',
+  CLEAR: 'CLEAR_HISTORY',
+};
+
 /*
  * The students a message is of. A new batch: those with the Divisional Officer (one who was sent back meanwhile follows with
- * a message of its own).
+ * a message of its own). The Auditor's approval reason sent is that of their latest approval that is not cleared.
  */
 async function applicationsOf(db: Db, m: OutboxRow): Promise<LinkApplication[]> {
   if (m.kind === 'BATCH_UPDATE') return [];
@@ -223,7 +238,7 @@ async function applicationsOf(db: Db, m: OutboxRow): Promise<LinkApplication[]> 
     `SELECT p.id, p.data, p.aadhaar_last4, p.registration_code, p.registration_number, p.submitted_at, p.approved_at,
             u.name AS approved_by, a.full_name, a.email, a.mobile,
             (SELECT e.reason FROM approval_events e
-             WHERE e.application_id = p.id AND e.action = 'APPROVE' AND e.from_stage = 'AUDITOR'
+             WHERE e.application_id = p.id AND e.action = 'APPROVE' AND e.from_stage = 'AUDITOR' AND e.cleared_at IS NULL
              ORDER BY e.seq DESC LIMIT 1) AS approval_reason
      FROM applications p JOIN student_accounts a ON a.id = p.account_id LEFT JOIN panel_users u ON u.id = p.approved_by
      WHERE ${which} AND p.status = 'SUBMITTED' AND p.deleted_at IS NULL AND a.deleted_at IS NULL ORDER BY p.registration_code`,
@@ -232,9 +247,8 @@ async function applicationsOf(db: Db, m: OutboxRow): Promise<LinkApplication[]> 
   );
   if (!list.length) return [];
   const program = await loadProgram(db);
-  const action = m.kind === 'BATCH' ? 'SUBMIT' : m.kind;
   const out: LinkApplication[] = [];
-  for (const p of list) out.push(await applicationOf(db, program, p, action));
+  for (const p of list) out.push(await applicationOf(db, program, p, ACTION[m.kind], m.kind === 'TRANSFER' ? m.from_batch_id : null));
   return out;
 }
 

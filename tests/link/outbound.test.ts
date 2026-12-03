@@ -623,3 +623,83 @@ it('the caste of a message is the choice’s name, also of one since deleted', a
   await deliver();
   expect(sarthi.messages()[0]!.applications[0]!.category).toBe('मराठा-कुणबी');
 });
+
+describe('Change Batch and Clear History', () => {
+  it('a move is told under the new batch with the one it left, a clear under the student’s batch, then the approval', async () => {
+    const a = await waiting();
+    const first = await makeRealBatch([a]);
+    const second = await makeBatch({ centre, by: admin, size: 2, name: 'Second' });
+    await deliver();
+    await sendBack(a);
+    expect((await post(`/manage/applicants/${a.student.id}/batch`, admin.token, { batch_id: second })).status).toBe(200);
+    expect((await post(`/manage/applicants/${a.student.id}/history/clear`, admin.token, {})).status).toBe(200);
+    /* A first approval again: no reason. */
+    expect((await post(`/manage/applicants/${a.student.id}/approve`, admin.token, {})).status).toBe(200);
+    expect((await outbox()).map((m) => [m.kind, m.batch_id])).toEqual([
+      ['BATCH', first.id],
+      ['TRANSFER', second],
+      ['CLEAR', second],
+      ['RESUBMIT', second],
+    ]);
+    expect(await deliver()).toMatchObject({ sent: 3, failed: 0 });
+    const sent = sarthi.messages().slice(1);
+    expect(sent.map((m) => [m.batch.id, m.applications.map((x) => [x.action, x.id, x.from_batch_id ?? null])])).toEqual([
+      [second, [['TRANSFER', a.applicationId, first.id]]],
+      [second, [['CLEAR_HISTORY', a.applicationId, null]]],
+      [second, [['RESUBMIT', a.applicationId, null]]],
+    ]);
+    /* The new batch in full, by the size it was made with. */
+    expect(sent[0]!.batch).toMatchObject({ id: second, name: 'Second', size: 2, status: 'NOT_STARTED' });
+    /* The cleared approval's reason is not told again; the new approval had none. */
+    expect(sent[2]!.applications[0]!.auditor_approval_reason).toBeNull();
+    /* Nothing tells Sarthi when or by whom the history was cleared: the message is the usual snapshot. */
+    expect(JSON.stringify(sent[1])).not.toMatch(/cleared|history_clear/i);
+    expect(Object.keys(sent[1]!.applications[0]!).sort()).toEqual(Object.keys(sent[2]!.applications[0]!).sort());
+  });
+
+  it('a student’s messages go in order across batches: a move waits while an earlier message of theirs is not sent', async () => {
+    const a = await waiting();
+    const first = await makeRealBatch([a]);
+    const second = await makeBatch({ centre, by: admin, size: 2 });
+    const other = await waiting();
+    await deliver();
+    await sendBack(a);
+    await put(`/manage/applicants/${a.student.id}/form`, admin.token, { data: { landmark: 'Mill' } });
+    await post(`/manage/applicants/${a.student.id}/batch`, admin.token, { batch_id: second });
+    /* Another batch is not held up by it. */
+    const third = await makeRealBatch([other]);
+    sarthi.replies.push({ status: 409, body: { error: { code: 'STAGE_MISMATCH' } } });
+    expect(await deliver()).toMatchObject({ failed: 1 });
+    expect(sarthi.messages().slice(1).map((m) => [m.batch.id, m.applications.map((x) => x.action).join()])).toEqual([
+      [first.id, 'UPDATE'],
+      [third.id, 'SUBMIT'],
+    ]);
+    expect((await outbox()).map((m) => [m.kind, m.status])).toEqual([
+      ['BATCH', 'SENT'],
+      ['UPDATE', 'FAILED'],
+      ['TRANSFER', 'PENDING'],
+      ['BATCH', 'SENT'],
+    ]);
+    /* Tried again: the update first, then the move. */
+    await post('/manage/link/retry', admin.token, {});
+    clock = new Date(Date.now() + 2000);
+    expect(await deliver()).toMatchObject({ sent: 2, failed: 0 });
+    expect(sarthi.messages().slice(3).map((m) => m.applications.map((x) => x.action).join())).toEqual(['UPDATE', 'TRANSFER']);
+  });
+
+  it('Add Candidates tells Sarthi of each student added (SUBMIT under the batch)', async () => {
+    const [a, b] = [await waiting(), await waiting()];
+    const made = await makeRealBatch([a, b]);
+    await deliver();
+    await sendBack(a);
+    const second = await makeBatch({ centre, by: admin, size: 2 });
+    await post(`/manage/applicants/${a.student.id}/batch`, admin.token, { batch_id: second });
+    const c = await waiting();
+    expect((await post(`/manage/batches/${made.id}/members`, admin.token, { ids: [c.student.id] })).status).toBe(200);
+    await deliver();
+    expect(sarthi.messages().slice(1).map((m) => [m.batch.id, m.applications.map((x) => [x.action, x.id])])).toEqual([
+      [second, [['TRANSFER', a.applicationId]]],
+      [made.id, [['SUBMIT', c.applicationId]]],
+    ]);
+  });
+});

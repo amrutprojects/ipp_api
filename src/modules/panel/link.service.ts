@@ -10,7 +10,13 @@ import { actor } from './common';
 import type { RetryBody } from './link.schemas';
 
 /* The link to Sarthi, as the Auditor sees it: whether it is on, and what is not sent and why. */
-export async function linkStatus() {
+/*
+ * A student's message that tells of a Clear History or a Change Batch is an ADMIN's to know (they alone see the clears and
+ * the transfer history): a VIEWER reads it as a change of the student's record (STUDENT).
+ */
+const ADMIN_ONLY_KINDS = new Set(['CLEAR', 'TRANSFER']);
+
+export async function linkStatus(user: PanelUser) {
   const { enabled, url, secret } = config.link;
   const [counts, items] = await Promise.all([messageCounts(pool), unsentMessages(pool)]);
   return {
@@ -18,7 +24,8 @@ export async function linkStatus() {
     configured: !!url && !!secret,
     host: url ? new URL(url).host : null,
     ...counts,
-    items,
+    items:
+      user.role === 'ADMIN' ? items : items.map((m) => (ADMIN_ONLY_KINDS.has(m.kind) ? { ...m, kind: 'STUDENT' as const } : m)),
   };
 }
 

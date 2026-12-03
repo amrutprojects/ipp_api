@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { one, pool, rows } from '../../src/db/pool';
 import { closeDatabase, resetDatabase } from '../helpers/db';
 import { makeApplication, makeBatch, makeCentre, makePanelUser, PASSWORD, type TestPanelUser } from '../helpers/factory';
-import { audits, detailsOf, get, post, setStage } from './helpers';
+import { audits, detailsOf, fieldsOf, get, post, setStage } from './helpers';
 
 /* Starting and ending a batch (POST /manage/batches/:id/start and /end), confirmed with the e-mail and password. */
 let admin: TestPanelUser;
@@ -15,7 +15,8 @@ beforeEach(async () => {
   admin = await makePanelUser('ADMIN', { name: 'Program Auditor' });
   viewer = await makePanelUser('VIEWER');
   centre = await makeCentre({ name: 'Nashik Center', code: 'NC-1' });
-  batchId = await makeBatch({ centre, by: admin, size: 30 });
+  /* Complete (2 of its saved size 2): it starts once both are final approved. */
+  batchId = await makeBatch({ centre, by: admin, size: 2 });
   await makeApplication('APPROVED', { centre, by: admin, batch: batchId });
   pending = (await makeApplication('DIVISION', { centre, by: admin, batch: batchId })).student.id;
 });
@@ -33,7 +34,15 @@ const messages = () =>
 describe('starting and ending a batch', () => {
   it('starts once every student is final approved, at the given time, and ends after it', async () => {
     let b = await runOf();
-    expect(b.run).toEqual({ status: 'NOT_STARTED', ready: false, started_at: null, started_by: null, ended_at: null, ended_by: null });
+    expect(b.run).toEqual({
+      status: 'NOT_STARTED',
+      ready: false,
+      ready_reason: 'A batch starts once every student of it is final approved: 1 of 2 are now.',
+      started_at: null,
+      started_by: null,
+      ended_at: null,
+      ended_by: null,
+    });
     expect(b.runs).toEqual([]);
     /* One student is still with the Divisional Officer. */
     let res = await start();
@@ -96,7 +105,7 @@ describe('starting and ending a batch', () => {
     expect(detailsOf(res)).toEqual([{ field: 'body.at', message: 'The start cannot be before the batch was created.' }]);
     res = await start({ email: admin.email });
     expect(res.status).toBe(422);
-    expect(detailsOf(res).map((d: { field: string }) => d.field).sort()).toEqual(['body.at', 'body.password']);
+    expect(fieldsOf(res)).toEqual(['body.at', 'body.password']);
     expect((await start(confirm({}, viewer), viewer.token)).status).toBe(403);
     expect((await end()).status).toBe(409);
     expect((await runOf()).runs).toEqual([]);

@@ -15,6 +15,13 @@ IPP Auditor ──batch──▶ DIVISION (Divisional Officer) ──▶ COEP �
   back). A first approval asks for none. Approving several students together keeps the one reason for each. Every reason is shown in
   the student's approval history on both sides (never in the audit logs: it is free text).
 - A student sent back to the Auditor stays in the batch; after the correction the Auditor approves the form again and it goes to DIVISION.
+  While the student is back with the Auditor (or with the candidate for correction), an ADMIN may move them to another batch of the
+  student's district (of the form now) that has not started and has a free place by its saved size (`TRANSFER`), and may clear their approval history
+  (`CLEAR_HISTORY`, not while with the candidate). Sarthi then shows only the current batch, never a transfer, and never anything of
+  a clear: the cleared history is kept but read by nobody, and the student is hidden from every officer until it comes back to
+  DIVISION (`RESUBMIT`), from where the usual rules apply with a fresh history.
+- A batch's size is saved when it is made (from Settings); a later change of the setting is for new batches only. A student moved
+  out leaves a free place, which the Auditor fills with approved students waiting for a batch (`SUBMIT` of them under that batch).
 - A batch is of one district and goes to the Divisional Officers that district is assigned to in Sarthi (an officer has one or more districts).
   Its size is set in IPP: a default (30) and, where needed, one per district.
 - Head Office on: Head Office makes the final decision, the Super Admin only reads. Off: the Super Admin makes it, Head Office only reads.
@@ -69,7 +76,8 @@ done once, so a repeated or replayed call changes nothing. Anything wrong with t
     started_at: string | null; ended_at: string | null;           // ISO
   };
   applications: {      // 0–100
-    action: 'SUBMIT' | 'RESUBMIT' | 'UPDATE';
+    action: 'SUBMIT' | 'RESUBMIT' | 'UPDATE' | 'TRANSFER' | 'CLEAR_HISTORY';
+    from_batch_id?: string;   // TRANSFER only (required there): the IPP id of the batch the student left; `batch` is the new one
     id: string;        // uuid of the IPP application
     registration_id: string /* IPP-000001 */; registration_number: string | null;
     name: string; email: string; mobile_number: string; aadhaar_masked: string | null;
@@ -92,6 +100,10 @@ done once, so a repeated or replayed call changes nothing. Anything wrong with t
 | `SUBMIT` | unknown → added at DIVISION (event `RECEIVED`); known in this batch → as `UPDATE`; in another batch → 409 `APPLICATION_IN_OTHER_BATCH` |
 | `RESUBMIT` | with the Auditor → DIVISION (event `RESUBMITTED`); unknown → as `SUBMIT`; anywhere else → 409 `STAGE_MISMATCH` |
 | `UPDATE` | the snapshot is replaced, the stage stays (event `CORRECTED`); unknown → 409 `APPLICATION_UNKNOWN` |
+| `TRANSFER` | in the batch `from_batch_id` and with the Auditor → moved to this batch, snapshot replaced when newer, **no event**; already in this batch → nothing more (a repeat); unknown → 409 `APPLICATION_UNKNOWN`; not with the Auditor → 409 `STAGE_MISMATCH`; in any other batch → 409 `APPLICATION_IN_OTHER_BATCH` |
+| `CLEAR_HISTORY` | with the Auditor, in this batch → every event of it that is not cleared is marked cleared (kept, never shown), `reached` = 0 (hidden from every officer until `RESUBMIT`), the clear kept in `ipp_history_clears`; **no event, no audit-log row**; unknown → 409 `APPLICATION_UNKNOWN`; other batch → 409 `APPLICATION_IN_OTHER_BATCH`; not with the Auditor → 409 `STAGE_MISMATCH` |
+
+`RESUBMIT` also sets `reached` to at least DIVISION. `SUBMIT` of a student unknown in an existing batch (Add Candidates) adds them at DIVISION.
 
 `fields[].text` is what people read: names of choices, the Aadhaar number masked, a score as `72.5%` or `8.2 / 10`; dates stay `YYYY-MM-DD`
 (`type` DATE) and months `YYYY-MM` (`type` MONTH); '' = not answered. Fields that do not apply to the student are left out. A `BATCH` message holds
@@ -133,7 +145,11 @@ Moves: APPROVE `DIVISION→COEP`, `COEP→HEAD_OFFICE|SUPER_ADMIN`, `HEAD_OFFICE
 
 IPP sends a message for: a new batch (`SUBMIT` of its students), a changed batch (no applications), a student approved again after being sent back
 (`RESUBMIT`), and a corrected form, replaced document or changed document check of a student who is in a batch and not finally approved (`UPDATE`,
-also while the form is back with the Auditor). Messages of one batch arrive in the order of `seq`.
+also while the form is back with the Auditor), a student added to a batch (`SUBMIT`), moved to another batch (`TRANSFER`, under the new batch) or
+whose history was cleared (`CLEAR_HISTORY`). Messages of one batch arrive in the order of `seq`, and so do the messages of one student, across
+batches too: a student's message waits while an earlier one of theirs is not sent. `TRANSFER` and `CLEAR_HISTORY` only apply while the student is with
+the Auditor in Sarthi, where no officer can decide, and the `RESUBMIT` that brings them back to an officer always comes after them, so no officer
+decides on a stale batch or history.
 
 A change and its message are saved in the same transaction (outbox). A worker sends them: first come, first served per batch (IPP) or per
 application (Sarthi); a message waits while an earlier one of the same batch / application is not sent. Not reachable, 401, 408, 429, 5xx → tried

@@ -35,6 +35,10 @@ export const openReturn = (db: Db, applicationId: string, lock = false) =>
     db,
   );
 
-/* Every return of an application, the latest first. */
+/* Every return of an application that is not cleared (Clear History, program/approval), the latest first. */
 export const returnsOf = (applicationId: string, db: Db = pool) =>
-  rows<FormReturn>(`SELECT ${COLUMNS} FROM application_returns WHERE application_id = $1 ORDER BY seq DESC`, [applicationId], db);
+  rows<FormReturn>(
+    `SELECT ${COLUMNS} FROM application_returns WHERE application_id = $1 AND cleared_at IS NULL ORDER BY seq DESC`,
+    [applicationId],
+    db,
+  );

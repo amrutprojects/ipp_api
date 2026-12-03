@@ -13,9 +13,9 @@ api.get(
     auth: 'panel',
     summary: 'The connection to Sarthi: whether it is on, and the messages that are not sent, oldest first (at most 100)',
     returns:
-      '{ enabled, configured, host, pending, failed, last_sent_at, last_received_at, items: { id, kind, batch, student, status, attempts, next_attempt_at, error, created_at }[] }',
+      '{ enabled, configured, host, pending, failed, last_sent_at, last_received_at, items: { id, kind, batch, student, status, attempts, next_attempt_at, error, created_at }[] } (kind CLEAR / TRANSFER read STUDENT for a VIEWER)',
   },
-  async ({ res }) => ok(res, await linkStatus()),
+  async ({ res }) => ok(res, await linkStatus(panelOf(res))),
 );
 
 api.post(

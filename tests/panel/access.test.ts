@@ -20,6 +20,10 @@ const ENDPOINTS: [method: string, path: string, auth: 'public' | 'panel' | 'admi
   ['post', '/manage/applicants/:id/documents/:docType/verify', 'admin'],
   ['post', '/manage/applicants/:id/return', 'admin'],
   ['get', '/manage/applicants/:id/returns', 'panel'],
+  ['post', '/manage/applicants/:id/history/clear', 'admin'],
+  ['get', '/manage/applicants/:id/batch-options', 'admin'],
+  ['post', '/manage/applicants/:id/batch', 'admin'],
+  ['get', '/manage/applicants/:id/batch-transfers', 'admin'],
   /* Trash: a deleted applicant is listed there and can be brought back. */
   ['get', '/manage/applicants/trash', 'panel'],
   ['delete', '/manage/applicants/:id', 'admin'],
@@ -31,6 +35,7 @@ const ENDPOINTS: [method: string, path: string, auth: 'public' | 'panel' | 'admi
   ['post', '/manage/applicants/:id/documents', 'admin'],
   ['get', '/manage/applicants/:id/follow-ups', 'panel'],
   ['post', '/manage/applicants/:id/follow-ups', 'admin'],
+  ['get', '/manage/follow-up-statuses', 'panel'],
   ['get', '/manage/batches', 'panel'],
   ['post', '/manage/batches', 'admin'],
   ['get', '/manage/batches/:id', 'panel'],
@@ -38,6 +43,7 @@ const ENDPOINTS: [method: string, path: string, auth: 'public' | 'panel' | 'admi
   ['patch', '/manage/batches/:id', 'admin'],
   ['post', '/manage/batches/:id/start', 'admin'],
   ['post', '/manage/batches/:id/end', 'admin'],
+  ['post', '/manage/batches/:id/members', 'admin'],
   ['get', '/manage/settings/batch', 'panel'],
   ['put', '/manage/settings/batch', 'admin'],
   ['get', '/manage/settings/support', 'panel'],
@@ -71,10 +77,10 @@ beforeAll(async () => {
 afterAll(closeDatabase);
 
 describe('who may call the panel', () => {
-  it('has the 47 endpoints of the panel, each with its guard', () => {
+  it('has the 53 endpoints of the panel, each with its guard', () => {
     const sorted = (list: string[][]) => list.map((e) => e.join(' ')).sort();
     expect(sorted(declared().map((e) => [e.method, e.path, e.auth]))).toEqual(sorted(ENDPOINTS));
-    expect(ENDPOINTS).toHaveLength(47);
+    expect(ENDPOINTS).toHaveLength(53);
   });
 
   it.each(ENDPOINTS.filter(([, , auth]) => auth !== 'public'))('%s %s needs a panel session', async (method, path) => {

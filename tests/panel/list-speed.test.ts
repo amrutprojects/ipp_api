@@ -62,7 +62,8 @@ describe('the student list with 2,000 students', () => {
     ['last page', `/manage/applicants?limit=25&page=${STUDENTS / 25}`, STUDENTS + 1],
     ['largest page', '/manage/applicants?limit=100', STUDENTS + 1],
     ['one stage', '/manage/applicants?limit=25&application_stage=BATCH', 334],
-    ['sent back', '/manage/applicants?limit=25&application_stage=RETURNED', 0],
+    /* The one form in the batch and back with the Auditor (told by where it is, not by its history, which may be cleared). */
+    ['sent back', '/manage/applicants?limit=25&application_stage=RETURNED', 1],
     ['follow-up', '/manage/applicants?limit=25&follow_up=CALLED', STUDENTS + 1],
     ['no follow-up', '/manage/applicants?limit=25&follow_up=NONE', 0],
     ['search', '/manage/applicants?limit=25&search=last199', 11],

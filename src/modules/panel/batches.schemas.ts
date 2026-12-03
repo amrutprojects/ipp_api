@@ -40,6 +40,12 @@ export const createBatchBody = z
   .strict();
 export type CreateBatchBody = z.infer<typeof createBatchBody>;
 
+/* Add Candidates: approved students waiting for a batch, at most the batch's free places (the service checks). */
+export const addMembersBody = z
+  .object({ ids: studentIds({ max: BATCH_SIZE.MAX, twice: 'Each student may be listed only once', list: 'Students must be a list' }) })
+  .strict();
+export type AddMembersBody = z.infer<typeof addMembersBody>;
+
 export const updateBatchBody = z
   .object({ name: name.optional(), centre_id: uuid('Centre').optional(), ...schedule })
   .strict()

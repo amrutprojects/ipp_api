@@ -16,6 +16,8 @@ export const PROGRAM_KINDS = [
   'CGPA_SCALE',
   'QUALIFICATION_CLASS',
   'TECHNOLOGY',
+  /* Not a list of the form: the statuses of a follow-up (Student tracking), never offered to students. */
+  'FOLLOW_UP_STATUS',
 ] as const;
 export type ProgramKind = (typeof PROGRAM_KINDS)[number];
 export const isLinkedKind = (kind: string) => (LINKED_KINDS as readonly string[]).includes(kind);
@@ -90,13 +92,14 @@ export const STAGES = {
 } as const;
 export type Stage = keyof typeof STAGES;
 
-export const FOLLOW_UP_STATUS = {
-  PENDING: 'Pending follow-up',
-  CALLED: 'Follow-up call',
-  SECOND_CALL: 'Second follow-up',
-  FORM_FILLED: 'Form filled',
-} as const;
-export type FollowUpStatus = keyof typeof FOLLOW_UP_STATUS;
+/*
+ * The statuses of a follow-up are the list "Follow-up status" of Masters → Dropdown lists: a follow-up stores the code of
+ * one. PENDING, CALLED, SECOND_CALL and FORM_FILLED come with the program; one added there gets FU1, FU2, …
+ */
+export const FOLLOW_UP_KIND = 'FOLLOW_UP_STATUS';
+export type FollowUpStatus = string;
+/* The names of the lists that are no field's choices. */
+export const LIST_NAMES: Record<string, string> = { [FOLLOW_UP_KIND]: 'Follow-up status' };
 
 /* -------------------------------------------------------------------------------------------------------------- approval */
 

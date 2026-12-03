@@ -4,8 +4,8 @@ import { panelOf } from '../../http/auth';
 import { created, ok } from '../../http/respond';
 import { XLSX_MIME } from '../../lib/xlsx';
 import { batchExport } from './batch-export.service';
-import { batchListQuery, batchParams, batchRunBody, createBatchBody, updateBatchBody } from './batches.schemas';
-import { batch, createBatch, endBatch, listBatches, startBatch, updateBatch } from './batches.service';
+import { addMembersBody, batchListQuery, batchParams, batchRunBody, createBatchBody, updateBatchBody } from './batches.schemas';
+import { addMembers, batch, createBatch, endBatch, listBatches, startBatch, updateBatch } from './batches.service';
 import { disposition, send } from './files.service';
 
 export const batchesApi = new Api('Panel: batches');
@@ -31,7 +31,7 @@ api.post(
   {
     auth: 'admin',
     summary:
-      'Makes a batch of approved students of one district, exactly as many as its batch size, and sends it to the Divisional Officer',
+      'Makes a batch of approved students of one district, at most as many as its batch size (fewer leaves free places), and sends it to the Divisional Officer',
     returns: 'BatchDetail',
     body: createBatchBody,
     status: 201,
@@ -66,7 +66,8 @@ api.patch(
   '/manage/batches/:id',
   {
     auth: 'admin',
-    summary: 'Changes the name, center, dates, delivery mode or technology of a batch (its students are fixed)',
+    summary:
+      'Changes the name, center, dates, delivery mode or technology of a batch (its students change only by Change Batch and Add Candidates)',
     returns: 'BatchDetail',
     params: batchParams,
     notFound: NOT_FOUND,
@@ -76,12 +77,27 @@ api.patch(
 );
 
 api.post(
+  '/manage/batches/:id/members',
+  {
+    auth: 'admin',
+    summary:
+      'Add Candidates: fills the free places of a batch that has not started with approved students waiting for a batch, of its district, every document verified (409 beyond its saved size), and sends them to the Divisional Officer',
+    returns: 'BatchDetail',
+    params: batchParams,
+    notFound: NOT_FOUND,
+    body: addMembersBody,
+  },
+  async ({ req, res, params, body }) =>
+    ok(res, await addMembers(req, panelOf(res), params.id, body.ids), 'Candidates added and sent to the Divisional Officer'),
+);
+
+api.post(
   '/manage/batches/:id/start',
   {
     auth: 'admin',
     limited: true,
     summary:
-      'Starts the batch at the given date and time, once every student of it is final approved; the e-mail and password of the signed-in user confirm it (422 when wrong)',
+      'Starts the batch at the given date and time, once it is complete (students = its saved size) and every student of it is final approved (409 says why not); the e-mail and password of the signed-in user confirm it (422 when wrong)',
     returns: 'BatchDetail',
     params: batchParams,
     notFound: NOT_FOUND,
