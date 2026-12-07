@@ -26,6 +26,8 @@ const ENDPOINTS: [method: string, path: string, auth: 'public' | 'panel' | 'admi
   ['get', '/manage/applicants/:id/batch-transfers', 'admin'],
   /* Trash: a deleted applicant is listed there and can be brought back. */
   ['get', '/manage/applicants/trash', 'panel'],
+  /* Export to Excel of the student list (all its pages). */
+  ['get', '/manage/applicants/export.xlsx', 'panel'],
   ['delete', '/manage/applicants/:id', 'admin'],
   ['post', '/manage/applicants/:id/restore', 'admin'],
   ['get', '/manage/applicants/:id/documents/:docType/file', 'panel'],
@@ -77,10 +79,10 @@ beforeAll(async () => {
 afterAll(closeDatabase);
 
 describe('who may call the panel', () => {
-  it('has the 53 endpoints of the panel, each with its guard', () => {
+  it('has the 54 endpoints of the panel, each with its guard', () => {
     const sorted = (list: string[][]) => list.map((e) => e.join(' ')).sort();
     expect(sorted(declared().map((e) => [e.method, e.path, e.auth]))).toEqual(sorted(ENDPOINTS));
-    expect(ENDPOINTS).toHaveLength(53);
+    expect(ENDPOINTS).toHaveLength(54);
   });
 
   it.each(ENDPOINTS.filter(([, , auth]) => auth !== 'public'))('%s %s needs a panel session', async (method, path) => {
@@ -114,6 +116,7 @@ describe('who may call the panel', () => {
       '/manage/dashboard',
       '/manage/filters',
       '/manage/applicants',
+      '/manage/applicants/export.xlsx',
       `/manage/applicants/${student.id}`,
       `/manage/applicants/${student.id}/follow-ups`,
       `/manage/applicants/${student.id}/documents/PHOTO/file`,

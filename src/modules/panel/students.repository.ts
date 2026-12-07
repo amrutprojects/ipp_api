@@ -1,4 +1,4 @@
-import { one, rows } from '../../db/pool';
+import { one, pool, rows, type Db } from '../../db/pool';
 import { offset } from '../../lib/paging';
 import { APPROVAL_COLUMNS, APPROVAL_JOINS, type ApprovalRow } from '../../program/approval';
 import { STAGES, type ApprovalFilter, type FollowUpStatus, type Stage } from '../../program/constants';
@@ -92,6 +92,32 @@ export interface StudentRow extends ApprovalRow, FilterRow {
   auditor_approved: boolean;
 }
 
+/* By name (A–Z or Z–A; the same names newest first), or by when the account was created. */
+function orderOf(q: StudentListQuery): string {
+  const direction = q.sortOrder === 'ASC' ? 'ASC' : 'DESC';
+  return q.sortBy === 'name' ? `lower(btrim(a.full_name)) ${direction}, a.created_at DESC, a.id` : `a.created_at ${direction}, a.id`;
+}
+
+/* The rows of the accounts chosen in `page` (a CTE of their ids), each as the list shows it, in the list's order. */
+const rowsOf = (order: string) => `
+  SELECT a.id, a.full_name, a.email, a.mobile, ${STAGE} AS stage, a.created_at, a.verified_at, a.last_login_at,
+         p.status, p.basic_completed_at, p.main_completed_at, p.submitted_at, p.centre_id, p.registration_number,
+         greatest(a.created_at, a.verified_at, a.last_login_at, p.student_active_at) AS last_activity_at,
+         dc.uploaded, dc.verified,
+         fu.status AS follow_up_status, ${statusName('fu.status')} AS follow_up_label, fu.note AS follow_up_note, fu.created_at AS follow_up_at, fu.by AS follow_up_by,
+         ${FILTER_COLUMNS}, ${APPROVAL_COLUMNS},
+         (SELECT r.created_at FROM application_returns r WHERE r.application_id = p.id AND r.resubmitted_at IS NULL)
+           AS returned_at,
+         ${AUDITOR_APPROVED} AS auditor_approved
+  FROM page JOIN student_accounts a ON a.id = page.id ${APPLICATION}
+  ${FILTER_JOINS}${APPROVAL_JOINS}${DOCUMENT_COUNTS}
+  LEFT JOIN LATERAL (
+    SELECT f.status, f.note, f.created_at, u.name AS by
+    FROM follow_ups f LEFT JOIN panel_users u ON u.id = f.panel_user_id
+    WHERE f.account_id = a.id ORDER BY f.seq DESC LIMIT 1
+  ) fu ON true
+  ORDER BY ${order}`;
+
 /*
  * One page of students, and how many there are. The page's accounts are chosen first; everything else is read for them alone,
  * so a page far down the list costs no more than the first.
@@ -100,10 +126,7 @@ export async function findStudents(q: StudentListQuery, trash = false): Promise<
   const params: unknown[] = [];
   const where = conditions(q, params);
   const trashCondition = trash ? 'a.manage_deleted_at IS NOT NULL' : 'a.manage_deleted_at IS NULL';
-  const direction = q.sortOrder === 'ASC' ? 'ASC' : 'DESC';
-  /* By name (A–Z or Z–A; the same names newest first), or by when the account was created. */
-  const order =
-    q.sortBy === 'name' ? `lower(btrim(a.full_name)) ${direction}, a.created_at DESC, a.id` : `a.created_at ${direction}, a.id`;
+  const order = orderOf(q);
   const pageParams = [...params];
   const limit = `LIMIT $${pageParams.push(q.limit)} OFFSET $${pageParams.push(offset(q))}`;
   const [count, items] = await Promise.all([
@@ -111,28 +134,27 @@ export async function findStudents(q: StudentListQuery, trash = false): Promise<
     rows<StudentRow>(
       `WITH page AS MATERIALIZED (
          SELECT a.id FROM ${PEOPLE} WHERE a.deleted_at IS NULL AND ${trashCondition}${where} ORDER BY ${order} ${limit}
-       )
-       SELECT a.id, a.full_name, a.email, a.mobile, ${STAGE} AS stage, a.created_at, a.verified_at, a.last_login_at,
-              p.status, p.basic_completed_at, p.main_completed_at, p.submitted_at, p.centre_id, p.registration_number,
-              greatest(a.created_at, a.verified_at, a.last_login_at, p.student_active_at) AS last_activity_at,
-              dc.uploaded, dc.verified,
-              fu.status AS follow_up_status, ${statusName('fu.status')} AS follow_up_label, fu.note AS follow_up_note, fu.created_at AS follow_up_at, fu.by AS follow_up_by,
-              ${FILTER_COLUMNS}, ${APPROVAL_COLUMNS},
-              (SELECT r.created_at FROM application_returns r WHERE r.application_id = p.id AND r.resubmitted_at IS NULL)
-                AS returned_at,
-              ${AUDITOR_APPROVED} AS auditor_approved
-       FROM page JOIN student_accounts a ON a.id = page.id ${APPLICATION}
-       ${FILTER_JOINS}${APPROVAL_JOINS}${DOCUMENT_COUNTS}
-       LEFT JOIN LATERAL (
-         SELECT f.status, f.note, f.created_at, u.name AS by
-         FROM follow_ups f LEFT JOIN panel_users u ON u.id = f.panel_user_id
-         WHERE f.account_id = a.id ORDER BY f.seq DESC LIMIT 1
-       ) fu ON true
-       ORDER BY ${order}`,
+       )${rowsOf(order)}`,
       pageParams,
     ),
   ]);
   return { items, total: count!.total };
+}
+
+/*
+ * Every student of the list (not the Trash) that the search and filters keep, each once, in the list's order: what the list
+ * shows over all its pages (the Excel export of the list).
+ */
+export async function allStudents(q: StudentListQuery, db: Db = pool): Promise<StudentRow[]> {
+  const params: unknown[] = [];
+  const where = conditions(q, params);
+  return rows<StudentRow>(
+    `WITH page AS MATERIALIZED (
+       SELECT a.id FROM ${PEOPLE} WHERE a.deleted_at IS NULL AND a.manage_deleted_at IS NULL${where}
+     )${rowsOf(orderOf(q))}`,
+    params,
+    db,
+  );
 }
 
 export interface SummaryRow {

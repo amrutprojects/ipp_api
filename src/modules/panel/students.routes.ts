@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import type { Request } from 'express';
 import { Api } from '../../http/api';
 import { one, transaction } from '../../db/pool';
@@ -5,7 +6,10 @@ import { AppError } from '../../http/errors';
 import { audit } from '../../services/audit';
 import { panelOf } from '../../http/auth';
 import { ok } from '../../http/respond';
+import { XLSX_MIME } from '../../lib/xlsx';
+import { applicantsExport } from './applicants-export.service';
 import { STUDENT_NOT_FOUND, studentParams } from './common';
+import { disposition, send } from './files.service';
 import { AUDITOR_APPROVED } from './students.repository';
 import { studentListQuery } from './students.schemas';
 import { filters, listStudents, student, summary } from './students.service';
@@ -53,6 +57,21 @@ api.get(
   async ({ res, query }) => {
     const { items, meta } = await listStudents(query, true);
     ok(res, items, undefined, meta);
+  },
+);
+
+api.get(
+  '/manage/applicants/export.xlsx',
+  {
+    auth: 'panel',
+    summary:
+      'The student list as an Excel workbook (IPP_All_Applicants_YYYY-MM-DD.xlsx): every student the list shows over all its pages, with the same search, filters and order (page and limit are not used), never the Trash; sheets Applicants, Documents, Verification History (not cleared) and Follow-ups. Batch transfer dates and history clears for an ADMIN only. 409 EXPORT_TOO_LARGE when a sheet would pass the rows Excel holds',
+    file: XLSX_MIME,
+    query: studentListQuery,
+  },
+  async ({ res, query }) => {
+    const { fileName, data } = await applicantsExport(query, panelOf(res));
+    await send(res, Readable.from(data), XLSX_MIME, disposition('attachment', fileName));
   },
 );
 

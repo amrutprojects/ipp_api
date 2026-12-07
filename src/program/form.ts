@@ -164,6 +164,11 @@ export async function referenceNames(program: Program, form: Form, db: Db = pool
     [form.centre_id ?? '', form.district_id ?? ''],
     db,
   ))!;
+  return namesOf(program, form, row);
+}
+
+/* The same, given the names of the form's centre and district (read beforehand, e.g. for many forms at once). */
+export function namesOf(program: Program, form: Form, row: { centre: string | null; district: string | null }) {
   const choice = (key: string, kind: string) => (form[key] ? (program.optionName(kind, form[key]) ?? form[key]) : null);
   /* Typed, unless it was given choices of its own: shown as given. */
   const taluka = program.field('taluka');
@@ -184,7 +189,7 @@ export async function referenceNames(program: Program, form: Form, db: Db = pool
     qualification_class: choice('qualification_class', 'QUALIFICATION_CLASS'),
   };
 }
-export type FormNames = Awaited<ReturnType<typeof referenceNames>>;
+export type FormNames = ReturnType<typeof namesOf>;
 
 const NAMED: Record<string, keyof FormNames> = {
   caste_id: 'caste',
