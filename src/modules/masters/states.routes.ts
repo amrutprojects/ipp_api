@@ -18,14 +18,14 @@ statesApi.get(
 
 statesApi.post(
   '/manage/states',
-  { auth: 'admin', summary: 'Adds a state', returns: STATE, body: newStateBody, status: 201 },
+  { auth: 'panel', can: 'masters.edit', summary: 'Adds a state', returns: STATE, body: newStateBody, status: 201 },
   async (c) => created(c.res, await statesService.create(by(c), c.body), 'State added'),
 );
 
 statesApi.patch(
   '/manage/states/:id',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'masters.edit',
     summary: 'Renames a state, switches it on or off',
     returns: STATE,
     params: idParams,
@@ -38,7 +38,7 @@ statesApi.patch(
 statesApi.delete(
   '/manage/states/:id',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'masters.edit',
     summary: 'Deletes a state without districts (409 otherwise)',
     returns: 'null',
     params: idParams,

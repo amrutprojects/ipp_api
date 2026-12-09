@@ -10,7 +10,7 @@ const api = filesApi;
 api.get(
   '/manage/applicants/:id/documents/:docType/file',
   {
-    auth: 'panel',
+    auth: 'panel', can: 'documents.view', scope: { student: 'id' },
     summary: 'An uploaded document; ?download=1 = as a download named after the candidate',
     file: 'application/octet-stream',
     params: documentParams,
@@ -23,7 +23,7 @@ api.get(
 api.get(
   '/manage/applicants/:id/documents/:docType/link',
   {
-    auth: 'panel',
+    auth: 'panel', can: 'documents.view', scope: { student: 'id' },
     summary: 'A short-lived link to an uploaded document, for a tab to open it straight away (no ?download)',
     returns: '{ url, expires_at }',
     params: documentParams,
@@ -35,7 +35,7 @@ api.get(
 api.get(
   '/manage/applicants/:id/documents.zip',
   {
-    auth: 'panel',
+    auth: 'panel', can: 'documents.view', scope: { student: 'id' },
     summary: 'All uploaded documents of a student as a ZIP of one folder',
     file: 'application/zip',
     params: studentParams,

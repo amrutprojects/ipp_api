@@ -11,8 +11,8 @@ import { apis } from './routes';
 const WHO: Record<Endpoint['auth'], string> = {
   public: 'Public.',
   student: 'A signed-in student.',
-  panel: 'Any panel user.',
-  admin: 'A panel ADMIN (a VIEWER gets 403).',
+  panel: 'A panel user.',
+  super: 'The Super Admin.',
 };
 
 const failure = z.object({
@@ -45,7 +45,8 @@ export function openApiDocument() {
   for (const e of apis().flatMap((a) => a.endpoints)) {
     const errors: [status: string, description: string][] = [];
     if (e.auth !== 'public') errors.push(['401', 'Not signed in, or the session has expired']);
-    if (e.auth === 'admin') errors.push(['403', 'A VIEWER may not change anything']);
+    if (e.auth === 'super') errors.push(['403', 'Anyone but the Super Admin']);
+    if (e.can) errors.push(['403', 'A user without the permission']);
     if (e.params) errors.push(['404', e.notFound ?? 'Not found']);
     if (e.query || e.body || e.upload || e.multipart) errors.push(['422', 'One message per wrong field']);
     if (e.limited) errors.push(['429', 'Too many requests']);
@@ -54,7 +55,7 @@ export function openApiDocument() {
       path: e.path.replace(/:([A-Za-z]+)/g, '{$1}'),
       tags: [e.tag],
       summary: e.summary,
-      description: WHO[e.auth],
+      description: e.can ? `${WHO[e.auth]} Permission: ${[e.can].flat().join(" or ")}.` : WHO[e.auth],
       security: e.auth === 'public' ? [] : [{ [e.auth === 'student' ? 'student' : 'panel']: [] }],
       request: {
         ...(e.params ? { params: e.params as z.AnyZodObject } : {}),

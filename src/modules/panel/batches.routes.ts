@@ -15,13 +15,13 @@ const NOT_FOUND = 'Batch not found';
 api.get(
   '/manage/batches',
   {
-    auth: 'panel',
+    auth: 'panel', can: 'batches.view',
     summary: 'The batches, newest first; search by code, name, center or district',
     returns: 'Batch[] (sync: whether Sarthi has it), with meta { page, limit, total, totalPages, size: the default batch size }',
     query: batchListQuery,
   },
   async ({ res, query }) => {
-    const { items, meta } = await listBatches(query);
+    const { items, meta } = await listBatches(query, panelOf(res));
     ok(res, items, undefined, meta);
   },
 );
@@ -29,7 +29,7 @@ api.get(
 api.post(
   '/manage/batches',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'batches.create',
     summary:
       'Makes a batch of approved students of one district, at most as many as its batch size (fewer leaves free places), and sends it to the Divisional Officer',
     returns: 'BatchDetail',
@@ -42,14 +42,14 @@ api.post(
 
 api.get(
   '/manage/batches/:id',
-  { auth: 'panel', summary: 'One batch with its students', returns: 'BatchDetail', params: batchParams, notFound: NOT_FOUND },
+  { auth: 'panel', can: 'batches.view', scope: { batch: 'id' }, summary: 'One batch with its students', returns: 'BatchDetail', params: batchParams, notFound: NOT_FOUND },
   async ({ res, params }) => ok(res, await batch(params.id)),
 );
 
 api.get(
   '/manage/batches/:id/export.xlsx',
   {
-    auth: 'panel',
+    auth: 'panel', can: 'batches.export', scope: { batch: 'id' },
     summary:
       'The batch as an Excel workbook: its saved details, then one row per student with each registration field (every active one, and a switched-off one a student of the batch answered) and Yes / No for each document',
     file: XLSX_MIME,
@@ -65,7 +65,7 @@ api.get(
 api.patch(
   '/manage/batches/:id',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'batches.edit', scope: { batch: 'id' },
     summary:
       'Changes the name, center, dates, delivery mode or technology of a batch (its students change only by Change Batch and Add Candidates)',
     returns: 'BatchDetail',
@@ -79,7 +79,7 @@ api.patch(
 api.post(
   '/manage/batches/:id/members',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'batches.edit', scope: { batch: 'id' },
     summary:
       'Add Candidates: fills the free places of a batch that has not started with approved students waiting for a batch, of its district, every document verified (409 beyond its saved size), and sends them to the Divisional Officer',
     returns: 'BatchDetail',
@@ -94,7 +94,7 @@ api.post(
 api.post(
   '/manage/batches/:id/start',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'batches.run', scope: { batch: 'id' },
     limited: true,
     summary:
       'Starts the batch at the given date and time, once it is complete (students = its saved size) and every student of it is final approved (409 says why not); the e-mail and password of the signed-in user confirm it (422 when wrong)',
@@ -109,7 +109,7 @@ api.post(
 api.post(
   '/manage/batches/:id/end',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'batches.run', scope: { batch: 'id' },
     limited: true,
     summary:
       'Ends an ongoing batch at the given date and time; the e-mail and password of the signed-in user confirm it (422 when wrong)',

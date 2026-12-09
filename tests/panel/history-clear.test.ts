@@ -35,7 +35,7 @@ const outbox = () =>
     `SELECT kind, batch_id, application_id FROM link_outbox ORDER BY seq`,
   );
 const sendBackToCandidate = async (id: string) => {
-  await put('/manage/settings/rejection', admin.token, { enabled: true });
+  await put(`/manage/centres/${centre}/settings/rejection`, admin.token, { enabled: true });
   vi.spyOn(mailer, 'sendFormReturned').mockResolvedValue('SENT');
   const res = await post(`/manage/applicants/${id}/return`, admin.token, { reason: 'The Aadhaar card photo is not readable' });
   expect(res.status).toBe(200);

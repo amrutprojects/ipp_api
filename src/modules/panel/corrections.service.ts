@@ -11,6 +11,7 @@ import { MOBILE_RE, normaliseMobile } from '../../lib/text';
 import type { Form } from '../../program/constants';
 import { syncDocumentsVerified } from '../../program/document-checks';
 import { checkForm, fieldText, referenceNames } from '../../program/form';
+import { inCentres } from '../../program/scope';
 import { enqueueApplications } from '../../program/link/outbox';
 import { kickLink } from '../../program/link/runtime';
 import { loadProgram, type Program } from '../../program/masters';
@@ -72,7 +73,8 @@ const DEPENDENTS: Record<string, readonly string[]> = {
   disability_status: ['disability_type', 'disability_certificate_number'],
   grading_type: ['cgpa_scale', 'score'],
   cgpa_scale: ['score'],
-  district_id: ['technology'],
+  /* The technologies offered are the centre's (program/masters.ts). */
+  centre_id: ['technology'],
   mobile_number: ['alternate_mobile_number'],
 };
 
@@ -128,6 +130,10 @@ export async function editForm(req: Request, editor: Editor, accountId: string, 
       const affected = new Set(Object.keys(changed).flatMap((k) => [k, ...(DEPENDENTS[k] ?? [])]));
       const checked = await checkForm(program, { ...before, ...changed }, { stored: before, db });
       errors.push(...checked.errors.filter((e) => affected.has((e.field ?? '').replace(/^body\./, ''))));
+      /* A panel user moves a student only to one of their own centres: else the student would leave their reach. */
+      const centre = (changed.centre_id ?? '').toLowerCase();
+      if (editor.kind === 'PANEL' && centre && !inCentres(editor.user.centres, centre))
+        errors.push({ field: 'body.centre_id', message: 'Choose one of your centres' });
       if (errors.length) throw AppError.validation(errors);
 
       const after: Form = { ...before };

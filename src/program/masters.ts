@@ -82,7 +82,7 @@ export class Program {
     private readonly allOptions: ProgramOption[],
     private readonly allDocuments: ProgramDocument[],
     /* The technologies chosen per district (active choices only). */
-    private readonly districtCodes: Map<string, string[]>,
+    private readonly centreCodes: Map<string, string[]>,
   ) {
     this.byKey = new Map(fields.map((f) => [f.key, f]));
     this.byCode = new Map(allDocuments.map((d) => [d.code, d]));
@@ -132,18 +132,18 @@ export class Program {
   }
 
   /*
-   * The technologies offered to a student of a district: the ones chosen for it, else every active one (also when none of
-   * the chosen ones is active any more).
+   * The technologies offered to a student of a centre: the ones the centre chose (centre_technologies), else every active one
+   * (also when none of the chosen ones is active any more).
    */
-  technologies(districtId: string | null | undefined): ProgramOption[] {
+  technologies(centreId: string | null | undefined): ProgramOption[] {
     const all = this.options('TECHNOLOGY');
-    const chosen = districtId ? this.districtCodes.get(districtId) : undefined;
+    const chosen = centreId ? this.centreCodes.get(centreId) : undefined;
     return chosen?.length ? all.filter((o) => chosen.includes(o.code)) : all;
   }
-  /* Districts with a choice of technologies: their codes, in order. */
-  districtTechnologies(): Record<string, string[]> {
+  /* Centres with a choice of technologies: their codes, in order. */
+  centreTechnologies(): Record<string, string[]> {
     const order = this.options('TECHNOLOGY').map((o) => o.code);
-    return Object.fromEntries([...this.districtCodes].map(([id, codes]) => [id, order.filter((c) => codes.includes(c))]));
+    return Object.fromEntries([...this.centreCodes].map(([id, codes]) => [id, order.filter((c) => codes.includes(c))]));
   }
 
   /* The documents asked for now, in order. */
@@ -191,8 +191,8 @@ export async function loadProgram(db: Db = pool): Promise<Program> {
       db,
     );
   const chosen = () =>
-    rows<{ district_id: string; code: string }>(
-      `SELECT t.district_id, o.code FROM district_technologies t
+    rows<{ centre_id: string; code: string }>(
+      `SELECT t.centre_id, o.code FROM centre_technologies t
        JOIN program_options o ON o.id = t.option_id AND o.is_active AND o.kind = 'TECHNOLOGY'`,
       [],
       db,
@@ -202,7 +202,7 @@ export async function loadProgram(db: Db = pool): Promise<Program> {
     db === pool
       ? await Promise.all([fields(), options(), documents(), chosen()])
       : [await fields(), await options(), await documents(), await chosen()];
-  const districtCodes = new Map<string, string[]>();
-  for (const row of c) districtCodes.set(row.district_id, [...(districtCodes.get(row.district_id) ?? []), row.code]);
-  return new Program(f, o, d, districtCodes);
+  const centreCodes = new Map<string, string[]>();
+  for (const row of c) centreCodes.set(row.centre_id, [...(centreCodes.get(row.centre_id) ?? []), row.code]);
+  return new Program(f, o, d, centreCodes);
 }

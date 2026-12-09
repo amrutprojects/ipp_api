@@ -84,10 +84,14 @@ async function movable(db: Db, accountId: string, lock: boolean) {
     [p.id],
     db,
   ))!;
-  return { id: p.id, batch_id: p.batch_id!, district };
+  const centre = (await one<{ centre_id: string }>(`SELECT centre_id FROM batches WHERE id = $1`, [p.batch_id], db))!;
+  return { id: p.id, batch_id: p.batch_id!, district, centre_id: centre.centre_id };
 }
 
-/* The student's batch now, and the batches they may be moved to: of their district, not started, a free place, not their own. */
+/*
+ * The student's batch now, and the batches they may be moved to: of their district and of the centre of the batch they are in
+ * (centres decide their own batches), not started, a free place, not their own.
+ */
 export async function batchOptions(
   accountId: string,
 ): Promise<{ district: { id: string; name: string }; current: BatchOption; options: BatchOption[] }> {
@@ -95,8 +99,8 @@ export async function batchOptions(
   const current = await one<OptionRow>(`${OPTION} AND b.id = $1`, [p.batch_id]);
   if (!current) throw AppError.conflict(NOT_NOW.NOT_IN_BATCH, 'NOT_ALLOWED_NOW');
   const others = await rows<OptionRow>(
-    `${OPTION} AND b.district_id = $1 AND b.id <> $2 AND b.started_at IS NULL ORDER BY lower(b.name), b.id`,
-    [p.district.id, current.id],
+    `${OPTION} AND b.district_id = $1 AND b.centre_id = $3 AND b.id <> $2 AND b.started_at IS NULL ORDER BY lower(b.name), b.id`,
+    [p.district.id, current.id, p.centre_id],
   );
   return {
     district: p.district,
@@ -116,8 +120,8 @@ export async function transferStudent(
     /* The form first, then both batches in one order: two moves into the last free place cannot both get it. */
     const p = await movable(db, accountId, true);
     if (p.batch_id === batchId) throw AppError.conflict('The student is already in this batch.', 'SAME_BATCH');
-    const locked = await rows<{ id: string; name: string; district_id: string; size: number; started_at: Date | null }>(
-      `SELECT id, name, district_id, size, started_at FROM batches WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL ORDER BY id FOR UPDATE`,
+    const locked = await rows<{ id: string; name: string; district_id: string; centre_id: string; size: number; started_at: Date | null }>(
+      `SELECT id, name, district_id, centre_id, size, started_at FROM batches WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL ORDER BY id FOR UPDATE`,
       [[p.batch_id, batchId]],
       db,
     );
@@ -127,6 +131,8 @@ export async function transferStudent(
     if (!from) throw AppError.conflict(NOT_NOW.NOT_IN_BATCH, 'NOT_ALLOWED_NOW');
     if (to.district_id !== p.district.id)
       throw AppError.conflict(`A student can be moved only to a batch of their district (${p.district.name}).`, 'OTHER_DISTRICT');
+    if (to.centre_id !== p.centre_id)
+      throw AppError.conflict('A student can be moved only to a batch of the same centre.', 'OTHER_CENTRE');
     if (to.started_at) throw AppError.conflict('This batch has already started: no student can be added to it.', 'BATCH_STARTED');
     if ((await studentsIn(db, to.id)) >= to.size) throw AppError.conflict('This batch is full.', 'BATCH_FULL');
 

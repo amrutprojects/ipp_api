@@ -66,14 +66,14 @@ const LANDING =
 
 cmsApi.get(
   '/manage/cms/landing',
-  { auth: 'panel', summary: "The landing page's texts, links, buttons and switches, with the defaults", returns: LANDING },
+  { auth: 'panel', can: 'cms.view', summary: "The landing page's texts, links, buttons and switches, with the defaults", returns: LANDING },
   async ({ res }) => ok(res, await cmsService.landing()),
 );
 
 cmsApi.put(
   '/manage/cms/landing',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'cms.edit',
     summary: "Saves the landing page's texts, links, buttons and switches (the whole document)",
     returns: LANDING,
     body: saveLandingBody,
@@ -84,7 +84,7 @@ cmsApi.put(
 cmsApi.put(
   '/manage/cms/landing/logo',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'cms.edit',
     summary: 'Replaces the logo: one PNG, JPG, WebP or SVG of at most 1 MB in the field "logo"',
     returns: 'Logo { mime_type, size_bytes, version, path }',
     multipart: { receive: receiveLogo, description: `One image in the field "${LOGO_FIELD}".` },
@@ -94,7 +94,7 @@ cmsApi.put(
 
 cmsApi.delete(
   '/manage/cms/landing/logo',
-  { auth: 'admin', summary: 'Removes the logo: the page shows its title text instead', returns: 'null' },
+  { auth: 'panel', can: 'cms.edit', summary: 'Removes the logo: the page shows its title text instead', returns: 'null' },
   async (c) => {
     await cmsService.removeLogo(by(c));
     ok(c.res, null, 'Logo removed');
@@ -103,20 +103,20 @@ cmsApi.delete(
 
 cmsApi.get(
   '/manage/cms/courses',
-  { auth: 'panel', summary: 'Every course of the landing page, also the hidden ones, in order', returns: `${COURSE}[]` },
+  { auth: 'panel', can: 'cms.view', summary: 'Every course of the landing page, also the hidden ones, in order', returns: `${COURSE}[]` },
   async ({ res }) => ok(res, await cmsService.courses()),
 );
 
 cmsApi.post(
   '/manage/cms/courses',
-  { auth: 'admin', summary: 'Adds a course', returns: COURSE, body: newCourseBody, status: 201 },
+  { auth: 'panel', can: 'cms.edit', summary: 'Adds a course', returns: COURSE, body: newCourseBody, status: 201 },
   async (c) => created(c.res, await cmsService.createCourse(by(c), c.body), 'Course added'),
 );
 
 cmsApi.patch(
   '/manage/cms/courses/:id',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'cms.edit',
     summary: 'Changes a course, shows or hides it, opens or closes its registration button',
     returns: COURSE,
     params: idParams,
@@ -128,7 +128,7 @@ cmsApi.patch(
 
 cmsApi.delete(
   '/manage/cms/courses/:id',
-  { auth: 'admin', summary: 'Deletes a course', returns: 'null', params: idParams, notFound: 'Course not found' },
+  { auth: 'panel', can: 'cms.edit', summary: 'Deletes a course', returns: 'null', params: idParams, notFound: 'Course not found' },
   async (c) => {
     await cmsService.removeCourse(by(c), c.params.id);
     ok(c.res, null, 'Course deleted');
@@ -137,20 +137,20 @@ cmsApi.delete(
 
 cmsApi.get(
   '/manage/cms/faqs',
-  { auth: 'panel', summary: 'Every FAQ of the landing page, also the hidden ones, in order', returns: `${FAQ}[]` },
+  { auth: 'panel', can: 'cms.view', summary: 'Every FAQ of the landing page, also the hidden ones, in order', returns: `${FAQ}[]` },
   async ({ res }) => ok(res, await cmsService.faqs()),
 );
 
 cmsApi.post(
   '/manage/cms/faqs',
-  { auth: 'admin', summary: 'Adds a question', returns: FAQ, body: newFaqBody, status: 201 },
+  { auth: 'panel', can: 'cms.edit', summary: 'Adds a question', returns: FAQ, body: newFaqBody, status: 201 },
   async (c) => created(c.res, await cmsService.createFaq(by(c), c.body), 'Question added'),
 );
 
 cmsApi.patch(
   '/manage/cms/faqs/:id',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'cms.edit',
     summary: 'Changes a question or its answer, shows or hides it',
     returns: FAQ,
     params: idParams,
@@ -162,7 +162,7 @@ cmsApi.patch(
 
 cmsApi.delete(
   '/manage/cms/faqs/:id',
-  { auth: 'admin', summary: 'Deletes a question', returns: 'null', params: idParams, notFound: 'Question not found' },
+  { auth: 'panel', can: 'cms.edit', summary: 'Deletes a question', returns: 'null', params: idParams, notFound: 'Question not found' },
   async (c) => {
     await cmsService.removeFaq(by(c), c.params.id);
     ok(c.res, null, 'Question deleted');

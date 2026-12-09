@@ -168,8 +168,9 @@ describe('moving a student sent back by the Divisional Officer', () => {
 
   it('goes by the district of the form now: a student whose district was corrected is offered and moved to batches of the new one', async () => {
     const s = await makeApplication('RETURNED', { centre, by: admin, batch: from });
-    const puneCentre = await makeCentre({ district: 'PUN' });
-    const pune = await makeBatch({ centre: puneCentre, by: admin, district: 'PUN', size: 3, name: 'Pune One' });
+    /* A batch of the same centre for the new district (another centre's is never offered). */
+    const pune = await makeBatch({ centre, by: admin, district: 'PUN', size: 3, name: 'Pune One' });
+    await makeBatch({ centre: await makeCentre({ district: 'PUN' }), by: admin, district: 'PUN', size: 3, name: 'Pune Two' });
     await pool.query(`UPDATE applications SET data = jsonb_set(data, '{district_id}', to_jsonb($2::text)) WHERE id = $1`, [
       s.applicationId,
       await districtId('PUN'),
@@ -187,16 +188,30 @@ describe('moving a student sent back by the Divisional Officer', () => {
     expect(await outbox()).toEqual([{ kind: 'TRANSFER', batch_id: pune, application_id: s.applicationId, from_batch_id: from }]);
   });
 
+  it('moves a student only to a batch of the centre of their batch (OTHER_CENTRE)', async () => {
+    const s = await makeApplication('RETURNED', { centre, by: admin, batch: from });
+    const elsewhere = await makeBatch({ centre: await makeCentre({ name: 'Other Center' }), by: admin, size: 5, name: 'Elsewhere' });
+    expect((await options(s.student.id)).body.data.options.map((b: { id: string }) => b.id)).toEqual([to]);
+    const refused = await move(s.student.id, elsewhere);
+    expect([refused.status, refused.body.error.code, refused.body.message]).toEqual([
+      409,
+      'OTHER_CENTRE',
+      'A student can be moved only to a batch of the same centre.',
+    ]);
+    expect((await applicationRow(s.student.id)).batch_id).toBe(from);
+    expect(await rows(`SELECT 1 FROM batch_transfers`)).toEqual([]);
+  });
+
   it('is allowed while the candidate corrects the form', async () => {
     const s = await makeApplication('RETURNED', { centre, by: admin, batch: from });
-    await put('/manage/settings/rejection', admin.token, { enabled: true });
+    await put(`/manage/centres/${centre}/settings/rejection`, admin.token, { enabled: true });
     vi.spyOn(mailer, 'sendFormReturned').mockResolvedValue('SENT');
     expect((await post(`/manage/applicants/${s.student.id}/return`, admin.token, { reason: 'Upload the photo again' })).status).toBe(200);
     expect((await move(s.student.id, to)).status).toBe(200);
     expect((await applicationRow(s.student.id)).batch_id).toBe(to);
   });
 
-  it('is for an ADMIN only; the transfer history too', async () => {
+  it('needs batch_changes.manage; the transfer history too', async () => {
     const s = await makeApplication('RETURNED', { centre, by: admin, batch: from });
     expect((await move(s.student.id, to, viewer.token)).status).toBe(403);
     expect((await options(s.student.id, viewer.token)).status).toBe(403);

@@ -24,7 +24,7 @@ districtsApi.get(
 districtsApi.post(
   '/manage/districts',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'masters.edit',
     summary: 'Adds a district (without a code: made from the name; without a state: Maharashtra)',
     returns: DISTRICT,
     body: newDistrictBody,
@@ -36,7 +36,7 @@ districtsApi.post(
 districtsApi.patch(
   '/manage/districts/:id',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'masters.edit',
     summary: 'Renames a district, moves it to another state, switches it on or off',
     returns: DISTRICT,
     params: idParams,
@@ -49,7 +49,7 @@ districtsApi.patch(
 districtsApi.delete(
   '/manage/districts/:id',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'masters.edit',
     summary: "Deletes a district without talukas, centers, students' forms and batches (409 otherwise)",
     returns: 'null',
     params: idParams,

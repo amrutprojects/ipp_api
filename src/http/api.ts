@@ -2,7 +2,9 @@ import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 import { Router, type Request, type RequestHandler, type Response } from 'express';
 import { z } from 'zod';
 import { config } from '../config';
-import { requireAdmin, requirePanel, requireStudent } from './auth';
+import type { Permission } from '../program/permissions';
+import { batchInScope, inCentres, studentInScope } from '../program/scope';
+import { requirePanel, requirePermission, requireStudent, requireSuper, type PanelUser } from './auth';
 import { AppError, type FieldError } from './errors';
 import { handle, limiter, zodDetails } from './middleware';
 import { receiveDocuments } from './upload';
@@ -16,11 +18,15 @@ extendZodWithOpenApi(z);
  * The order of the checks: rate limit → who is calling → the record's id (a malformed one is a record that does not exist:
  * 404) → query and body (422, every problem at once) → handler.
  */
-export type Auth = 'public' | 'student' | 'panel' | 'admin';
+export type Auth = 'public' | 'student' | 'panel' | 'super';
 
 interface Spec<P extends z.ZodTypeAny, Q extends z.ZodTypeAny, B extends z.ZodTypeAny> {
-  /* public; student = a signed-in student; panel = any panel user; admin = a panel ADMIN. */
+  /* public; student = a signed-in student; panel = a panel user; super = the Super Admin. */
   auth: Auth;
+  /* With auth panel: the user needs one of these permissions (program/permissions.ts), else 403. */
+  can?: Permission | Permission[];
+  /* The path's student (account id), batch or centre must be of the user's centres, else 404 (program/scope.ts). */
+  scope?: { student: string } | { batch: string } | { centre: string };
   summary: string;
   /* What `data` of the answer is, in words (for the documentation). */
   returns?: string;
@@ -61,8 +67,30 @@ const GUARDS: Record<Auth, RequestHandler[]> = {
   public: [],
   student: [requireStudent],
   panel: [requirePanel],
-  admin: [requirePanel, requireAdmin],
+  super: [requirePanel, requireSuper],
 };
+const guards = (spec: { auth: Auth; can?: Permission | Permission[] }): RequestHandler[] =>
+  spec.can ? [...GUARDS[spec.auth], requirePermission(...[spec.can].flat())] : GUARDS[spec.auth];
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/* A student, batch or centre of another centre is a record that does not exist. A malformed id is left to the params check (404). */
+const scoped =
+  (scope: NonNullable<Spec<z.ZodTypeAny, z.ZodTypeAny, z.ZodTypeAny>['scope']>, notFound?: string): RequestHandler =>
+  (req, res, next) => {
+    const centres = (res.locals.panel as PanelUser).centres;
+    const id = req.params['student' in scope ? scope.student : 'batch' in scope ? scope.batch : scope.centre];
+    if (centres === null || !id || !UUID.test(id)) return next();
+    const check =
+      'student' in scope
+        ? studentInScope(centres, id)
+        : 'batch' in scope
+          ? batchInScope(centres, id)
+          : Promise.resolve(inCentres(centres, id.toLowerCase()));
+    check.then(
+      (ok) => next(ok ? undefined : AppError.notFound(notFound ?? 'Not found')),
+      next,
+    );
+  };
 
 /* One counter per client for all the sign-in, sign-up and OTP endpoints together. */
 const authLimiter = limiter(config.rateLimit.authMax);
@@ -109,7 +137,8 @@ export class Api {
       this.router[method](
         path,
         ...(spec.limited ? [authLimiter] : []),
-        ...GUARDS[spec.auth],
+        ...guards(spec),
+        ...(spec.scope ? [scoped(spec.scope, spec.notFound)] : []),
         ...(spec.upload ? [receiveDocuments] : []),
         ...(spec.multipart ? [spec.multipart.receive] : []),
         run,

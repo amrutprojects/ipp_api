@@ -1,3 +1,4 @@
+import { centreSql, type Centres } from '../../program/scope';
 import { one, pool, rows, type Db } from '../../db/pool';
 import { contains, offset } from '../../lib/paging';
 import { APPROVAL_COLUMNS, APPROVAL_JOINS, type ApprovalRow } from '../../program/approval';
@@ -50,17 +51,18 @@ const SELECT = `SELECT b.id, b.code, b.name, b.centre_id, c.name AS centre_name,
     b.district_id, d.name AS district_name, b.size, b.start_date, b.end_date, b.delivery_mode,
     b.technology_id, t.code AS technology_code, t.name_en AS technology_name,
     (SELECT count(*)::int FROM applications p
-     WHERE p.batch_id = b.id AND p.deleted_at IS NULL AND p.centre_id <> b.centre_id) AS other_centre,
+     WHERE p.batch_id = b.id AND p.deleted_at IS NULL AND p.centre_id IS DISTINCT FROM b.centre_id) AS other_centre,
     b.created_at, cu.name AS created_by, b.updated_at, uu.name AS updated_by,
     b.started_at, su.name AS started_by, b.ended_at, eu.name AS ended_by
   ${FROM}`;
 
-export async function findBatches(q: BatchListQuery): Promise<{ items: BatchRow[]; total: number }> {
+/* The batches of the user's centres (program/scope.ts). */
+export async function findBatches(q: BatchListQuery, centres: Centres): Promise<{ items: BatchRow[]; total: number }> {
   const params: unknown[] = [];
-  let where = '';
+  let where = centreSql(centres, 'b.centre_id', params);
   if (q.search) {
     const n = `$${params.push(contains(q.search))}`;
-    where = ` AND (b.name ILIKE ${n} OR b.code ILIKE ${n} OR c.name ILIKE ${n} OR c.code ILIKE ${n} OR d.name ILIKE ${n})`;
+    where += ` AND (b.name ILIKE ${n} OR b.code ILIKE ${n} OR c.name ILIKE ${n} OR c.code ILIKE ${n} OR d.name ILIKE ${n})`;
   }
   const order = `${q.sortBy === 'name' ? 'lower(b.name)' : 'b.created_at'} ${q.sortOrder === 'ASC' ? 'ASC' : 'DESC'}, b.id`;
   const pageParams = [...params];
@@ -101,6 +103,8 @@ export const findMembers = (batchId: string, db: Db = pool) =>
 
 export interface CandidateRow extends DocumentCounts {
   id: string;
+  /* The student's centre (student_accounts.centre_id). */
+  centre_id: string | null;
   approval_stage: ApprovalStage | null;
   batch_id: string | null;
   /* null = the form has none. */
@@ -117,8 +121,8 @@ export async function lockCandidates(accountIds: string[], db: Db): Promise<Cand
     db,
   );
   return rows<CandidateRow>(
-    `SELECT p.id, p.approval_stage, p.batch_id, dd.id AS district_id, dd.name AS district, dc.uploaded, dc.verified
-     FROM applications p LEFT JOIN districts dd ON dd.id = p.district_id${DOCUMENT_COUNTS}
+    `SELECT p.id, a.centre_id, p.approval_stage, p.batch_id, dd.id AS district_id, dd.name AS district, dc.uploaded, dc.verified
+     FROM applications p JOIN student_accounts a ON a.id = p.account_id LEFT JOIN districts dd ON dd.id = p.district_id${DOCUMENT_COUNTS}
      WHERE p.id = ANY($1::uuid[])`,
     [locked.map((p) => p.id)],
     db,

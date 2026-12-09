@@ -1,17 +1,20 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { config } from '../../src/config';
 import { rows } from '../../src/db/pool';
+import { NOT_ALLOWED } from '../../src/http/auth';
 import { closeDatabase, resetDatabase } from '../helpers/db';
-import { districtId, makePanelUser, type TestPanelUser } from '../helpers/factory';
+import { makeCentre, makePanelUser, type TestPanelUser } from '../helpers/factory';
 import { audits, detailsOf, fieldsOf, get, put, UNKNOWN_ID } from './helpers';
 
 let admin: TestPanelUser;
 let viewer: TestPanelUser;
+let centre: string;
 const contact = { ...config.support };
 beforeEach(async () => {
   await resetDatabase();
   admin = await makePanelUser('ADMIN', { name: 'Settings Admin' });
   viewer = await makePanelUser('VIEWER');
+  centre = await makeCentre({ name: 'Main Centre' });
   Object.assign(config.support, { email: 'help@example.test', mobile: '9000000001' });
 });
 afterAll(async () => {
@@ -19,12 +22,13 @@ afterAll(async () => {
   await closeDatabase();
 });
 
-const read = async (key: string) => (await get(`/manage/settings/${key}`, viewer.token)).body.data;
-const save = (key: string, body: object) => put(`/manage/settings/${key}`, admin.token, body);
+const path = (key: string, id = centre) => `/manage/centres/${id}/settings/${key}`;
+const read = async (key: string) => (await get(path(key), viewer.token)).body.data;
+const save = (key: string, body: object) => put(path(key), admin.token, body);
 
 describe('batch size', () => {
   it('is 30 until it is set to another whole number from 1 to 100', async () => {
-    expect(await read('batch')).toEqual({ size: 30, districts: [], updated_at: null, updated_by: null, district_required: true });
+    expect(await read('batch')).toEqual({ size: 30, updated_at: null, updated_by: null, district_required: true });
     for (const [size, message] of [
       [0, 'Batch size must be at least 1'],
       [101, 'Batch size must be at most 100'],
@@ -34,14 +38,15 @@ describe('batch size', () => {
     ] as const)
       expect(detailsOf(await save('batch', { size }))).toEqual([{ field: 'body.size', message }]);
     expect(detailsOf(await save('batch', {}))).toEqual([{ field: 'body.size', message: 'Batch size is required' }]);
-    expect(await read('batch')).toEqual({ size: 30, districts: [], updated_at: null, updated_by: null, district_required: true });
+    /* District sizes are gone: a centre has one size. */
+    expect(fieldsOf(await save('batch', { size: 5, districts: [] }))).toEqual(['body.districts']);
+    expect(await read('batch')).toEqual({ size: 30, updated_at: null, updated_by: null, district_required: true });
 
     const res = await save('batch', { size: 2 });
     expect(res.status).toBe(200);
     expect(res.body.message).toBe('Batch size saved');
     expect(res.body.data).toEqual({
       size: 2,
-      districts: [],
       updated_at: expect.any(String),
       updated_by: 'Settings Admin',
       district_required: true,
@@ -49,86 +54,71 @@ describe('batch size', () => {
     expect(await read('batch')).toEqual(res.body.data);
     expect((await save('batch', { size: 100 })).body.data.size).toBe(100);
     expect((await save('batch', { size: 1 })).body.data.size).toBe(1);
-    expect(await rows(`SELECT key FROM settings`)).toEqual([{ key: 'batch' }]);
+    expect(await rows(`SELECT centre_id, key FROM centre_settings`)).toEqual([{ centre_id: centre, key: 'batch' }]);
     const log = await audits('edp.settings.batch');
     expect(log).toHaveLength(3);
-    expect(log[0]).toMatchObject({ resource: 'settings', resource_id: 'batch', actor_kind: 'PANEL', actor_id: admin.id });
+    expect(log[0]).toMatchObject({
+      resource: 'settings',
+      resource_id: centre,
+      actor_kind: 'PANEL',
+      actor_id: admin.id,
+      details: { key: 'batch' },
+    });
+  });
+
+  it('is for settings.edit to change', async () => {
+    const res = await put(path('batch'), viewer.token, { size: 5 });
+    expect([res.status, res.body.message]).toEqual([403, NOT_ALLOWED]);
   });
 });
 
-describe('batch size of a district', () => {
-  const id = districtId;
-  const sizes = async () => (await read('batch')).districts;
-
-  it('is set, changed and taken away with the list; without a list it stays', async () => {
-    const [nashik, pune, satara] = [await id('NAS'), await id('PUN'), await id('SAT')];
-    const first = await save('batch', {
-      size: 30,
-      districts: [
-        { district_id: pune, size: 10 },
-        { district_id: nashik.toUpperCase(), size: 5 },
-      ],
+describe('settings of each centre', () => {
+  it('are their own: saving one centre leaves the others at theirs', async () => {
+    const other = await makeCentre({ name: 'Other Centre' });
+    await save('batch', { size: 12 });
+    await save('rejection', { enabled: true });
+    expect((await get(path('batch', other), admin.token)).body.data.size).toBe(30);
+    expect((await get(path('rejection', other), admin.token)).body.data.enabled).toBe(false);
+    expect((await get(path('rejection'), admin.token)).body.data).toEqual({
+      enabled: true,
+      updated_at: expect.any(String),
+      updated_by: 'Settings Admin',
     });
-    expect(first.body.data).toMatchObject({
-      size: 30,
-      districts: [
-        { district_id: nashik, name: 'Nashik', size: 5 },
-        { district_id: pune, name: 'Pune', size: 10 },
-      ],
-    });
-    expect((await save('batch', { size: 20 })).body.data).toMatchObject({ size: 20, districts: [{ size: 5 }, { size: 10 }] });
-    await save('batch', {
-      size: 20,
-      districts: [
-        { district_id: pune, size: 12 },
-        { district_id: satara, size: 1 },
-      ],
-    });
-    expect(await sizes()).toEqual([
-      { district_id: pune, name: 'Pune', size: 12 },
-      { district_id: satara, name: 'Satara', size: 1 },
-    ]);
-    expect((await save('batch', { size: 20, districts: [] })).body.data.districts).toEqual([]);
-    expect((await audits('edp.settings.batch')).map((e) => e.details)).toEqual([
-      { districts: 2 },
-      null,
-      { districts: 2 },
-      { districts: 0 },
-    ]);
   });
 
-  it('says what is wrong, and saves nothing then', async () => {
-    const pune = await id('PUN');
-    const wrong = async (districts: unknown) => detailsOf(await save('batch', { size: 7, districts }));
-    expect(await wrong('x')).toEqual([{ field: 'body.districts', message: 'Districts must be a list' }]);
-    expect(await wrong([{ district_id: pune, size: 0 }])).toEqual([
-      { field: 'body.districts.0.size', message: 'Batch size must be at least 1' },
-    ]);
-    expect(await wrong([{ district_id: pune, size: 101 }])).toEqual([
-      { field: 'body.districts.0.size', message: 'Batch size must be at most 100' },
-    ]);
-    expect(await wrong([{ district_id: 'x', size: 5 }, { size: 5 }])).toEqual([
-      { field: 'body.districts.0.district_id', message: 'District is not valid' },
-      { field: 'body.districts.1.district_id', message: 'District is required' },
-    ]);
-    expect(
-      await wrong([
-        { district_id: pune, size: 5 },
-        { district_id: pune.toUpperCase(), size: 6 },
-      ]),
-    ).toEqual([{ field: 'body.districts.1.district_id', message: 'Each district may be listed only once' }]);
-    expect(
-      await wrong([
-        { district_id: pune, size: 5 },
-        { district_id: UNKNOWN_ID, size: 6 },
-      ]),
-    ).toEqual([{ field: 'body.districts.1.district_id', message: 'District not found' }]);
-    expect(await read('batch')).toMatchObject({ size: 30, districts: [] });
+  it("are read and saved only for the user's centres; another centre is not found", async () => {
+    const other = await makeCentre({ name: 'Other Centre' });
+    const local = await makePanelUser({ permissions: ['settings.view', 'settings.edit'] }, { centres: [centre] });
+    expect((await put(path('batch'), local.token, { size: 9 })).status).toBe(200);
+    expect((await get(path('batch'), local.token)).body.data.size).toBe(9);
+    for (const res of [await get(path('batch', other), local.token), await put(path('batch', other), local.token, { size: 9 })])
+      expect([res.status, res.body.message]).toEqual([404, 'Centre not found']);
+    expect((await get(path('batch', UNKNOWN_ID), admin.token)).status).toBe(404);
+    expect((await get(path('batch', 'nope'), admin.token)).status).toBe(404);
+    /* Read-only: settings.view without settings.edit. */
+    const reader = await makePanelUser({ permissions: ['settings.view'] }, { centres: [centre] });
+    expect((await get(path('help'), reader.token)).status).toBe(200);
+    expect((await put(path('rejection'), reader.token, { enabled: true })).status).toBe(403);
+    const nobody = await makePanelUser({ permissions: ['students.view'] });
+    expect((await get(path('help'), nobody.token)).status).toBe(403);
   });
 
-  it('is for the ADMIN to change', async () => {
-    const res = await put('/manage/settings/batch', viewer.token, { size: 5, districts: [] });
-    expect(res.status).toBe(403);
+  it("GET /manage/settings/batch-sizes lists the size at each of the user's centres", async () => {
+    const other = await makeCentre({ name: 'Other Centre' });
+    await save('batch', { size: 12 });
+    expect((await get('/manage/settings/batch-sizes', admin.token)).body.data).toEqual({
+      centres: [
+        { centre_id: centre, name: 'Main Centre', size: 12 },
+        { centre_id: other, name: 'Other Centre', size: 30 },
+      ],
+      district_required: true,
+    });
+    const local = await makePanelUser({ permissions: ['batches.create'] }, { centres: [other] });
+    expect((await get('/manage/settings/batch-sizes', local.token)).body.data.centres).toEqual([
+      { centre_id: other, name: 'Other Centre', size: 30 },
+    ]);
+    const none = await makePanelUser({ permissions: ['students.view'] });
+    expect((await get('/manage/settings/batch-sizes', none.token)).status).toBe(403);
   });
 });
 

@@ -13,7 +13,7 @@ const api = correctionsApi;
 api.put(
   '/manage/applicants/:id/form',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'students.edit', scope: { student: 'id' },
     summary: 'Corrects a submitted form (only the changed fields are sent) until its final approval',
     returns: 'ApplicantDetail',
     params: studentParams,
@@ -30,7 +30,7 @@ api.put(
 api.post(
   '/manage/applicants/:id/documents',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'students.edit', scope: { student: 'id' },
     summary: 'Replaces or adds documents of a submitted form; a replaced one has to be verified again',
     returns: 'ApplicantDetail',
     params: studentParams,

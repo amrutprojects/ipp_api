@@ -5,8 +5,12 @@ import { STAGES, type ApprovalFilter, type FollowUpStatus, type Stage } from '..
 import { DOCUMENT_COUNTS } from '../../program/document-checks';
 import { OPEN_RETURN } from '../../program/returns';
 import { FILTER_COLUMNS, FILTER_JOINS, filterSql, type FilterRow } from '../../program/filters';
+import { centreSql, type Centres } from '../../program/scope';
 import { statusName } from './follow-ups.service';
 import type { StudentListQuery } from './students.schemas';
+
+/* The list's query with the panel user's centres (program/scope.ts). */
+export type ScopedListQuery = StudentListQuery & { centres?: Centres };
 
 /* The SQL of the student list and its counts, over student_accounts `a` and its application `p` (may be missing). */
 
@@ -50,7 +54,7 @@ function approvalSql(filter: ApprovalFilter, add: (v: unknown) => string): strin
 
 const isStage = (v: string): v is Stage => v in STAGES;
 
-function conditions(q: StudentListQuery, params: unknown[]): string {
+function conditions(q: ScopedListQuery, params: unknown[]): string {
   const add = (v: unknown) => `$${params.push(v)}`;
   let where = filterSql(q, params);
   const at = q.application_stage;
@@ -101,7 +105,7 @@ function orderOf(q: StudentListQuery): string {
 /* The rows of the accounts chosen in `page` (a CTE of their ids), each as the list shows it, in the list's order. */
 const rowsOf = (order: string) => `
   SELECT a.id, a.full_name, a.email, a.mobile, ${STAGE} AS stage, a.created_at, a.verified_at, a.last_login_at,
-         p.status, p.basic_completed_at, p.main_completed_at, p.submitted_at, p.centre_id, p.registration_number,
+         p.status, p.basic_completed_at, p.main_completed_at, p.submitted_at, a.centre_id, p.registration_number,
          greatest(a.created_at, a.verified_at, a.last_login_at, p.student_active_at) AS last_activity_at,
          dc.uploaded, dc.verified,
          fu.status AS follow_up_status, ${statusName('fu.status')} AS follow_up_label, fu.note AS follow_up_note, fu.created_at AS follow_up_at, fu.by AS follow_up_by,
@@ -122,7 +126,7 @@ const rowsOf = (order: string) => `
  * One page of students, and how many there are. The page's accounts are chosen first; everything else is read for them alone,
  * so a page far down the list costs no more than the first.
  */
-export async function findStudents(q: StudentListQuery, trash = false): Promise<{ items: StudentRow[]; total: number }> {
+export async function findStudents(q: ScopedListQuery, trash = false): Promise<{ items: StudentRow[]; total: number }> {
   const params: unknown[] = [];
   const where = conditions(q, params);
   const trashCondition = trash ? 'a.manage_deleted_at IS NOT NULL' : 'a.manage_deleted_at IS NULL';
@@ -145,7 +149,7 @@ export async function findStudents(q: StudentListQuery, trash = false): Promise<
  * Every student of the list (not the Trash) that the search and filters keep, each once, in the list's order: what the list
  * shows over all its pages (the Excel export of the list).
  */
-export async function allStudents(q: StudentListQuery, db: Db = pool): Promise<StudentRow[]> {
+export async function allStudents(q: ScopedListQuery, db: Db = pool): Promise<StudentRow[]> {
   const params: unknown[] = [];
   const where = conditions(q, params);
   return rows<StudentRow>(
@@ -165,9 +169,10 @@ export interface SummaryRow {
   n: number;
 }
 
-/* Every student, counted by stage, follow-up status and approval together. */
-export const countStudents = () =>
-  rows<SummaryRow>(
+/* Every student of the centres, counted by stage, follow-up status and approval together. */
+export function countStudents(centres: Centres) {
+  const params: unknown[] = [];
+  return rows<SummaryRow>(
     `SELECT ${STAGE} AS stage, coalesce(fu.status, 'NONE') AS follow_up,
             CASE WHEN p.status = 'SUBMITTED' THEN
               coalesce(p.approval_stage, CASE WHEN ${OPEN_RETURN('p')} THEN 'WITH_CANDIDATE'
@@ -176,5 +181,7 @@ export const countStudents = () =>
      FROM ${PEOPLE}
      LEFT JOIN (SELECT DISTINCT ON (account_id) account_id, status FROM follow_ups ORDER BY account_id, seq DESC) fu
        ON fu.account_id = a.id
-     WHERE a.deleted_at IS NULL AND a.manage_deleted_at IS NULL GROUP BY 1, 2, 3`,
+     WHERE a.deleted_at IS NULL AND a.manage_deleted_at IS NULL${centreSql(centres, 'a.centre_id', params)} GROUP BY 1, 2, 3`,
+    params,
   );
+}

@@ -1,41 +1,48 @@
 import { one, pool, rows, transaction, type Db } from '../../db/pool';
 import { AppError } from '../../http/errors';
+import { centreSql, type Centres } from '../../program/scope';
 import { record, type By } from './common.service';
-import type { DistrictTechnologiesBody } from './technologies.schemas';
+import type { CentreTechnologiesBody } from './technologies.schemas';
 
 /*
- * The technologies offered to the students of a district. None selected, or none of the selected ones active any more: every
+ * The technologies offered to the students of a centre. None selected, or none of the selected ones active any more: every
  * active technology (`all`). `codes` also has the selected ones that are switched off.
  */
-interface DistrictTechnologies {
-  district_id: string;
+interface CentreTechnologies {
+  centre_id: string;
+  centre: string;
+  centre_code: string;
   district: string;
   all: boolean;
   codes: string[];
 }
 
-const districts = (db: Db, districtId: string | null) =>
-  rows<DistrictTechnologies>(
-    `SELECT d.id AS district_id, d.name AS district, NOT coalesce(bool_or(o.is_active), false) AS all,
+function centres(db: Db, scope: Centres, centreId: string | null) {
+  const params: unknown[] = [centreId];
+  return rows<CentreTechnologies>(
+    `SELECT c.id AS centre_id, c.name AS centre, c.code AS centre_code, d.name AS district,
+            NOT coalesce(bool_or(o.is_active), false) AS all,
             coalesce(array_agg(o.code::text ORDER BY o.display_order, o.code) FILTER (WHERE o.id IS NOT NULL), '{}') AS codes
-     FROM districts d
-     LEFT JOIN district_technologies t ON t.district_id = d.id
+     FROM centres c
+     JOIN districts d ON d.id = c.district_id
+     LEFT JOIN centre_technologies t ON t.centre_id = c.id
      LEFT JOIN program_options o ON o.id = t.option_id AND o.kind = 'TECHNOLOGY' AND o.deleted_at IS NULL
-     WHERE d.deleted_at IS NULL AND (d.id = $1::uuid OR ($1::uuid IS NULL AND d.is_active))
-     GROUP BY d.id ORDER BY lower(d.name), d.id`,
-    [districtId],
+     WHERE c.deleted_at IS NULL AND ($1::uuid IS NULL OR c.id = $1::uuid)${centreSql(scope, 'c.id', params)}
+     GROUP BY c.id, d.name ORDER BY lower(c.name), c.id`,
+    params,
     db,
   );
+}
 
 export const technologiesService = {
-  /* The active districts, A to Z. */
-  list: () => districts(pool, null),
+  /* The user's centres, A to Z. */
+  list: (scope: Centres) => centres(pool, scope, null),
 
-  /* Replaces the technologies selected for a district (also an inactive one); none = all. */
-  save(who: By, districtId: string, body: DistrictTechnologiesBody) {
+  /* Replaces the technologies a centre offers (also an inactive centre); none = all. The route checked it is the user's. */
+  save(who: By, centreId: string, body: CentreTechnologiesBody) {
     return transaction(async (db) => {
-      const district = await one('SELECT 1 FROM districts WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [districtId], db);
-      if (!district) throw AppError.notFound('District not found');
+      const centre = await one('SELECT 1 FROM centres WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [centreId], db);
+      if (!centre) throw AppError.notFound('Centre not found');
       const options = await rows<{ id: string }>(
         `SELECT id FROM program_options WHERE kind = 'TECHNOLOGY' AND deleted_at IS NULL AND upper(code) = ANY($1::text[])`,
         [body.codes],
@@ -43,13 +50,13 @@ export const technologiesService = {
       );
       if (options.length !== body.codes.length)
         throw AppError.validation([{ field: 'body.codes', message: 'Choose technologies of the Technology master only' }]);
-      await db.query('DELETE FROM district_technologies WHERE district_id = $1', [districtId]);
-      await db.query('INSERT INTO district_technologies (district_id, option_id) SELECT $1, x FROM unnest($2::uuid[]) AS x', [
-        districtId,
+      await db.query('DELETE FROM centre_technologies WHERE centre_id = $1', [centreId]);
+      await db.query('INSERT INTO centre_technologies (centre_id, option_id) SELECT $1, x FROM unnest($2::uuid[]) AS x', [
+        centreId,
         options.map((o) => o.id),
       ]);
-      await record(db, who, 'edp.master.district_technologies', 'district', districtId, { count: options.length });
-      return (await districts(db, districtId))[0]!;
+      await record(db, who, 'edp.master.centre_technologies', 'centre', centreId, { count: options.length });
+      return (await centres(db, null, centreId))[0]!;
     });
   },
 };

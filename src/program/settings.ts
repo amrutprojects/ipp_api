@@ -4,11 +4,11 @@ import { logger } from '../lib/logger';
 import { BATCH_SIZE } from './constants';
 
 /*
- * The settings the panel edits (table settings, one row per key), with the defaults used until a row is saved. "batch": how
- * many students a new batch has (a district can have a size of its own: districts.batch_size). "support": the contact line students see after submitting and in e-mails. "welcome": the
+ * The settings the panel edits, one set per centre (table centre_settings), with the defaults used until a centre saves its
+ * own. "batch": how many students a new batch of the centre has. "support": the contact line students see after submitting and in e-mails. "welcome": the
  * dialog shown once the account is created. "help": the Help button's contact details. "rejection": whether the Auditor
  * can send a submitted form back to the candidate (an e-mail with the reason; the candidate corrects it, and saving it sends
- * it back to the Auditor) — off until an ADMIN switches it on.
+ * it back to the Auditor) — off until the centre switches it on.
  */
 export interface SavedMeta {
   /* null = never saved: the defaults are in use. */
@@ -128,71 +128,85 @@ const SHAPES: { [K in SettingKey]: (v: Saved<K>) => SettingValues[K] } = {
   rejection: (v) => ({ enabled: v.enabled === true }),
 };
 
-async function read<K extends SettingKey>(key: K, db: Db): Promise<SettingValues[K] & SavedMeta> {
+/*
+ * The settings of one centre (centre_settings): each centre has its own, and none is shared. A centre that never saved one
+ * has the defaults of the code. A student's are the ones of their centre; before they have one, the defaults.
+ */
+async function read<K extends SettingKey>(key: K, centreId: string, db: Db): Promise<SettingValues[K] & SavedMeta> {
   const row = await one<{ value: Saved<K> | null } & SavedMeta>(
     `SELECT s.value, s.updated_at, u.name AS updated_by
-     FROM settings s LEFT JOIN panel_users u ON u.id = s.updated_by WHERE s.key = $1`,
-    [key],
+     FROM centre_settings s LEFT JOIN panel_users u ON u.id = s.updated_by WHERE s.centre_id = $1 AND s.key = $2`,
+    [centreId, key],
     db,
   );
   if (!row) return { ...DEFAULTS[key](), updated_at: null, updated_by: null };
   return { ...SHAPES[key](row.value ?? {}), updated_at: row.updated_at, updated_by: row.updated_by };
 }
 
-/* A setting as saved (else the defaults), when it was last saved and by whom. */
-export const batchSettings = (db: Db = pool): Promise<BatchSettings> => read('batch', db);
+/* A centre's setting as saved (else the defaults), when it was last saved and by whom. */
+export const batchSettings = (centreId: string, db: Db = pool): Promise<BatchSettings> => read('batch', centreId, db);
+export const supportSettings = (centreId: string, db: Db = pool): Promise<SupportSettings> => read('support', centreId, db);
+export const welcomeSettings = (centreId: string, db: Db = pool): Promise<WelcomeSettings> => read('welcome', centreId, db);
+export const helpSettings = (centreId: string, db: Db = pool): Promise<HelpSettings> => read('help', centreId, db);
+export const rejectionSettings = (centreId: string, db: Db = pool): Promise<RejectionSettings> =>
+  read('rejection', centreId, db);
 
-export interface DistrictSize {
-  district_id: string;
-  name: string;
-  size: number;
+/* How many students a new batch of the centre has, with the centre's name. */
+export async function batchSizeOf(db: Db, centreId: string): Promise<{ size: number; name: string }> {
+  const c = await one<{ name: string }>(`SELECT name FROM centres WHERE id = $1`, [centreId], db);
+  return { name: c?.name ?? '', size: (await batchSettings(centreId, db)).size };
 }
-/* The districts with a batch size of their own, by name. */
-export const districtSizes = (db: Db = pool): Promise<DistrictSize[]> =>
-  rows<DistrictSize>(
-    `SELECT id AS district_id, name, batch_size AS size FROM districts
-     WHERE batch_size IS NOT NULL AND deleted_at IS NULL ORDER BY lower(name), id`,
-    [],
-    db,
-  );
-/* How many students a new batch of the district has: its own size, else the default. */
-export async function batchSizeOf(db: Db, districtId: string): Promise<{ size: number; name: string }> {
-  const d = await one<{ name: string; batch_size: number | null }>(
-    `SELECT name, batch_size FROM districts WHERE id = $1`,
-    [districtId],
-    db,
-  );
-  return { name: d?.name ?? '', size: d?.batch_size ?? (await batchSettings(db)).size };
-}
-export const supportSettings = (db: Db = pool): Promise<SupportSettings> => read('support', db);
-export const welcomeSettings = (db: Db = pool): Promise<WelcomeSettings> => read('welcome', db);
-export const helpSettings = (db: Db = pool): Promise<HelpSettings> => read('help', db);
-export const rejectionSettings = (db: Db = pool): Promise<RejectionSettings> => read('rejection', db);
 
-/* What students get: the value alone, and the defaults when it cannot be read, so the portal and its e-mails still work. */
-async function forStudents<K extends SettingKey>(key: K): Promise<SettingValues[K]> {
+/* What students get: the value alone, and the defaults without a centre or when it cannot be read, so the portal and its e-mails still work. */
+async function forStudents<K extends SettingKey>(key: K, centreId: string | null | undefined): Promise<SettingValues[K]> {
+  if (!centreId) return DEFAULTS[key]();
   try {
-    const { updated_at: _at, updated_by: _by, ...value } = await read(key, pool);
+    const { updated_at: _at, updated_by: _by, ...value } = await read(key, centreId, pool);
     return value as unknown as SettingValues[K];
   } catch (err) {
     logger.warn({ err, key }, 'a setting could not be read; using its default');
     return DEFAULTS[key]();
   }
 }
-export const supportForStudents = () => forStudents('support');
-export const welcomeForStudents = () => forStudents('welcome');
-export const helpForStudents = () => forStudents('help');
+export const supportForStudents = (centreId?: string | null) => forStudents('support', centreId);
+export const welcomeForStudents = (centreId?: string | null) => forStudents('welcome', centreId);
+export const helpForStudents = (centreId?: string | null) => forStudents('help', centreId);
 
-/* Saves a setting (the audit record is the caller's). */
+export interface StudentSettings {
+  support: SupportValue;
+  welcome: WelcomeValue;
+  help: HelpValue;
+}
+/* What the portal shows: the defaults (before a student chose a centre), and each active centre's own. */
+export async function studentSettings(): Promise<{ defaults: StudentSettings; centres: Record<string, StudentSettings> }> {
+  const defaults = { support: DEFAULTS.support(), welcome: DEFAULTS.welcome(), help: DEFAULTS.help() };
+  const centres: Record<string, StudentSettings> = {};
+  try {
+    const saved = await rows<{ centre_id: string; key: 'support' | 'welcome' | 'help'; value: Saved<SettingKey> | null }>(
+      `SELECT s.centre_id, s.key, s.value FROM centre_settings s JOIN centres c ON c.id = s.centre_id
+       WHERE s.key IN ('support', 'welcome', 'help') AND c.is_active AND c.deleted_at IS NULL`,
+    );
+    for (const r of saved) {
+      const own = (centres[r.centre_id] ??= { ...defaults });
+      (own as unknown as Record<string, unknown>)[r.key] = SHAPES[r.key]((r.value ?? {}) as never);
+    }
+  } catch (err) {
+    logger.warn({ err }, "the centres' settings could not be read; using the defaults");
+  }
+  return { defaults, centres };
+}
+
+/* Saves a centre's setting (the audit record is the caller's). */
 export async function saveSetting<K extends SettingKey>(
   db: Db,
+  centreId: string,
   key: K,
   value: SettingValues[K],
   panelUserId: string,
 ): Promise<void> {
   await db.query(
-    `INSERT INTO settings (key, value, updated_at, updated_by) VALUES ($1, $2::jsonb, now(), $3)
-     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = EXCLUDED.updated_by`,
-    [key, JSON.stringify(value), panelUserId],
+    `INSERT INTO centre_settings (centre_id, key, value, updated_at, updated_by) VALUES ($1, $2, $3::jsonb, now(), $4)
+     ON CONFLICT (centre_id, key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = EXCLUDED.updated_by`,
+    [centreId, key, JSON.stringify(value), panelUserId],
   );
 }

@@ -173,7 +173,12 @@ export async function importMasters(src: Source, db: Db, count: Count, warn: (m:
     const d = district.get(text(t.districtId));
     const o = option.get(text(t.optionId));
     if (d && o)
-      await db.query(`INSERT INTO district_technologies (district_id, option_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [d, o]);
+      /* Technologies are per centre: each centre of the district offers the district's. */
+      await db.query(
+        `INSERT INTO centre_technologies (centre_id, option_id) SELECT c.id, $2 FROM centres c WHERE c.district_id = $1
+         ON CONFLICT DO NOTHING`,
+        [d, o],
+      );
   }
 
   for (const d of await src.rows<Row>(`SELECT * FROM program_documents ORDER BY "isDelete", "displayOrder"`)) {

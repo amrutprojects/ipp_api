@@ -13,7 +13,7 @@ const api = historyApi;
 api.post(
   '/manage/applicants/:id/history/clear',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'batch_changes.manage', scope: { student: 'id' },
     summary:
       "Clears (soft) the approval and rejection history of a form that is back with the Auditor, at every level, in IPP and Sarthi; the stage, batch, form, documents, open return and batch transfers stay (409 NOT_ALLOWED_NOW with the reason when it cannot be cleared now)",
     returns: '{ events, returns }: how many history rows were cleared',
@@ -27,7 +27,7 @@ api.post(
 api.get(
   '/manage/applicants/:id/batch-options',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'batch_changes.manage', scope: { student: 'id' },
     summary:
       "The student's batch now and the batches they may be moved to: of the student's district (their form's, else their batch's), not started, a free place by their saved size (409 NOT_ALLOWED_NOW when Change Batch is not allowed now)",
     returns: '{ district: { id, name }, current: BatchOption, options: BatchOption[] }',
@@ -40,7 +40,7 @@ api.get(
 api.post(
   '/manage/applicants/:id/batch',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'batch_changes.manage', scope: { student: 'id' },
     summary:
       "Moves a student who is back with the Auditor to another batch of the student's district (Change Batch); the approval history is not touched; 409 when the batch is full, started, of another district, the same, or the move is not allowed now",
     returns: '{ from: { id, name }, to: { id, name } }',
@@ -55,7 +55,7 @@ api.post(
 api.get(
   '/manage/applicants/:id/batch-transfers',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'batch_changes.manage', scope: { student: 'id' },
     summary: "The student's moves between batches, oldest first (ADMIN only)",
     returns: '{ id, original_batch, from_batch, to_batch: { id, code, name }, by, at }[]',
     params: studentParams,

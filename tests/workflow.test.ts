@@ -37,6 +37,7 @@ async function signUp(n: number) {
     last_name: `Number${'ABC'[n]}`,
     email,
     mobile_number: `+91 ${mobile}`,
+    centre_id: centre,
     password: PASSWORD,
     confirm_password: PASSWORD,
   });
@@ -73,8 +74,8 @@ describe('the program from start to end', () => {
     });
     ok(made, 201);
     centre = made.body.data.id;
-    ok(await request('put', '/manage/settings/batch', admin.token).send({ size: 2 }));
-    ok(await request('put', `/manage/technologies/districts/${nashik}`, admin.token).send({ codes: ['T01', 'T03'] }));
+    ok(await request('put', `/manage/centres/${centre}/settings/batch`, admin.token).send({ size: 2 }));
+    ok(await request('put', `/manage/technologies/centres/${centre}`, admin.token).send({ codes: ['T01', 'T03'] }));
     const field = await request('post', '/manage/fields', admin.token).send({
       step: 1,
       label_en: 'Preferred shift',
@@ -124,7 +125,7 @@ describe('the program from start to end', () => {
         data: { ...part(true), technology: 'T02' },
       });
       expect(wrong.body.error.details).toEqual([
-        { field: 'body.technology', message: 'Technology is not offered in the selected district' },
+        { field: 'body.technology', message: 'Technology is not offered at the selected centre' },
       ]);
       ok(await request('put', '/application/steps/2', s.token).send({ complete: true, data: part(true) }));
     }

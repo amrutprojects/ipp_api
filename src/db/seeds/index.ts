@@ -3,6 +3,7 @@ import { hashPassword } from '../../lib/passwords';
 import { one, transaction, type Db } from '../pool';
 import { DISTRICTS, DOCUMENTS, FIELDS, OPTIONS, STATE } from './data';
 import { DEFAULT_CHECKS } from '../../program/rules';
+import { freeUsername, superRoleId } from '../../program/panel-users';
 
 /*
  * Fills the masters of an empty database; safe to run again: a row is added only when there is none with its code or key
@@ -77,12 +78,21 @@ async function fields(db: Db): Promise<number> {
 
 async function panelAdmin(db: Db): Promise<number> {
   if (!env.PANEL_ADMIN_EMAIL || !env.PANEL_ADMIN_PASSWORD) return 0;
+  const email = env.PANEL_ADMIN_EMAIL.toLowerCase();
+  /* The first user is the Super Admin. */
   return add(
     db,
-    `INSERT INTO panel_users (name, email, password_hash, role)
-     SELECT 'Auditor', $1, $2, 'ADMIN' WHERE NOT EXISTS (SELECT 1 FROM panel_users)`,
-    [env.PANEL_ADMIN_EMAIL.toLowerCase(), await hashPassword(env.PANEL_ADMIN_PASSWORD)],
+    `INSERT INTO panel_users (name, username, email, password_hash, role_id, all_centres)
+     SELECT 'Super Admin', $3, $1, $2, $4, true WHERE NOT EXISTS (SELECT 1 FROM panel_users)`,
+    [email, await hashPassword(env.PANEL_ADMIN_PASSWORD), await freeUsername(db, email), await superRoleId(db)],
   );
+}
+
+/* The Super Admin's role: always there (migration 0017 makes it; an emptied database gets it back). */
+async function superRole(db: Db): Promise<number> {
+  if (await one(`SELECT 1 FROM roles WHERE is_super`, [], db)) return 0;
+  await superRoleId(db);
+  return 1;
 }
 
 /* How many rows were added, by part. */
@@ -92,6 +102,7 @@ export async function seed(): Promise<Record<string, number>> {
     choices: await options(db),
     documents: await documents(db),
     fields: await fields(db),
+    super_role: await superRole(db),
     panel_admin: await panelAdmin(db),
   }));
 }

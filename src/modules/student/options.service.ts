@@ -10,7 +10,7 @@ import {
   type ProgramOption,
 } from '../../program/masters';
 import { publicValidation } from '../../program/validation';
-import { helpForStudents, supportForStudents, welcomeForStudents } from '../../program/settings';
+import { studentSettings } from '../../program/settings';
 
 const documentType = (d: ProgramDocument) => {
   const { formats, maxMb } = fileRule(d.kind === 'VIDEO');
@@ -33,10 +33,11 @@ const coded = (o: ProgramOption) => ({ code: o.code, name: o.nameEn, name_mr: o.
 
 /*
  * What the portal's form is made of, as the masters are now: the active fields, the choices of every dropdown, districts,
- * centers, technologies per district and documents; and the texts the panel edits (support, welcome, help).
+ * centers, technologies per centre and documents; and the texts each centre edits (support, welcome, help): the defaults,
+ * and in centre_settings each centre's own (a student's are the ones of the centre their form names).
  */
 export async function options() {
-  const [program, districts, centres, support, welcome, help] = await Promise.all([
+  const [program, districts, centres, settings] = await Promise.all([
     loadProgram(),
     rows<{ id: string; name: string; code: string }>(
       `SELECT id, name, code FROM districts WHERE is_active ORDER BY lower(name), id`,
@@ -45,10 +46,9 @@ export async function options() {
       `SELECT c.id, c.name, c.code, d.name AS district_name FROM centres c JOIN districts d ON d.id = c.district_id
        WHERE c.is_active ORDER BY lower(c.name), c.id`,
     ),
-    supportForStudents(),
-    welcomeForStudents(),
-    helpForStudents(),
+    studentSettings(),
   ]);
+  const { support, welcome, help } = settings.defaults;
   const list = (kind: string) => program.options(kind);
   const codes = (kind: string) => list(kind).map((o) => o.code);
   const technologies = list('TECHNOLOGY').map(({ code, nameEn }) => ({ code, name: nameEn }));
@@ -71,11 +71,12 @@ export async function options() {
     lists: Object.fromEntries(program.kinds().map((kind) => [kind, list(kind).map(choice)])),
     districts,
     centres,
-    district_technologies: program.districtTechnologies(),
+    centre_technologies: program.centreTechnologies(),
     document_types: program.documents().map(documentType),
     support,
     welcome,
     help,
+    centre_settings: settings.centres,
     /* The same choices one list at a time, as the portal's type of this answer has them. */
     regions: list('REGION').map(ref),
     castes: list('CASTE').map(ref),

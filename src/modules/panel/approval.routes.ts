@@ -11,7 +11,7 @@ const api = approvalApi;
 api.post(
   '/manage/applicants/approve-selected',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'approval.approve',
     summary:
       'Approves the selected forms; one reason (3–500 characters) for all, required when any was rejected before (422); one that cannot be approved is skipped',
     returns: '{ approved, skipped }',
@@ -30,7 +30,7 @@ api.post(
 api.post(
   '/manage/applicants/:id/approve',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'approval.approve', scope: { student: 'id' },
     summary:
       'Approves one submitted form whose uploaded documents are all verified (409 says why not); a reason (3–500 characters) is required for a second approval, after a rejection or a return to the candidate (422)',
     returns: '{ approved: 1 }',
@@ -44,7 +44,7 @@ api.post(
 api.post(
   '/manage/applicants/:id/documents/:docType/verify',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'documents.verify', scope: { student: 'id' },
     summary: 'Marks an uploaded document as verified, or takes the mark back',
     returns: '{ verified, at, by, documents: { uploaded, verified } }',
     params: documentParams,

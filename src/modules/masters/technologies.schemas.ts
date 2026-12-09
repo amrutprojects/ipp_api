@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { uuid } from '../../lib/text';
 
-export const districtParams = z.object({ districtId: uuid() });
+export const centreParams = z.object({ centreId: uuid() });
 
-export const districtTechnologiesBody = z
+export const centreTechnologiesBody = z
   .object({
     codes: z
       .array(z.string().trim().toUpperCase().min(1).max(120), {
@@ -14,4 +14,4 @@ export const districtTechnologiesBody = z
       .refine((a) => new Set(a).size === a.length, 'Each technology may be listed only once'),
   })
   .strict();
-export type DistrictTechnologiesBody = z.infer<typeof districtTechnologiesBody>;
+export type CentreTechnologiesBody = z.infer<typeof centreTechnologiesBody>;

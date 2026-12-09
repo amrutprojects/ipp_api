@@ -15,7 +15,7 @@ const returnBody = z.object({ reason: content('Reason', 500, 3) }).strict();
 api.post(
   '/manage/applicants/:id/return',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'approval.return', scope: { student: 'id' },
     summary:
       'Sends a submitted form that is with the Auditor back to the candidate with the reason (3–500 characters), and e-mails them; only while "Enable Rejection Email Notification and Resubmission" is on (409 REJECTION_OFF)',
     returns: "{ email: 'SENT' | 'FAILED' | 'NOT_SENT' }",
@@ -38,7 +38,7 @@ api.post(
 api.get(
   '/manage/applicants/:id/returns',
   {
-    auth: 'panel',
+    auth: 'panel', can: ['students.view', 'approval.return'], scope: { student: 'id' },
     summary: 'The times the form was sent back to the candidate (latest first), the open one, and whether it can be sent back now',
     returns: '{ enabled, open, can_return, returns: { seq, reason, by, at, email_status, email_at, resubmitted_at }[] }',
     params: studentParams,

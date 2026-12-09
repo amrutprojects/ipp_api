@@ -1,7 +1,9 @@
 import type { Request } from 'express';
 import { config } from '../../config';
 import { pool, transaction } from '../../db/pool';
-import type { PanelUser } from '../../http/auth';
+import { can, NOT_ALLOWED, type PanelUser } from '../../http/auth';
+import { batchInScope } from '../../program/scope';
+import { AppError } from '../../http/errors';
 import { callSarthi, linkReady, PING_PATH } from '../../program/link/client';
 import { messageCounts, retryMessages, unsentMessages } from '../../program/link/outbox';
 import { kickLink } from '../../program/link/runtime';
@@ -25,11 +27,14 @@ export async function linkStatus(user: PanelUser) {
     host: url ? new URL(url).host : null,
     ...counts,
     items:
-      user.role === 'ADMIN' ? items : items.map((m) => (ADMIN_ONLY_KINDS.has(m.kind) ? { ...m, kind: 'STUDENT' as const } : m)),
+      can(user, 'batch_changes.manage') ? items : items.map((m) => (ADMIN_ONLY_KINDS.has(m.kind) ? { ...m, kind: 'STUDENT' as const } : m)),
   };
 }
 
 export async function retry(req: Request, user: PanelUser, body: RetryBody) {
+  /* Without link.manage: the messages of one batch of the user's centres (the batch's page), never all of them. */
+  if (!can(user, 'link.manage') && !(body.batch_id && (await batchInScope(user.centres, body.batch_id))))
+    throw AppError.forbidden(NOT_ALLOWED);
   const retried = await transaction(async (db) => {
     const n = await retryMessages(db, { ids: body.ids, batchId: body.batch_id });
     await audit.inTx(db, req, {

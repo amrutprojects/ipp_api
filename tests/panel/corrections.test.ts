@@ -191,34 +191,39 @@ describe('PUT /manage/applicants/:id/form', () => {
     expect(fieldsOf(await edit(id, { alternate_email: s.student.email }))).toEqual(['body.alternate_email']);
   });
 
-  it('accepts a value no longer offered while it stays, and offers the technologies of the new district', async () => {
+  it('accepts a value no longer offered while it stays, and offers the technologies of the new centre', async () => {
     const s = await makeApplication('SUBMITTED', { centre, values: { technology: 'T03' } });
     const id = s.student.id;
+    const other = await makeCentre({ name: 'Pune Center', district: 'PUN' });
     await pool.query(`UPDATE program_options SET is_active = false WHERE kind = 'GENDER' AND code = 'Female'`);
     await pool.query(
       `UPDATE program_options SET is_active = false, deleted_at = now() WHERE kind = 'TECHNOLOGY' AND code = 'T03'`,
     );
-    await pool.query(`INSERT INTO district_technologies (district_id, option_id) VALUES ($1, $2)`, [
-      await districtId('PUN'),
+    await pool.query(`INSERT INTO centre_technologies (centre_id, option_id) VALUES ($1, $2)`, [
+      other,
       await optionId('TECHNOLOGY', 'T05'),
     ]);
     expect((await edit(id, { landmark: 'Near the school', gender: 'Female', technology: 'T03' })).status).toBe(200);
     const texts = new Map(((await view(id)).view_fields as { key: string; text: string }[]).map((f) => [f.key, f.text]));
     expect(texts.get('technology')).toBe('Web Design & Development');
-    /* Not with another district, whose technologies it is checked against. */
-    expect(detailsOf(await edit(id, { district_id: await districtId('PUN') }))).toEqual([
+    /* Not with another centre, whose technologies it is checked against. */
+    expect(detailsOf(await edit(id, { centre_id: other }))).toEqual([
       { field: 'body.technology', message: 'Select a valid Technology' },
     ]);
+    /* The district alone does not decide it. */
+    expect((await edit(id, { district_id: await districtId('PUN') })).status).toBe(200);
     expect((await edit(id, { gender: 'Male', technology: 'T07' })).status).toBe(200);
     /* Back to the one switched off: no. */
     expect(fieldsOf(await edit(id, { gender: 'Female' }))).toEqual(['body.gender']);
-    expect(detailsOf(await edit(id, { district_id: await districtId('PUN') }))).toEqual([
-      { field: 'body.technology', message: 'Technology is not offered in the selected district' },
+    expect(detailsOf(await edit(id, { centre_id: other }))).toEqual([
+      { field: 'body.technology', message: 'Technology is not offered at the selected centre' },
     ]);
-    expect((await edit(id, { district_id: await districtId('PUN'), technology: 'T05' })).status).toBe(200);
+    expect((await edit(id, { centre_id: other, technology: 'T05' })).status).toBe(200);
+    /* The student now belongs to the new centre. */
+    expect(await one(`SELECT centre_id FROM student_accounts WHERE id = $1`, [id])).toEqual({ centre_id: other });
     /* A center switched off since stays too. */
-    await pool.query(`UPDATE centres SET is_active = false WHERE id = $1`, [centre]);
-    expect((await edit(id, { centre_id: centre, landmark: 'Near the river' })).status).toBe(200);
+    await pool.query(`UPDATE centres SET is_active = false WHERE id = $1`, [other]);
+    expect((await edit(id, { centre_id: other, landmark: 'Near the river' })).status).toBe(200);
   });
 
   it('leaves switched-off fields out, and takes own fields by their type', async () => {

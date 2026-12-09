@@ -18,14 +18,14 @@ documentsApi.get(
 
 documentsApi.post(
   '/manage/documents',
-  { auth: 'admin', summary: 'Adds a document (code IPP_DOC_<n>)', returns: DOCUMENT, body: newDocumentBody, status: 201 },
+  { auth: 'panel', can: 'masters.edit', summary: 'Adds a document (code IPP_DOC_<n>)', returns: DOCUMENT, body: newDocumentBody, status: 201 },
   async (c) => created(c.res, await documentsService.create(by(c), c.body), 'Document added'),
 );
 
 documentsApi.patch(
   '/manage/documents/:id',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'masters.edit',
     summary: 'Renames or orders a document, makes it optional, switches it on or off',
     returns: DOCUMENT,
     params: idParams,
@@ -38,7 +38,7 @@ documentsApi.patch(
 documentsApi.delete(
   '/manage/documents/:id',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'masters.edit',
     summary: 'Deletes a document; files already uploaded for it stay with their forms',
     returns: 'null',
     params: idParams,

@@ -5,7 +5,8 @@ import { one, pool } from '../../src/db/pool';
 import { aadhaarBlindIndex, encryptAadhaar, withVerhoeffDigit } from '../../src/lib/aadhaar';
 import { hashPassword } from '../../src/lib/passwords';
 import { signSession } from '../../src/lib/tokens';
-import type { PanelRole } from '../../src/http/auth';
+import type { Permission } from '../../src/program/permissions';
+import { superRoleId, viewerRoleId } from '../../src/program/panel-users';
 import { storage } from '../../src/services/storage';
 
 /*
@@ -53,20 +54,47 @@ export interface TestPanelUser {
   id: string;
   name: string;
   email: string;
+  username: string;
+  roleId: string;
   token: string;
 }
+/*
+ * ADMIN = the Super Admin (every permission, every centre); VIEWER = the Viewer role (sees everything, changes nothing);
+ * { permissions } = a role of its own with just those. `centres` = the user's centres (left out: every centre).
+ */
+export type TestRole = 'ADMIN' | 'VIEWER' | { permissions: Permission[] };
 export async function makePanelUser(
-  role: PanelRole = 'ADMIN',
-  over: { name?: string; email?: string } = {},
+  role: TestRole = 'ADMIN',
+  over: { name?: string; email?: string; centres?: string[] } = {},
 ): Promise<TestPanelUser> {
   const i = next();
-  const name = over.name ?? `Panel ${role} ${i}`;
+  const label = typeof role === 'string' ? role : 'ROLE';
+  const name = over.name ?? `Panel ${label} ${i}`;
   const email = over.email ?? `panel${i}@example.test`;
+  const username = `panel${i}`;
+  const roleId =
+    role === 'ADMIN' ? await superRoleId(pool) : role === 'VIEWER' ? await viewerRoleId(pool) : await makeRole(role.permissions);
   const row = await one<{ id: string }>(
-    `INSERT INTO panel_users (name, email, password_hash, role) VALUES ($1, $2, $3, $4) RETURNING id`,
-    [name, email, await hashPassword(PASSWORD), role],
+    `INSERT INTO panel_users (name, username, email, password_hash, role_id, all_centres) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+    [name, username, email, await hashPassword(PASSWORD), roleId, !over.centres],
   );
-  return { id: row!.id, name, email, token: signSession('panel', row!.id, 0).token };
+  if (over.centres?.length)
+    await pool.query(`INSERT INTO panel_user_centres (user_id, centre_id) SELECT $1, x FROM unnest($2::uuid[]) AS x`, [
+      row!.id,
+      over.centres,
+    ]);
+  return { id: row!.id, name, email, username, roleId, token: signSession('panel', row!.id, 0).token };
+}
+
+/* A role with these permissions. */
+export async function makeRole(permissions: Permission[], name = `Test role ${next()}`): Promise<string> {
+  const row = await one<{ id: string }>(`INSERT INTO roles (name) VALUES ($1) RETURNING id`, [name]);
+  if (permissions.length)
+    await pool.query(`INSERT INTO role_permissions (role_id, permission) SELECT $1, x FROM unnest($2::text[]) AS x`, [
+      row!.id,
+      permissions,
+    ]);
+  return row!.id;
 }
 
 export interface TestStudent {

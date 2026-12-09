@@ -10,7 +10,7 @@ const api = linkPanelApi;
 api.get(
   '/manage/link',
   {
-    auth: 'panel',
+    auth: 'panel', can: 'link.view',
     summary: 'The connection to Sarthi: whether it is on, and the messages that are not sent, oldest first (at most 100)',
     returns:
       '{ enabled, configured, host, pending, failed, last_sent_at, last_received_at, items: { id, kind, batch, student, status, attempts, next_attempt_at, error, created_at }[] } (kind CLEAR / TRANSFER read STUDENT for a VIEWER)',
@@ -21,7 +21,7 @@ api.get(
 api.post(
   '/manage/link/retry',
   {
-    auth: 'admin',
+    auth: 'panel', can: ['link.manage', 'batches.edit'],
     summary: 'Tries the given messages again now, those of a batch, or all that are not sent',
     returns: '{ retried }',
     body: retryBody,
@@ -34,6 +34,6 @@ api.post(
 
 api.post(
   '/manage/link/test',
-  { auth: 'admin', summary: 'Asks Sarthi whether the connection works', returns: '{ ok, message }' },
+  { auth: 'panel', can: 'link.manage', summary: 'Asks Sarthi whether the connection works', returns: '{ ok, message }' },
   async ({ res }) => ok(res, await testLink()),
 );

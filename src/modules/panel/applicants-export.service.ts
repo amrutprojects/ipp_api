@@ -1,6 +1,6 @@
 import { env } from '../../config/env';
 import { rows, transaction, type Db } from '../../db/pool';
-import type { PanelUser } from '../../http/auth';
+import { can, type PanelUser } from '../../http/auth';
 import { AppError } from '../../http/errors';
 import { today } from '../../lib/dates';
 import { SHEET_MAX_ROWS, xlsxBook, type Sheet, type SheetRow } from '../../lib/xlsx';
@@ -9,7 +9,7 @@ import { fieldText, namesOf } from '../../program/form';
 import { loadProgram, type Program, type ProgramDocument } from '../../program/masters';
 import { aadhaarMasked, formOf, type Application } from './common';
 import { statusName } from './follow-ups.service';
-import { allStudents, type StudentRow } from './students.repository';
+import { allStudents, type ScopedListQuery, type StudentRow } from './students.repository';
 import type { StudentListQuery } from './students.schemas';
 
 /*
@@ -121,7 +121,7 @@ const groupBy = <T>(list: T[], key: (x: T) => string) => {
 };
 
 /* Everything the workbook shows, read in one snapshot: a query per kind of record, never one per student. */
-async function snapshot(db: Db, q: StudentListQuery, admin: boolean) {
+async function snapshot(db: Db, q: ScopedListQuery, admin: boolean) {
   const students = await allStudents(q, db);
   const accounts = students.map((s) => s.id);
   const forms = await rows<FormRow>(
@@ -509,11 +509,12 @@ export const TOO_MANY_ROWS = 'There are more rows than one Excel sheet can hold.
 
 /* The workbook of the list as `user` may see it, with its file name (IPP_All_Applicants_YYYY-MM-DD.xlsx, the day here). */
 export async function applicantsExport(q: StudentListQuery, user: PanelUser): Promise<{ fileName: string; data: Buffer }> {
-  const admin = user.role === 'ADMIN';
+  /* Batch changes and history clears: only for those who may make them. */
+  const admin = can(user, 'batch_changes.manage');
   const data = await transaction(async (db) => {
     /* One snapshot of every record; refused by the database if anything were written. */
     await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
-    return snapshot(db, q, admin);
+    return snapshot(db, { ...q, centres: user.centres }, admin);
   });
   const sheets = workbook(data, admin);
   if (sheets.some((s) => s.rows.length > SHEET_MAX_ROWS)) throw AppError.conflict(TOO_MANY_ROWS, 'EXPORT_TOO_LARGE');

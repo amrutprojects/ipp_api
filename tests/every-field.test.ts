@@ -65,7 +65,7 @@ async function toBatch(accountId: string, centre: string) {
       200,
     );
   expect((await panel('post', `/applicants/${accountId}/approve`, { reason: 'Every document checked' })).status).toBe(200);
-  expect((await panel('put', '/settings/batch', { size: 1 })).status).toBe(200);
+  expect((await panel('put', `/centres/${centre}/settings/batch`, { size: 1 })).status).toBe(200);
   /* A batch names its technology (required since the technology master). */
   const technology = await optionId('TECHNOLOGY', 'T01');
   const res = await panel('post', '/batches', { name: `Batch ${accountId.slice(0, 8)}`, centre_id: centre, ids: [accountId], technology });
@@ -76,9 +76,11 @@ async function toBatch(accountId: string, centre: string) {
 describe('a field that is switched off', () => {
   it.each(KEYS)('%s: the student gets from the sign-up to a batch', async (key) => {
     await off(key);
-    const s = await ready();
+    /* The student signs up at a Pune centre and names it in the form (without the field, the sign-up's stays). */
+    const pune = await makeCentre({ district: 'PUN' });
+    const s = await ready({ centre_id: pune });
     const res = await submit(s.token);
-    expect([res.status, res.body.message]).toEqual([201, 'Your form has been submitted successfully']);
+    expect([res.status, res.body.message, res.body.details]).toEqual([201, 'Your form has been submitted successfully', undefined]);
     const p = await rowOf(s.email);
     expect(p.data).not.toHaveProperty(key);
 
@@ -90,7 +92,9 @@ describe('a field that is switched off', () => {
     expect(seen.body.data.view_fields.map((f: { key: string }) => f.key)).not.toContain(key);
     expect((await panel('get', '/applicants')).body.data).toHaveLength(1);
 
-    const batch = await toBatch(p.account_id, await makeCentre({ district: 'PUN' }));
+    const { centre_id } = (await one<{ centre_id: string }>(`SELECT centre_id FROM student_accounts WHERE id = $1`, [p.account_id]))!;
+    expect(centre_id).toBe(pune);
+    const batch = await toBatch(p.account_id, centre_id);
     expect(batch.members).toHaveLength(1);
     /* Without a district of the student's, the center's. */
     expect(batch.district.name).toBe(key === 'district_id' ? 'Pune' : 'Nashik');
@@ -111,7 +115,9 @@ describe('a field that is switched off', () => {
     /* Named after the account. */
     expect(files[0]!.storage_key).toMatch(/KAVYA.*JADHAV/i);
     expect(files.every((f) => isStored(f.storage_key))).toBe(true);
-    expect((await toBatch(p.account_id, await makeCentre())).district.name).toBe('Nashik');
+    /* At the centre the student signed up at. */
+    const { centre_id } = (await one<{ centre_id: string }>(`SELECT centre_id FROM student_accounts WHERE id = $1`, [p.account_id]))!;
+    expect((await toBatch(p.account_id, centre_id)).district.name).toBe('Nashik');
   });
 
   it('can be switched on again, and is asked again', async () => {

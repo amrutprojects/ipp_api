@@ -1,130 +1,151 @@
+import { z } from 'zod';
 import { Api } from '../../http/api';
 import { panelOf } from '../../http/auth';
 import { ok } from '../../http/respond';
+import { uuid } from '../../lib/text';
 import { helpSettings, rejectionSettings, supportSettings, welcomeSettings } from '../../program/settings';
 import { batchSizeBody, helpBody, rejectionBody, supportBody, welcomeBody } from './settings.schemas';
-import { batchRules, saveBatchSize, saveSettings } from './settings.service';
+import { batchRules, batchSizes, CENTRE_NOT_FOUND, centreOf, saveSettings } from './settings.service';
 
-/* The settings the panel edits: every panel user reads them, an ADMIN saves them. Students get them with GET /options. */
+/*
+ * The settings the panel edits, one set per centre: settings.view reads them, settings.edit saves them, each only for the
+ * user's centres (another centre is answered 404). Students get their centre's with GET /options.
+ */
 export const settingsApi = new Api('Panel: settings');
 const api = settingsApi;
 
+const params = z.object({ centreId: uuid('Centre') });
+const read = { auth: 'panel', can: 'settings.view', scope: { centre: 'centreId' }, params, notFound: CENTRE_NOT_FOUND } as const;
+const edit = { auth: 'panel', can: 'settings.edit', scope: { centre: 'centreId' }, params, notFound: CENTRE_NOT_FOUND } as const;
+
 api.get(
-  '/manage/settings/batch',
+  '/manage/settings/batch-sizes',
   {
     auth: 'panel',
-    summary: 'How many students a new batch has: the default, and the districts with a size of their own',
-    returns: '{ size, districts: { district_id, name, size }[], updated_at, updated_by, district_required } (null = never saved)',
+    can: ['batches.create', 'batches.edit', 'settings.view'],
+    summary: "The size of a new batch at each of the user's centres",
+    returns: '{ centres: { centre_id, name, size }[], district_required }',
   },
-  async ({ res }) => ok(res, await batchRules()),
+  async ({ res }) => ok(res, await batchSizes(panelOf(res).centres)),
+);
+
+api.get(
+  '/manage/centres/:centreId/settings/batch',
+  {
+    ...read,
+    summary: "How many students a new batch of the centre has",
+    returns: '{ size, updated_at, updated_by, district_required } (updated_at null = never saved: the default)',
+  },
+  async ({ res, params }) => ok(res, await batchRules(await centreOf(params.centreId))),
 );
 api.put(
-  '/manage/settings/batch',
+  '/manage/centres/:centreId/settings/batch',
   {
-    auth: 'admin',
-    summary: 'Sets how many students a new batch has (existing batches keep theirs); districts, when given, replace the list',
+    ...edit,
+    summary: "Sets how many students a new batch of the centre has (existing batches keep theirs)",
     returns: 'as GET',
     body: batchSizeBody,
   },
-  async ({ req, res, body }) => {
-    await saveBatchSize(req, panelOf(res), body);
-    ok(res, await batchRules(), 'Batch size saved');
+  async ({ req, res, params, body }) => {
+    const centre = await centreOf(params.centreId);
+    await saveSettings(req, panelOf(res), centre, 'batch', { size: body.size });
+    ok(res, await batchRules(centre), 'Batch size saved');
   },
 );
 
 api.get(
-  '/manage/settings/support',
-  {
-    auth: 'panel',
-    summary: 'The contact line students see',
-    returns: '{ message, email, mobile, updated_at, updated_by }',
-  },
-  async ({ res }) => ok(res, await supportSettings()),
+  '/manage/centres/:centreId/settings/support',
+  { ...read, summary: "The contact line the centre's students see", returns: '{ message, email, mobile, updated_at, updated_by }' },
+  async ({ res, params }) => ok(res, await supportSettings(await centreOf(params.centreId))),
 );
 api.put(
-  '/manage/settings/support',
+  '/manage/centres/:centreId/settings/support',
   {
-    auth: 'admin',
-    summary: 'Saves the contact line students see',
+    ...edit,
+    summary: "Saves the contact line the centre's students see",
     returns: '{ message, email, mobile, updated_at, updated_by }',
     body: supportBody,
   },
-  async ({ req, res, body }) => {
-    await saveSettings(req, panelOf(res), 'support', {
+  async ({ req, res, params, body }) => {
+    const centre = await centreOf(params.centreId);
+    await saveSettings(req, panelOf(res), centre, 'support', {
       message: body.message,
       email: body.email ?? null,
       mobile: body.mobile ?? null,
     });
-    ok(res, await supportSettings(), 'Support contact saved');
+    ok(res, await supportSettings(centre), 'Support contact saved');
   },
 );
 
 api.get(
-  '/manage/settings/welcome',
+  '/manage/centres/:centreId/settings/welcome',
   {
-    auth: 'panel',
-    summary: 'The dialog shown once an account is created',
+    ...read,
+    summary: "The dialog shown once an account of the centre's students is created",
     returns: '{ enabled, title, message, button_label, updated_at, updated_by }',
   },
-  async ({ res }) => ok(res, await welcomeSettings()),
+  async ({ res, params }) => ok(res, await welcomeSettings(await centreOf(params.centreId))),
 );
 api.put(
-  '/manage/settings/welcome',
+  '/manage/centres/:centreId/settings/welcome',
   {
-    auth: 'admin',
+    ...edit,
     summary: 'Saves the dialog shown once an account is created',
     returns: '{ enabled, title, message, button_label, updated_at, updated_by }',
     body: welcomeBody,
   },
-  async ({ req, res, body }) => {
-    await saveSettings(req, panelOf(res), 'welcome', body);
-    ok(res, await welcomeSettings(), 'Welcome message saved');
+  async ({ req, res, params, body }) => {
+    const centre = await centreOf(params.centreId);
+    await saveSettings(req, panelOf(res), centre, 'welcome', body);
+    ok(res, await welcomeSettings(centre), 'Welcome message saved');
   },
 );
 
 api.get(
-  '/manage/settings/help',
-  {
-    auth: 'panel',
-    summary: "The Help button's contact details",
-    returns: '{ enabled, title, intro, fields, updated_at, updated_by }',
-  },
-  async ({ res }) => ok(res, await helpSettings()),
+  '/manage/centres/:centreId/settings/help',
+  { ...read, summary: "The centre's Help button contact details", returns: '{ enabled, title, intro, fields, updated_at, updated_by }' },
+  async ({ res, params }) => ok(res, await helpSettings(await centreOf(params.centreId))),
 );
 api.put(
-  '/manage/settings/help',
+  '/manage/centres/:centreId/settings/help',
   {
-    auth: 'admin',
-    summary: "Saves the Help button's contact details (blank rows are dropped)",
+    ...edit,
+    summary: "Saves the centre's Help button contact details (blank rows are dropped)",
     returns: '{ enabled, title, intro, fields, updated_at, updated_by }',
     body: helpBody,
   },
-  async ({ req, res, body }) => {
-    await saveSettings(req, panelOf(res), 'help', { ...body, fields: body.fields.filter((f) => f.label && f.value) });
-    ok(res, await helpSettings(), 'Help contact saved');
+  async ({ req, res, params, body }) => {
+    const centre = await centreOf(params.centreId);
+    await saveSettings(req, panelOf(res), centre, 'help', { ...body, fields: body.fields.filter((f) => f.label && f.value) });
+    ok(res, await helpSettings(centre), 'Help contact saved');
   },
 );
 
 api.get(
-  '/manage/settings/rejection',
+  '/manage/centres/:centreId/settings/rejection',
   {
-    auth: 'panel',
-    summary: 'Whether the Auditor can send a submitted form back to the candidate (e-mail, correction, resubmission)',
+    ...read,
+    summary: "Whether a submitted form of the centre's students can be sent back to the candidate (e-mail, correction, resubmission)",
     returns: '{ enabled, updated_at, updated_by }',
   },
-  async ({ res }) => ok(res, await rejectionSettings()),
+  async ({ res, params }) => ok(res, await rejectionSettings(await centreOf(params.centreId))),
 );
 api.put(
-  '/manage/settings/rejection',
+  '/manage/centres/:centreId/settings/rejection',
   {
-    auth: 'admin',
+    ...edit,
     summary:
-      'Switches "Enable Rejection Email Notification and Resubmission" on or off. Forms already with their candidate stay there until resubmitted.',
+      'Switches "Enable Rejection Email Notification and Resubmission" on or off for the centre. Forms already with their candidate stay there until resubmitted.',
     returns: '{ enabled, updated_at, updated_by }',
     body: rejectionBody,
   },
-  async ({ req, res, body }) => {
-    await saveSettings(req, panelOf(res), 'rejection', { enabled: body.enabled });
-    ok(res, await rejectionSettings(), body.enabled ? 'Rejection email and resubmission switched on' : 'Rejection email and resubmission switched off');
+  async ({ req, res, params, body }) => {
+    const centre = await centreOf(params.centreId);
+    await saveSettings(req, panelOf(res), centre, 'rejection', { enabled: body.enabled });
+    ok(
+      res,
+      await rejectionSettings(centre),
+      body.enabled ? 'Rejection email and resubmission switched on' : 'Rejection email and resubmission switched off',
+    );
   },
 );

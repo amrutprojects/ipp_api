@@ -10,7 +10,8 @@ import { filterDto } from '../../program/filters';
 import { loadProgram } from '../../program/masters';
 import { batchSync, enqueueApplications, enqueueBatch } from '../../program/link/outbox';
 import { kickLink } from '../../program/link/runtime';
-import { batchSettings, batchSizeOf } from '../../program/settings';
+import { batchSizeOf } from '../../program/settings';
+import { inCentres } from '../../program/scope';
 import { audit } from '../../services/audit';
 import {
   findBatch,
@@ -125,9 +126,9 @@ async function batchDtos(list: BatchRow[], db: Db) {
 }
 
 /* Every batch, newest first; search by its code or name, its center or its district. */
-export async function listBatches(q: BatchListQuery) {
-  const [{ items, total }, { size }] = await Promise.all([findBatches(q), batchSettings()]);
-  return { items: await batchDtos(items, pool), meta: { ...pageMeta(q, total), size } };
+export async function listBatches(q: BatchListQuery, user: PanelUser) {
+  const { items, total } = await findBatches(q, user.centres);
+  return { items: await batchDtos(items, pool), meta: pageMeta(q, total) };
 }
 
 /* One batch with its students: where each one is in the approval, and why one was sent back. */
@@ -167,9 +168,9 @@ export async function batch(id: string, db: Db = pool) {
 /* --------------------------------------------------------------------------------------------------------------- checks */
 
 /* A center a batch may be placed at (its district); kept from being switched off or deleted until the batch is saved. */
-async function checkCentre(db: Db, id: string): Promise<{ district_id: string }> {
-  const centre = await one<{ is_active: boolean; gone: boolean; district_id: string }>(
-    `SELECT is_active, (deleted_at IS NOT NULL) AS gone, district_id FROM centres WHERE id = $1 FOR SHARE`,
+async function checkCentre(db: Db, id: string): Promise<{ id: string; district_id: string }> {
+  const centre = await one<{ id: string; is_active: boolean; gone: boolean; district_id: string }>(
+    `SELECT id, is_active, (deleted_at IS NOT NULL) AS gone, district_id FROM centres WHERE id = $1 FOR SHARE`,
     [id],
     db,
   );
@@ -212,18 +213,19 @@ export async function createBatch(req: Request, user: PanelUser, body: CreateBat
   const made = await orNameTaken(() =>
     transaction(async (db) => {
       const selected = body.ids.length;
+      if (!inCentres(user.centres, body.centre_id.toLowerCase())) throw invalid('centre_id', 'Centre not found');
       const centre = await checkCentre(db, body.centre_id);
       const technology = await technologyId(db, body.technology);
       /* Locked before they are checked: no edit, verification or other batch comes in between. */
       const candidates = await lockCandidates(body.ids, db);
       const required = (await loadProgram(db)).requires('district_id');
       const district = districtOf(candidates, required) ?? centre.district_id;
-      const { size, name: districtName } = await batchSizeOf(db, district);
+      const { size, name: centreName } = await batchSizeOf(db, body.centre_id);
       /* Fewer is allowed: the batch then has free places, filled with Add Candidates, and cannot start until it is complete. */
       if (selected > size)
         throw invalid(
           'ids',
-          `A batch of ${districtName} can have at most ${people(size)} (Settings → Batch size); ${selected} selected.`,
+          `A batch of ${centreName} can have at most ${people(size)} (Settings → Batch size); ${selected} selected.`,
         );
       if (await one(`SELECT 1 FROM batches WHERE lower(name) = lower($1) AND deleted_at IS NULL`, [body.name], db))
         throw nameTaken();
@@ -232,6 +234,8 @@ export async function createBatch(req: Request, user: PanelUser, body: CreateBat
         throw AppError.conflict(
           `${people(selected - waiting.length)} of the selected cannot be added: only approved forms waiting for a batch can be.`,
         );
+      const otherCentre = waiting.filter((c) => c.centre_id !== centre.id).length;
+      if (otherCentre) throw invalid('ids', `${people(otherCentre)} of the selected are not students of this centre.`);
       const unverified = waiting.filter((c) => !allVerified(c)).length;
       if (unverified)
         throw AppError.conflict(`${people(unverified)} of the selected cannot be added: every document must be verified first.`);
@@ -287,7 +291,22 @@ export async function updateBatch(req: Request, user: PanelUser, id: string, bod
         technology_id: before.technology_id,
       };
       checkDates(after.start_date, after.end_date);
-      if (after.centre_id !== before.centre_id) await checkCentre(db, after.centre_id);
+      if (after.centre_id !== before.centre_id) {
+        /* Only to one of the user's centres, and its students must be of that centre (a batch's students are its centre's). */
+        if (!inCentres(user.centres, after.centre_id)) throw invalid('centre_id', 'Centre not found');
+        await checkCentre(db, after.centre_id);
+        const others = await one<{ n: number }>(
+          `SELECT count(*)::int AS n FROM applications p JOIN student_accounts a ON a.id = p.account_id
+           WHERE p.batch_id = $1 AND p.deleted_at IS NULL AND a.centre_id IS DISTINCT FROM $2::uuid`,
+          [id, after.centre_id],
+          db,
+        );
+        if (others!.n)
+          throw AppError.conflict(
+            `${people(others!.n)} of this batch ${others!.n === 1 ? 'is' : 'are'} not of that centre: a batch can be moved to another centre only without them.`,
+            'OTHER_CENTRE',
+          );
+      }
       const selectedTechnology = body.technology ?? before.technology_id;
       if (!selectedTechnology) throw invalid('technology', 'Please select a technology.');
       after.technology_id = await technologyId(db, selectedTechnology);
@@ -351,6 +370,8 @@ export async function addMembers(req: Request, user: PanelUser, id: string, ids:
     const required = (await loadProgram(db)).requires('district_id');
     const elsewhere = waiting.filter((c) => (c.district_id ? c.district_id !== b.district_id : required)).length;
     if (elsewhere) throw invalid('ids', `${people(elsewhere)} of the selected are not of ${b.district_name}.`);
+    const otherCentre = waiting.filter((c) => c.centre_id !== b.centre_id).length;
+    if (otherCentre) throw invalid('ids', `${people(otherCentre)} of the selected are not students of ${b.centre_name}.`);
     const unverified = waiting.filter((c) => !allVerified(c)).length;
     if (unverified)
       throw AppError.conflict(`${people(unverified)} of the selected cannot be added: every document must be verified first.`);

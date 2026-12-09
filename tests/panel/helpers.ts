@@ -94,7 +94,20 @@ export const eventsOf = async (accountId: string) =>
 export const setStage = (accountId: string, stage: string) =>
   pool.query(`UPDATE applications SET approval_stage = $2 WHERE account_id = $1`, [accountId, stage]);
 
-export const setBatchSize = (size: number) =>
-  pool.query(`INSERT INTO settings (key, value) VALUES ('batch', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [
-    JSON.stringify({ size }),
-  ]);
+/* The size of a new batch at the centre, or at every centre there is now (settings are per centre). */
+export const setBatchSize = (size: number, centre?: string) =>
+  pool.query(
+    `INSERT INTO centre_settings (centre_id, key, value)
+     SELECT id, 'batch', $1 FROM centres WHERE deleted_at IS NULL AND ($2::uuid IS NULL OR id = $2::uuid)
+     ON CONFLICT (centre_id, key) DO UPDATE SET value = EXCLUDED.value`,
+    [JSON.stringify({ size }), centre ?? null],
+  );
+
+/* Switches "Rejection Email Notification and Resubmission" on or off at the centre, or at every centre there is now. */
+export const setRejection = (enabled: boolean, centre?: string) =>
+  pool.query(
+    `INSERT INTO centre_settings (centre_id, key, value)
+     SELECT id, 'rejection', $1 FROM centres WHERE deleted_at IS NULL AND ($2::uuid IS NULL OR id = $2::uuid)
+     ON CONFLICT (centre_id, key) DO UPDATE SET value = EXCLUDED.value`,
+    [JSON.stringify({ enabled }), centre ?? null],
+  );

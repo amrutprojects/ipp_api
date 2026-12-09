@@ -5,7 +5,7 @@ import { env } from '../../src/config/env';
 import { one, pool, rows } from '../../src/db/pool';
 import { logger } from '../../src/lib/logger';
 import { mailer } from '../../src/services/mailer';
-import { makeAccount, makePanelUser, PASSWORD, request } from '../helpers/factory';
+import { makeAccount, makeCentre, makePanelUser, PASSWORD, request } from '../helpers/factory';
 import {
   accountRow,
   auditActions,
@@ -243,7 +243,7 @@ describe('the password reset e-mail', () => {
   afterEach(async () => {
     Object.assign(config.smtp, smtp);
     Object.assign(env, { SMTP_FROM: from });
-    await pool.query(`DELETE FROM settings`);
+    await pool.query(`DELETE FROM centre_settings`);
   });
 
   /* A mail server that keeps the message, as it would be sent. */
@@ -269,7 +269,9 @@ describe('the password reset e-mail', () => {
 
   it('has a text and an HTML part, the logo inside, and replies to the support team', async () => {
     const admin = await makePanelUser();
-    await pool.query(`INSERT INTO settings (key, value, updated_by) VALUES ('support', $1, $2)`, [
+    const centre = await makeCentre();
+    await pool.query(`INSERT INTO centre_settings (centre_id, key, value, updated_by) VALUES ($1, 'support', $2, $3)`, [
+      centre,
       JSON.stringify({
         message: 'Write to {email} or call {mobile} <now>.',
         email: 'help@example.test',
@@ -278,7 +280,8 @@ describe('the password reset e-mail', () => {
       admin.id,
     ]);
     const { create, messages, mails } = mailServer();
-    await mailer.sendPasswordReset('kavya@example.test', '<Kavya> & Co', LINK, 30);
+    /* The support contact of the student's centre. */
+    await mailer.sendPasswordReset('kavya@example.test', '<Kavya> & Co', LINK, 30, centre);
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
         host: 'smtp.example.test',

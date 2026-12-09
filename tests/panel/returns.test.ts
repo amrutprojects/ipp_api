@@ -21,7 +21,7 @@ beforeEach(async () => {
 afterEach(() => vi.restoreAllMocks());
 afterAll(closeDatabase);
 
-const switchOn = (on = true, token = admin.token) => put('/manage/settings/rejection', token, { enabled: on });
+const switchOn = (on = true, token = admin.token) => put(`/manage/centres/${centre}/settings/rejection`, token, { enabled: on });
 const sendBack = (id: string, reason = 'The Aadhaar card photo is not readable', token = admin.token) =>
   post(`/manage/applicants/${id}/return`, token, { reason });
 const returnsOf = (applicationId: string) =>
@@ -34,15 +34,15 @@ const listed = async (query: string) => ((await get(`/manage/applicants${query}`
 const asStudent = (method: 'get' | 'put' | 'post', path: string, token: string) => request(method, path, token);
 
 describe('the setting', () => {
-  it('is off until an ADMIN switches it on; a viewer reads it but cannot change it', async () => {
-    const before = await get('/manage/settings/rejection', admin.token);
+  it('is off until a user with settings.edit switches it on for the centre; a viewer reads it but cannot change it', async () => {
+    const before = await get(`/manage/centres/${centre}/settings/rejection`, admin.token);
     expect(before.status).toBe(200);
     expect(before.body.data).toMatchObject({ enabled: false, updated_at: null });
 
     const viewer = await makePanelUser('VIEWER');
-    expect((await get('/manage/settings/rejection', viewer.token)).status).toBe(200);
+    expect((await get(`/manage/centres/${centre}/settings/rejection`, viewer.token)).status).toBe(200);
     expect((await switchOn(true, viewer.token)).status).toBe(403);
-    expect((await put('/manage/settings/rejection', admin.token, {})).status).toBe(422);
+    expect((await put(`/manage/centres/${centre}/settings/rejection`, admin.token, {})).status).toBe(422);
 
     const saved = await switchOn();
     expect(saved.status).toBe(200);
@@ -74,7 +74,7 @@ describe('POST /manage/applicants/:id/return (the Auditor rejects to the candida
     const res = await sendBack(s.student.id, '  Upload a clear photo of the Aadhaar card  ');
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual({ email: 'SENT' });
-    expect(send).toHaveBeenCalledWith(s.student.email, s.student.first_name, 'Upload a clear photo of the Aadhaar card');
+    expect(send).toHaveBeenCalledWith(s.student.email, s.student.first_name, 'Upload a clear photo of the Aadhaar card', centre);
     expect(await returnsOf(s.applicationId)).toEqual([
       { reason: 'Upload a clear photo of the Aadhaar card', actor_name: 'Program Auditor', email_status: 'SENT', resubmitted_at: null },
     ]);

@@ -317,7 +317,8 @@ describe('import of the earlier system', () => {
     const program = await loadProgram();
     expect(program.options('CASTE').map((o) => o.nameEn)).toContain('Maratha (renamed)');
     expect(program.options('GENDER').map((o) => o.code)).toEqual(['Male', 'Female']);
-    expect(program.technologies(await districtId('NAS')).map((o) => o.code)).toEqual(['T13']);
+    /* The district's technologies are offered at each of its centres. */
+    expect(program.technologies(ids.centre).map((o) => o.code)).toEqual(['T13']);
     expect(program.documentName('PHOTO')).toBe('Photograph');
     expect(program.field('landmark')).toMatchObject({ labelEn: 'Nearest landmark', required: true });
     expect(program.field('x_hobby')).toMatchObject({ isCustom: true });

@@ -216,22 +216,25 @@ describe('checkForm', () => {
     await sql(`UPDATE program_options SET is_active = true WHERE kind = 'GENDER' AND code = 'Female'`);
   });
 
-  it('offers the technologies of the district', async () => {
-    const nas = await districtId('NAS');
-    await sql(`INSERT INTO district_technologies VALUES ($1, $2)`, [nas, await optionId('TECHNOLOGY', 'T02')]);
-    expect(await problems({ technology: 'T01' })).toEqual({ technology: 'Technology is not offered in the selected district' });
+  it('offers the technologies of the centre', async () => {
+    const centre = form.centre_id!;
+    const other = await makeCentre();
+    await sql(`INSERT INTO centre_technologies VALUES ($1, $2)`, [centre, await optionId('TECHNOLOGY', 'T02')]);
+    expect(await problems({ technology: 'T01' })).toEqual({ technology: 'Technology is not offered at the selected centre' });
     expect(await problems({ technology: 'T02' })).toEqual({});
-    expect(await problems({ technology: 'T01', district_id: await districtId('PUN') })).toEqual({});
-    /* An unchanged technology stays only while the district does. */
+    expect(await problems({ technology: 'T01', centre_id: other })).toEqual({});
+    /* The district does not decide it any more. */
+    expect(await problems({ technology: 'T02', district_id: await districtId('PUN') })).toEqual({});
+    /* An unchanged technology stays only while the centre does. */
     expect(await problems({}, { stored: form })).toEqual({});
-    expect(await problems({ district_id: nas }, { stored: { ...form, district_id: await districtId('PUN') } })).toEqual({
-      technology: 'Technology is not offered in the selected district',
+    expect(await problems({ centre_id: centre }, { stored: { ...form, centre_id: other } })).toEqual({
+      technology: 'Technology is not offered at the selected centre',
     });
     /* None of the chosen ones is active any more: every active one is offered. */
     await sql(`UPDATE program_options SET is_active = false WHERE kind = 'TECHNOLOGY' AND code = 'T02'`);
     expect(await problems({ technology: 'T01' })).toEqual({});
     await sql(`UPDATE program_options SET is_active = true WHERE kind = 'TECHNOLOGY' AND code = 'T02'`);
-    await sql(`DELETE FROM district_technologies`);
+    await sql(`DELETE FROM centre_technologies`);
   });
 
   it('wants another alternate e-mail; the alternate (WhatsApp) number may be the mobile number', async () => {

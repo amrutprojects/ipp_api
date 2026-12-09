@@ -26,7 +26,7 @@ fieldsApi.get(
 fieldsApi.post(
   '/manage/fields/:id/restore',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'masters.edit',
     summary: 'Brings a deleted field back, switched off',
     returns: FIELD,
     params: idParams,
@@ -38,7 +38,7 @@ fieldsApi.post(
 fieldsApi.post(
   '/manage/fields',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'masters.edit',
     summary: 'Adds an own field (key x_…), a dropdown with its choices',
     returns: FIELD,
     body: newFieldBody,
@@ -50,7 +50,7 @@ fieldsApi.post(
 fieldsApi.post(
   '/manage/fields/test-validation',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'masters.edit',
     summary: 'Tries the checks of a field on a value, before they are saved',
     returns: '{ valid, messages }',
     body: testValidationBody,
@@ -61,7 +61,7 @@ fieldsApi.post(
 fieldsApi.patch(
   '/manage/fields/:id',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'masters.edit',
     summary:
       'Changes a field, also one of the program: labels, help texts, order, step, type (one of types), checks, required, active',
     returns: FIELD,
@@ -75,7 +75,7 @@ fieldsApi.patch(
 fieldsApi.delete(
   '/manage/fields/:id',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'masters.edit',
     summary: 'Deletes a field (it can be brought back); answers already given stay stored with their forms',
     returns: 'null',
     params: idParams,

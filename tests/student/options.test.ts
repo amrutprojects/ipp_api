@@ -116,7 +116,8 @@ describe('GET /options', () => {
 
     expect(o.districts).toHaveLength(36);
     expect(o.districts[0]).toEqual({ id: await districtId('AHL'), name: 'Ahilyanagar', code: 'AHL' });
-    expect(o.district_technologies).toEqual({});
+    expect(o.centre_technologies).toEqual({});
+    expect(o.centre_settings).toEqual({});
     expect(o.document_types.map((d: { code: string }) => d.code)).toEqual([
       'PHOTO',
       'SIGNATURE',
@@ -168,8 +169,9 @@ describe('GET /options', () => {
     await pool.query(`UPDATE program_documents SET is_active = false WHERE code = 'PAN_CARD'`);
     await pool.query(`UPDATE districts SET is_active = false WHERE code = 'AHL'`);
     await pool.query(
-      `INSERT INTO district_technologies SELECT d.id, o.id FROM districts d, program_options o
-       WHERE d.code = 'NAS' AND o.kind = 'TECHNOLOGY' AND o.code IN ('T03', 'T01')`,
+      `INSERT INTO centre_technologies SELECT $1, o.id FROM program_options o
+       WHERE o.kind = 'TECHNOLOGY' AND o.code IN ('T03', 'T01')`,
+      [alpha],
     );
     try {
       const o = await options();
@@ -182,13 +184,13 @@ describe('GET /options', () => {
       expect(o.fields.map((f: { key: string }) => f.key)).not.toContain('landmark');
       expect(o.document_types.map((d: { code: string }) => d.code)).not.toContain('PAN_CARD');
       expect(o.districts).toHaveLength(35);
-      expect(o.district_technologies).toEqual({ [await districtId('NAS')]: ['T01', 'T03'] });
+      expect(o.centre_technologies).toEqual({ [alpha]: ['T01', 'T03'] });
     } finally {
       await pool.query(`UPDATE program_options SET is_active = true`);
       await pool.query(`UPDATE program_fields SET is_active = true`);
       await pool.query(`UPDATE program_documents SET is_active = true WHERE code = 'PAN_CARD'`);
       await pool.query(`UPDATE districts SET is_active = true`);
-      await pool.query(`DELETE FROM district_technologies`);
+      await pool.query(`DELETE FROM centre_technologies`);
     }
   });
 
@@ -218,10 +220,10 @@ describe('the settings students see', () => {
   const support = { ...config.support };
   afterEach(async () => {
     Object.assign(config.support, support);
-    await pool.query(`DELETE FROM settings`);
+    await pool.query(`DELETE FROM centre_settings`);
   });
 
-  it('are the defaults until the panel saves its own', async () => {
+  it('are the defaults until a centre saves its own', async () => {
     const o = await options();
     expect(o.support).toEqual({ message: DEFAULT_SUPPORT_MESSAGE, email: null, mobile: null });
     expect(DEFAULT_SUPPORT_MESSAGE).toBe(
@@ -234,6 +236,7 @@ describe('the settings students see', () => {
       intro: 'For any query about your registration, you can contact the programme office.',
       fields: [],
     });
+    expect(o.centre_settings).toEqual({});
     Object.assign(config.support, { email: 'help@example.test', mobile: '+91 80000 00000' });
     const configured = await options();
     expect(configured.support).toEqual({
@@ -247,56 +250,72 @@ describe('the settings students see', () => {
     ]);
   });
 
-  it('are the saved ones, without who saved them', async () => {
+  it("are each centre's own, without who saved them; the defaults stay for the others", async () => {
     const admin = await makePanelUser('ADMIN', { name: 'Asha Auditor' });
+    const centre = await makeCentre();
+    const other = await makeCentre();
     const saved = {
       support: { message: 'Ask us.', email: 'a@example.test', mobile: null },
       welcome: { enabled: false, title: 'Welcome', message: 'Hello there', button_label: 'Start' },
       help: { enabled: true, title: 'Help', intro: '', fields: [{ label: 'Office', value: '020 1234567' }] },
     };
     await transaction(async (db) => {
-      await saveSetting(db, 'support', saved.support, admin.id);
-      await saveSetting(db, 'welcome', saved.welcome, admin.id);
-      await saveSetting(db, 'help', saved.help, admin.id);
-      await saveSetting(db, 'batch', { size: 25 }, admin.id);
+      await saveSetting(db, centre, 'support', saved.support, admin.id);
+      await saveSetting(db, centre, 'welcome', saved.welcome, admin.id);
+      await saveSetting(db, centre, 'help', saved.help, admin.id);
+      await saveSetting(db, centre, 'batch', { size: 25 }, admin.id);
       /* Read in the same transaction too. */
-      expect((await batchSettings(db)).size).toBe(25);
+      expect((await batchSettings(centre, db)).size).toBe(25);
     });
     const o = await options();
-    expect({ support: o.support, welcome: o.welcome, help: o.help }).toEqual(saved);
+    expect(o.centre_settings).toEqual({ [centre]: saved });
+    /* The defaults are not changed by a centre's own. */
+    expect(o.welcome).toEqual(WELCOME);
     const meta = { updated_at: expect.any(Date), updated_by: 'Asha Auditor' };
-    expect(await supportSettings()).toEqual({ ...saved.support, ...meta });
-    expect(await welcomeSettings()).toEqual({ ...saved.welcome, ...meta });
-    expect(await helpSettings()).toEqual({ ...saved.help, ...meta });
-    expect(await batchSettings()).toEqual({ size: 25, ...meta });
+    expect(await supportSettings(centre)).toEqual({ ...saved.support, ...meta });
+    expect(await welcomeSettings(centre)).toEqual({ ...saved.welcome, ...meta });
+    expect(await helpSettings(centre)).toEqual({ ...saved.help, ...meta });
+    expect(await batchSettings(centre)).toEqual({ size: 25, ...meta });
+    expect(await welcomeSettings(other)).toEqual({ ...WELCOME, updated_at: null, updated_by: null });
     /* Saved again: replaced, by whoever saved it last. */
-    const other = await makePanelUser('ADMIN', { name: 'Second Auditor' });
-    await saveSetting(pool, 'batch', { size: 40 }, other.id);
-    expect(await batchSettings()).toEqual({ size: 40, updated_at: expect.any(Date), updated_by: 'Second Auditor' });
+    const second = await makePanelUser('ADMIN', { name: 'Second Auditor' });
+    await saveSetting(pool, centre, 'batch', { size: 40 }, second.id);
+    expect(await batchSettings(centre)).toEqual({ size: 40, updated_at: expect.any(Date), updated_by: 'Second Auditor' });
+    /* A switched-off centre's are not offered. */
+    await pool.query(`UPDATE centres SET is_active = false WHERE id = $1`, [centre]);
+    expect((await options()).centre_settings).toEqual({});
   });
 
   it('never saved: the defaults, and nobody', async () => {
+    const centre = await makeCentre();
     const nobody = { updated_at: null, updated_by: null };
-    expect(await batchSettings()).toEqual({ size: 30, ...nobody });
-    expect(await welcomeSettings()).toEqual({ ...WELCOME, ...nobody });
-    expect(await supportSettings()).toMatchObject(nobody);
-    expect(await helpSettings()).toMatchObject(nobody);
+    expect(await batchSettings(centre)).toEqual({ size: 30, ...nobody });
+    expect(await welcomeSettings(centre)).toEqual({ ...WELCOME, ...nobody });
+    expect(await supportSettings(centre)).toMatchObject(nobody);
+    expect(await helpSettings(centre)).toMatchObject(nobody);
   });
 
   it('a saved row of another shape is read with care', async () => {
+    const centre = await makeCentre();
     const put = (key: string, value: unknown) =>
-      pool.query(`INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [
-        key,
-        JSON.stringify(value),
-      ]);
+      pool.query(
+        `INSERT INTO centre_settings (centre_id, key, value) VALUES ($1, $2, $3)
+         ON CONFLICT (centre_id, key) DO UPDATE SET value = EXCLUDED.value`,
+        [centre, key, JSON.stringify(value)],
+      );
     for (const size of ['x', 0, 101, 2.5, null]) {
       await put('batch', { size });
-      expect((await batchSettings()).size).toBe(30);
+      expect((await batchSettings(centre)).size).toBe(30);
     }
     await put('batch', 5);
-    expect((await batchSettings()).size).toBe(30);
+    expect((await batchSettings(centre)).size).toBe(30);
     await put('welcome', { message: 'Hello' });
-    expect(await welcomeSettings()).toMatchObject({ enabled: true, title: WELCOME.title, message: 'Hello', button_label: '' });
+    expect(await welcomeSettings(centre)).toMatchObject({
+      enabled: true,
+      title: WELCOME.title,
+      message: 'Hello',
+      button_label: '',
+    });
     await put('help', {
       enabled: false,
       fields: [
@@ -307,7 +326,7 @@ describe('the settings students see', () => {
         ...'CDEF'.split('').map((l) => ({ label: l, value: l })),
       ],
     });
-    expect(await helpSettings()).toMatchObject({
+    expect(await helpSettings(centre)).toMatchObject({
       enabled: false,
       title: 'Need help?',
       intro: '',
@@ -319,17 +338,19 @@ describe('the settings students see', () => {
       ],
     });
     await put('support', { message: 'Hi', email: 5 });
-    expect(await supportSettings()).toMatchObject({ message: 'Hi', email: null, mobile: null });
+    expect(await supportSettings(centre)).toMatchObject({ message: 'Hi', email: null, mobile: null });
   });
 
   it('that cannot be read are the defaults for students, and an error for the panel', async () => {
+    const centre = await makeCentre();
     const query = pool.query.bind(pool) as (...args: unknown[]) => unknown;
     vi.spyOn(pool, 'query').mockImplementation(((...args: unknown[]) =>
-      String(args[0]).includes('FROM settings s ') ? Promise.reject(new Error('down')) : query(...args)) as never);
+      String(args[0]).includes('FROM centre_settings s ') ? Promise.reject(new Error('down')) : query(...args)) as never);
     const res = await request('get', '/options');
     expect(res.status).toBe(200);
     expect(res.body.data.welcome).toEqual(WELCOME);
     expect(res.body.data.support.message).toBe(DEFAULT_SUPPORT_MESSAGE);
-    await expect(batchSettings()).rejects.toThrow('down');
+    expect(res.body.data.centre_settings).toEqual({});
+    await expect(batchSettings(centre)).rejects.toThrow('down');
   });
 });

@@ -76,6 +76,8 @@ export interface Account {
   full_name: string;
   email: string;
   mobile: string;
+  /* The student's centre (program/scope.ts). */
+  centre_id: string | null;
   verified_at: Date | null;
   last_login_at: Date | null;
   created_at: Date;
@@ -83,7 +85,7 @@ export interface Account {
 
 export async function studentAccount(id: string, db: Db = pool): Promise<Account> {
   const account = await one<Account>(
-    `SELECT id, first_name, last_name, full_name, email, mobile, verified_at, last_login_at, created_at
+    `SELECT id, first_name, last_name, full_name, email, mobile, centre_id, verified_at, last_login_at, created_at
      FROM student_accounts WHERE id = $1 AND deleted_at IS NULL`,
     [id],
     db,

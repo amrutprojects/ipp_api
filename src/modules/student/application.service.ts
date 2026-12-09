@@ -62,6 +62,8 @@ export const withAccount = (form: Form, account: StudentAccount): Form => ({
   first_name: form.first_name || account.first_name,
   last_name: form.last_name || account.last_name,
   mobile_number: form.mobile_number || account.mobile,
+  /* The centre chosen at sign-up, until the form names one. */
+  centre_id: form.centre_id || account.centre_id || '',
   /* The e-mail is always the account's: it cannot be changed. */
   email: account.email,
 });

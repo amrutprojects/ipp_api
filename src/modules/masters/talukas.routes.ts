@@ -26,14 +26,14 @@ talukasApi.get(
 
 talukasApi.post(
   '/manage/talukas',
-  { auth: 'admin', summary: 'Adds a taluka to a district', returns: TALUKA, body: newTalukaBody, status: 201 },
+  { auth: 'panel', can: 'masters.edit', summary: 'Adds a taluka to a district', returns: TALUKA, body: newTalukaBody, status: 201 },
   async (c) => created(c.res, await talukasService.create(by(c), c.body), 'Taluka added'),
 );
 
 talukasApi.patch(
   '/manage/talukas/:id',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'masters.edit',
     summary: 'Renames a taluka, moves it to another district (not while centers use it), switches it on or off',
     returns: TALUKA,
     params: idParams,
@@ -46,7 +46,7 @@ talukasApi.patch(
 talukasApi.delete(
   '/manage/talukas/:id',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'masters.edit',
     summary: 'Deletes a taluka no center uses (409 otherwise)',
     returns: 'null',
     params: idParams,

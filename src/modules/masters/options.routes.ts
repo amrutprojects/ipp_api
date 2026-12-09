@@ -38,7 +38,7 @@ optionsApi.get(
 optionsApi.post(
   '/manage/masters/:kind',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'masters.edit',
     summary: 'Adds a choice to a list',
     returns: OPTION,
     params: kindParams,
@@ -52,7 +52,7 @@ optionsApi.post(
 optionsApi.patch(
   '/manage/masters/:kind/:id',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'masters.edit',
     summary: 'Renames, orders or switches a choice on or off; what forms store stays the same',
     returns: OPTION,
     params: optionParams,
@@ -65,7 +65,7 @@ optionsApi.patch(
 optionsApi.delete(
   '/manage/masters/:kind/:id',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'masters.edit',
     summary: 'Deletes a choice; forms that hold it still show its name',
     returns: 'null',
     params: optionParams,

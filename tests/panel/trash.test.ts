@@ -19,7 +19,9 @@ describe('management trash', () => {
     expect((await request('delete', `/manage/applicants/${student.id}`, admin.token)).status).toBe(404);
     expect((await get('/manage/applicants', admin.token)).body.data).toHaveLength(0);
     expect((await get('/manage/summary', admin.token)).body.data.total).toBe(0);
-    const trashed = await get('/manage/applicants/trash', viewer.token);
+    /* The trash is for those who may delete (students.delete). */
+    expect((await get('/manage/applicants/trash', viewer.token)).status).toBe(403);
+    const trashed = await get('/manage/applicants/trash', admin.token);
     expect(trashed.status).toBe(200);
     expect(trashed.body.data.map((r: { id: string }) => r.id)).toContain(student.id);
     expect((await get(`/manage/applicants/${student.id}`, admin.token)).status).toBe(200);

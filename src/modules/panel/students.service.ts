@@ -1,6 +1,7 @@
 import { one, pool, rows } from '../../db/pool';
 import { openReturn } from '../../program/returns';
-import type { PanelUser } from '../../http/auth';
+import { can, type PanelUser } from '../../http/auth';
+import type { Centres } from '../../program/scope';
 import { pageMeta } from '../../lib/paging';
 import {
   activeRejection,
@@ -47,13 +48,13 @@ const keysOf = <T extends string>(of: Record<T, string>) => Object.keys(of) as T
  * Students per stage, per current follow-up status (NONE = not followed up yet; every status of the list that is not
  * deleted, and any other one a student has) and per approval; never narrowed by filters.
  */
-export async function summary() {
+export async function summary(centres: Centres) {
   const counts = zeros<Stage>(keysOf(STAGES));
   const followUps = zeros<FollowUpStatus>(['NONE', ...(await followUpChoices()).map((s) => s.code)]);
   /* AWAITING = submitted, with the Auditor; RETURNED = of those, sent back. */
   const approvals = zeros<ApprovalFilter>(APPROVAL_FILTERS);
   let total = 0;
-  for (const r of await countStudents()) {
+  for (const r of await countStudents(centres)) {
     total += r.n;
     counts[r.stage] += r.n;
     followUps[r.follow_up] = (followUps[r.follow_up] ?? 0) + r.n;
@@ -72,8 +73,8 @@ const followUpChoices = () =>
   );
 
 /* The choices of the list's filters; a caste that is switched off is one too (forms may hold it). */
-export async function filters() {
-  const [choices, program, followUps] = await Promise.all([filterChoices(), loadProgram(), followUpChoices()]);
+export async function filters(centres: Centres) {
+  const [choices, program, followUps] = await Promise.all([filterChoices(centres), loadProgram(), followUpChoices()]);
   return {
     ...choices,
     categories: program.allOf('CASTE').map((o) => ({ id: o.id, name: shownName(o) })),
@@ -84,8 +85,8 @@ export async function filters() {
   };
 }
 
-export async function listStudents(q: StudentListQuery, trash = false) {
-  const { items, total } = await findStudents(q, trash);
+export async function listStudents(q: StudentListQuery, trash: boolean, user: PanelUser) {
+  const { items, total } = await findStudents({ ...q, centres: user.centres }, trash);
   return {
     items: items.map((r) => {
       const documents = { uploaded: r.uploaded, verified: r.verified };
@@ -182,8 +183,8 @@ export async function student(accountId: string, user: PanelUser) {
     p ? approvalOf(p) : { documents_verified: { verified: false, at: null, by: null }, approval: null, history: [], edits: [] },
     p ? openReturn(pool, p.id) : null,
     p ? activeRejection(p.id) : null,
-    /* Who cleared the history and when: an ADMIN's to know only. */
-    p && user.role === 'ADMIN' ? historyClearsOf(p.id) : null,
+    /* Who cleared the history and when: only for those who may clear it. */
+    p && can(user, 'batch_changes.manage') ? historyClearsOf(p.id) : null,
   ]);
   return {
     account: {
@@ -211,13 +212,13 @@ export async function student(accountId: string, user: PanelUser) {
     documents: documentList(program, files, check),
     ...rest,
     /* Not while the form is with the candidate to correct (program/returns): they change it then. */
-    can_edit: user.role === 'ADMIN' && canEdit(p) && !returned,
+    can_edit: can(user, 'students.edit') && canEdit(p) && !returned,
     locked_fields: lockedFields(p),
     /* Sent back to the candidate, not resubmitted yet: { reason, by, at, email_status, … } (GET …/returns lists them all). */
     returned,
     /* The rejection that brought the form back to the Auditor: the reason for the correction, kept after Clear History. */
     active_rejection: rejection,
-    /* ADMIN only (left out for a VIEWER): when the approval history was cleared and by whom, the latest first. */
+    /* With batch_changes.manage only (left out otherwise): when the approval history was cleared and by whom, the latest first. */
     ...(clears ? { history_clears: clears } : {}),
   };
 }

@@ -11,7 +11,7 @@ const api = followUpsApi;
 api.get(
   '/manage/follow-up-statuses',
   {
-    auth: 'panel',
+    auth: 'panel', can: ['followups.view', 'masters.view'],
     summary: 'The follow-up statuses that can be recorded now (Masters → Dropdown lists → Follow-up status), in order',
     returns: '{ code, label }[]',
   },
@@ -21,7 +21,7 @@ api.get(
 api.get(
   '/manage/applicants/:id/follow-ups',
   {
-    auth: 'panel',
+    auth: 'panel', can: 'followups.view', scope: { student: 'id' },
     summary: "A student's follow-ups, newest first",
     returns: 'FollowUp[]',
     params: studentParams,
@@ -33,7 +33,7 @@ api.get(
 api.post(
   '/manage/applicants/:id/follow-ups',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'followups.create', scope: { student: 'id' },
     summary: 'Records a follow-up',
     returns: 'FollowUp[]: the whole history, newest first',
     params: studentParams,

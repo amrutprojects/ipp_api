@@ -81,13 +81,13 @@ export async function checkForm(
       const offered = (o: string) => program.options(kind).some((x) => optionValue(x) === o) || before.includes(o);
       return chosen(v)!.every(offered) ? null : `Select valid choices for ${label}`;
     }
-    /* A technology depends on the district: it stays as it is only while the district does. */
-    const stays = unchanged(key, v) && (key !== 'technology' || unchanged('district_id', value('district_id')));
+    /* A technology depends on the centre: it stays as it is only while the centre does. */
+    const stays = unchanged(key, v) && (key !== 'technology' || unchanged('centre_id', value('centre_id')));
     if (stays && program.option(kind, v)) return null;
     if (!program.options(kind).some((o) => optionValue(o) === v))
       return isLinkedKind(kind) ? `${label} not found or inactive` : `Select a valid ${label}`;
-    if (key === 'technology' && !program.technologies(value('district_id')).some((o) => o.code === v))
-      return `${label} is not offered in the selected district`;
+    if (key === 'technology' && !program.technologies(value('centre_id')).some((o) => o.code === v))
+      return `${label} is not offered at the selected centre`;
     return null;
   };
 

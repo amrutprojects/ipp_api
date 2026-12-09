@@ -4,6 +4,7 @@ import { aadhaarBlindIndex, encryptAadhaar } from '../lib/aadhaar';
 import { MOBILE_RE, normaliseMobile } from '../lib/text';
 import { aadhaarDigits, isAadhaar } from '../program/rules';
 import { storage } from '../services/storage';
+import { freeUsername, superRoleId, viewerRoleId } from '../program/panel-users';
 import { importMasters, type Maps } from './masters';
 import type { Source } from './source';
 
@@ -132,10 +133,12 @@ async function panelUsers(
       map.set(text(u.id), { id: known.id, name: text(u.name) });
       continue;
     }
+    /* ADMIN = the Super Admin, VIEWER = the Viewer role; both of every centre. */
+    const roleId = u.role === 'ADMIN' ? await superRoleId(db) : await viewerRoleId(db);
     await db.query(
-      `INSERT INTO panel_users (id, name, email, password_hash, role, is_active, last_login_at, created_at, deleted_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $9 THEN now() END)`,
-      [u.id, u.name, email, u.passwordHash, u.role, u.isActive && !u.isDelete, u.lastLoginAt, u.createdAt, u.isDelete],
+      `INSERT INTO panel_users (id, name, username, email, password_hash, role_id, all_centres, is_active, last_login_at, created_at, deleted_at)
+       VALUES ($1, $2, $3, $4, $5, $6, true, $7, $8, $9, CASE WHEN $10 THEN now() END)`,
+      [u.id, u.name, await freeUsername(db, email), email, u.passwordHash, roleId, u.isActive && !u.isDelete, u.lastLoginAt, u.createdAt, u.isDelete],
     );
     map.set(text(u.id), { id: text(u.id), name: text(u.name) });
     count('panel users');
@@ -148,9 +151,11 @@ async function settings(src: Source, db: Db, people: People, count: (w: string) 
   for (const s of await src.rows<Row>(
     `SELECT key, value, "updatedAt", "updatedById" FROM edp_settings WHERE key IN ('batch', 'support', 'welcome', 'help')`,
   )) {
+    /* Settings are per centre: every centre starts with the old system's. */
     await db.query(
-      `INSERT INTO settings (key, value, updated_at, updated_by) VALUES ($1, $2, $3, $4)
-       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by`,
+      `INSERT INTO centre_settings (centre_id, key, value, updated_at, updated_by)
+       SELECT c.id, $1, $2, $3, $4 FROM centres c WHERE c.deleted_at IS NULL
+       ON CONFLICT (centre_id, key) DO UPDATE SET value = EXCLUDED.value, updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by`,
       [s.key, JSON.stringify(s.value), s.updatedAt, people.get(text(s.updatedById))?.id ?? null],
     );
     count('settings');

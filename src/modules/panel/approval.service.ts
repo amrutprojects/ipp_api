@@ -1,3 +1,4 @@
+import { centreSql } from '../../program/scope';
 import type { Request } from 'express';
 import type { PoolClient } from 'pg';
 import { rows, transaction } from '../../db/pool';
@@ -32,13 +33,15 @@ async function approveForms(
   accountIds: string[],
   reason: string | null,
 ): Promise<{ approved: string[]; waiting: DocumentCounts[] }> {
-  /* Locked first, then counted: a document being replaced or checked meanwhile is counted as it ends up. */
+  /* Locked first, then counted: a document being replaced or checked meanwhile is counted as it ends up. Only students of
+     the user's centres: any other is skipped, as one that does not exist. */
+  const params: unknown[] = [accountIds];
   const locked = await rows<{ id: string }>(
     `SELECT p.id FROM applications p JOIN student_accounts a ON a.id = p.account_id AND a.deleted_at IS NULL
      WHERE p.account_id = ANY($1::uuid[]) AND p.deleted_at IS NULL AND p.status = 'SUBMITTED' AND p.approval_stage IS NULL
-       AND NOT ${OPEN_RETURN('p')}
+       AND NOT ${OPEN_RETURN('p')}${centreSql(user.centres, 'a.centre_id', params)}
      ORDER BY p.id FOR UPDATE OF p`,
-    [accountIds],
+    params,
     db,
   );
   const counted = await rows<DocumentCounts & { id: string }>(

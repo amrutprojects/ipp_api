@@ -41,12 +41,21 @@ export const newEmail = () => `kavya${++n}@example.test`;
 /* ----------------------------------------------------------------------------------------------------------- accounts */
 
 export const post = (path: string, body: object, token?: string) => request('post', path, token).send(body);
-export const signUp = (email: string, over: Record<string, unknown> = {}) =>
+
+/* The centre students sign up at unless a test names one: the first active centre, made when there is none. */
+export async function signUpCentre(): Promise<string> {
+  const found = await one<{ id: string }>(
+    `SELECT id FROM centres WHERE is_active AND deleted_at IS NULL ORDER BY created_at, id LIMIT 1`,
+  );
+  return found?.id ?? makeCentre({ name: 'Sign-up Centre' });
+}
+export const signUp = async (email: string, over: Record<string, unknown> = {}) =>
   post('/auth/register', {
     first_name: 'Kavya',
     last_name: 'Jadhav',
     email,
     mobile_number: '9765412345',
+    centre_id: 'centre_id' in over ? over.centre_id : await signUpCentre(),
     password: PASSWORD,
     confirm_password: PASSWORD,
     ...over,

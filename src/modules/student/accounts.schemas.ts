@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { email, hasControlChars, mobileNumber, NAME_RE, password, personName } from '../../lib/text';
+import { email, hasControlChars, mobileNumber, NAME_RE, password, personName, uuid } from '../../lib/text';
 
 const confirmPassword = z
   .string({ required_error: 'Please re-enter the password', invalid_type_error: 'Please re-enter the password' })
@@ -27,6 +27,8 @@ export const signupBody = z
     last_name: personName('Last name', 100),
     email,
     mobile_number: mobileNumber('Mobile number'),
+    /* The centre the student registers at: their technologies, contacts and the panel users who see them follow it. */
+    centre_id: uuid('Centre'),
     password,
     confirm_password: confirmPassword,
   })

@@ -1,32 +1,40 @@
 import { Api } from '../../http/api';
+import { panelOf } from '../../http/auth';
 import { ok } from '../../http/respond';
 import { by } from './common.service';
-import { districtParams, districtTechnologiesBody } from './technologies.schemas';
+import { centreParams, centreTechnologiesBody } from './technologies.schemas';
 import { technologiesService } from './technologies.service';
 
-/* Masters → Technologies: which ones are offered in which district. */
+/*
+ * Technologies → which ones of the Technology master each centre offers: a student who picks the centre in the form chooses
+ * from these. Centre-wise: a user sees and changes only their centres (another centre is answered 404).
+ */
 export const technologiesApi = new Api('Masters: technologies');
-const DISTRICT = 'DistrictTechnologies { district_id, district, all, codes }';
+const CENTRE = 'CentreTechnologies { centre_id, centre, centre_code, district, all, codes }';
+const NOT_FOUND = 'Centre not found';
 
 technologiesApi.get(
-  '/manage/technologies/districts',
+  '/manage/technologies/centres',
   {
     auth: 'panel',
-    summary: 'The active districts, with the technologies selected for each (all = every active one)',
-    returns: `${DISTRICT}[]`,
+    can: 'technologies.view',
+    summary: "The user's centres that are not deleted, with the technologies each offers (all = every active one)",
+    returns: `${CENTRE}[]`,
   },
-  async ({ res }) => ok(res, await technologiesService.list()),
+  async ({ res }) => ok(res, await technologiesService.list(panelOf(res).centres)),
 );
 
 technologiesApi.put(
-  '/manage/technologies/districts/:districtId',
+  '/manage/technologies/centres/:centreId',
   {
-    auth: 'admin',
-    summary: 'Replaces the technologies selected for a district (none = all)',
-    returns: DISTRICT,
-    params: districtParams,
-    notFound: 'District not found',
-    body: districtTechnologiesBody,
+    auth: 'panel',
+    can: 'technologies.edit',
+    scope: { centre: 'centreId' },
+    summary: 'Replaces the technologies a centre offers (none = all)',
+    returns: CENTRE,
+    params: centreParams,
+    notFound: NOT_FOUND,
+    body: centreTechnologiesBody,
   },
-  async (c) => ok(c.res, await technologiesService.save(by(c), c.params.districtId, c.body), 'Saved'),
+  async (c) => ok(c.res, await technologiesService.save(by(c), c.params.centreId, c.body), 'Saved'),
 );

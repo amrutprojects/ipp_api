@@ -29,7 +29,7 @@ centresApi.get(
 
 centresApi.post(
   '/manage/centres',
-  { auth: 'admin', summary: 'Adds a center', returns: CENTRE, body: newCentreBody, status: 201 },
+  { auth: 'panel', can: 'centres.edit', summary: 'Adds a center', returns: CENTRE, body: newCentreBody, status: 201 },
   async (c) => created(c.res, await centresService.create(by(c), c.body), 'Center created successfully'),
 );
 
@@ -42,7 +42,7 @@ centresApi.get(
 centresApi.patch(
   '/manage/centres/:id',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'centres.edit',
     summary: 'Changes a center (null clears an optional value)',
     returns: CENTRE,
     params: idParams,
@@ -55,7 +55,7 @@ centresApi.patch(
 centresApi.patch(
   '/manage/centres/:id/status',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'centres.edit',
     summary: 'Sets a center to Active or Inactive (only active ones are offered to students and for batches)',
     returns: CENTRE,
     params: idParams,
@@ -71,7 +71,7 @@ centresApi.patch(
 centresApi.delete(
   '/manage/centres/:id',
   {
-    auth: 'admin',
+    auth: 'panel', can: 'centres.edit',
     summary: "Deletes a center no student's form and no batch uses (409 otherwise)",
     returns: 'null',
     params: idParams,

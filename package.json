@@ -24,6 +24,8 @@
     "import:legacy:prod": "node dist/import/cli.js",
     "storage:organise": "tsx src/program/organise-cli.ts",
     "storage:organise:prod": "node dist/program/organise-cli.js",
+    "centres:assign": "tsx src/program/assign-centres-cli.ts",
+    "centres:assign:prod": "node dist/program/assign-centres-cli.js",
     "panel:admin": "tsx scripts/create-panel-admin.ts",
     "test": "vitest run",
     "test:watch": "vitest"

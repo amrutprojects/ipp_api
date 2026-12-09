@@ -3,6 +3,7 @@ import { env } from '../config/env';
 import { rows } from '../db/pool';
 import { blankAsMissing, contains } from '../lib/paging';
 import { isDate, uuid } from '../lib/text';
+import { centreSql, type Centres } from './scope';
 
 /*
  * The filters every student list offers, over student_accounts `a` and its application `p` (may be missing). Name and mobile
@@ -32,7 +33,8 @@ export const studentFilterFields = {
   created_from: day('Enter a valid start date'),
   created_to: day('Enter a valid end date'),
 };
-export type StudentFilters = z.infer<z.ZodObject<typeof studentFilterFields>> & { search?: string };
+/* centres: the panel user's (program/scope.ts); never from the request. */
+export type StudentFilters = z.infer<z.ZodObject<typeof studentFilterFields>> & { search?: string; centres?: Centres };
 
 /*
  * The current names of the form's District, Caste (Marathi), Technology and Center Name. The form keeps the Technology as
@@ -45,7 +47,7 @@ export const FILTER_JOINS = `
     SELECT o.name_en FROM program_options o WHERE o.kind = 'TECHNOLOGY' AND o.code = p.data ->> 'technology'
     ORDER BY o.deleted_at NULLS FIRST LIMIT 1
   ) te ON true
-  LEFT JOIN centres ce ON ce.id = p.centre_id`;
+  LEFT JOIN centres ce ON ce.id = a.centre_id`;
 
 export const FILTER_COLUMNS = `p.registration_code, dd.name AS district, p.district_id, coalesce(co.name_mr, co.name_en) AS category,
   te.name_en AS technology_name, ce.name AS centre, (p.documents_verified_at IS NOT NULL) AS documents_verified, (p.approval_stage IS NOT DISTINCT FROM 'APPROVED') AS final_verified`;
@@ -77,7 +79,7 @@ const SHORT_NAME = `(a.first_name || ' ' || a.last_name)`;
 /* Adds the filters' values to `params` and returns the conditions (each starting with AND). */
 export function filterSql(q: StudentFilters, params: unknown[]): string {
   const add = (v: unknown) => `$${params.push(v)}`;
-  let where = '';
+  let where = centreSql(q.centres ?? null, 'a.centre_id', params);
   if (q.search) {
     const n = add(contains(q.search));
     where += ` AND (a.full_name ILIKE ${n} OR ${SHORT_NAME} ILIKE ${n} OR a.email ILIKE ${n} OR a.mobile LIKE ${n}
@@ -93,7 +95,8 @@ export function filterSql(q: StudentFilters, params: unknown[]): string {
   /* The form keeps the Technology as the choice's code; the filter gives the choice's id. */
   if (q.technology_id)
     where += ` AND p.data ->> 'technology' = (SELECT o.code FROM program_options o WHERE o.id = ${add(q.technology_id)} AND o.kind = 'TECHNOLOGY')`;
-  if (q.centre_id) where += ` AND p.centre_id = ${add(q.centre_id)}`;
+  /* The student's centre: the form's Center Name, or the one the student was given (student_accounts.centre_id). */
+  if (q.centre_id) where += ` AND a.centre_id = ${add(q.centre_id)}`;
   if (q.documents) where += ` AND p.documents_verified_at IS ${q.documents === 'VERIFIED' ? 'NOT NULL' : 'NULL'}`;
   if (q.final) where += ` AND p.approval_stage IS ${q.final === 'VERIFIED' ? 'NOT DISTINCT' : 'DISTINCT'} FROM 'APPROVED'`;
   /* From the start of the first day to the end of the last one, where the program is run. */
@@ -107,11 +110,12 @@ export function filterSql(q: StudentFilters, params: unknown[]): string {
 
 type Choice = { id: string; name: string };
 
-/* Choices of the District and Centre filters: active districts; every centre that is not deleted. */
-export async function filterChoices(): Promise<{ districts: Choice[]; centres: Choice[] }> {
+/* Choices of the District and Centre filters: active districts; every centre of the user that is not deleted. */
+export async function filterChoices(scope: Centres): Promise<{ districts: Choice[]; centres: Choice[] }> {
+  const params: unknown[] = [];
   const [districts, centres] = await Promise.all([
     rows<Choice>(`SELECT id, name FROM districts WHERE is_active ORDER BY lower(name)`),
-    rows<Choice>(`SELECT id, name FROM centres WHERE deleted_at IS NULL ORDER BY lower(name)`),
+    rows<Choice>(`SELECT id, name FROM centres WHERE deleted_at IS NULL${centreSql(scope, 'id', params)} ORDER BY lower(name)`, params),
   ]);
   return { districts, centres };
 }

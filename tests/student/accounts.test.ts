@@ -20,6 +20,7 @@ import {
   sent,
   setUp,
   signUp,
+  signUpCentre,
   verify,
   verifiedToken,
   wrongOtp,
@@ -311,6 +312,8 @@ describe('POST /auth/verify-otp', () => {
         email,
         mobile_number: '9765412345',
         email_verified: true,
+        /* The centre chosen at the sign-up. */
+        centre_id: await signUpCentre(),
       },
     });
     const { id } = ok.body.data.account;
@@ -539,6 +542,7 @@ describe('POST /auth/login', () => {
         email: s.email,
         mobile_number: s.mobile,
         email_verified: true,
+        centre_id: null,
       },
     });
     expect((await accountRow(s.email)).last_login_at).toBeInstanceOf(Date);
@@ -661,6 +665,7 @@ describe('GET /me', () => {
       email: s.email,
       mobile_number: s.mobile,
       email_verified: true,
+      centre_id: null,
     });
     await pool.query(`UPDATE student_accounts SET is_active = false WHERE id = $1`, [s.id]);
     expect((await request('get', '/me', s.token)).status).toBe(401);

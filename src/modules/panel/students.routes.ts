@@ -21,41 +21,44 @@ api.get(
   '/manage/summary',
   {
     auth: 'panel',
-    summary: 'Students per stage, follow-up status and approval (never narrowed by filters)',
+    can: ['students.view', 'dashboard.view'],
+    summary: "Students of the user's centres per stage, follow-up status and approval (never narrowed by filters)",
     returns: '{ total, counts, stages, follow_ups, approvals }',
   },
-  async ({ res }) => ok(res, await summary()),
+  async ({ res }) => ok(res, await summary(panelOf(res).centres)),
 );
 
 api.get(
   '/manage/filters',
   {
     auth: 'panel',
-    summary: "The choices of the student list's filters",
+    can: ['students.view', 'dashboard.view', 'batches.view', 'settings.view'],
+    summary: "The choices of the student list's filters (centres: the user's)",
     returns: '{ districts, categories, centres, stages }',
   },
-  async ({ res }) => ok(res, await filters()),
+  async ({ res }) => ok(res, await filters(panelOf(res).centres)),
 );
 
 api.get(
   '/manage/applicants',
   {
     auth: 'panel',
-    summary: 'Every portal account, newest first, with its form, approval and latest follow-up',
+    can: ['students.view', 'batches.view'],
+    summary: "Every portal account of the user's centres, newest first, with its form, approval and latest follow-up",
     returns: 'Applicant[], with meta { page, limit, total, totalPages }',
     query: studentListQuery,
   },
   async ({ res, query }) => {
-    const { items, meta } = await listStudents(query);
+    const { items, meta } = await listStudents(query, false, panelOf(res));
     ok(res, items, undefined, meta);
   },
 );
 
 api.get(
   '/manage/applicants/trash',
-  { auth: 'panel', summary: 'Deleted management records', returns: 'Applicant[]', query: studentListQuery },
+  { auth: 'panel', can: 'students.delete', summary: 'Deleted management records', returns: 'Applicant[]', query: studentListQuery },
   async ({ res, query }) => {
-    const { items, meta } = await listStudents(query, true);
+    const { items, meta } = await listStudents(query, true, panelOf(res));
     ok(res, items, undefined, meta);
   },
 );
@@ -64,8 +67,9 @@ api.get(
   '/manage/applicants/export.xlsx',
   {
     auth: 'panel',
+    can: 'students.export',
     summary:
-      'The student list as an Excel workbook (IPP_All_Applicants_YYYY-MM-DD.xlsx): every student the list shows over all its pages, with the same search, filters and order (page and limit are not used), never the Trash; sheets Applicants, Documents, Verification History (not cleared) and Follow-ups. Batch transfer dates and history clears for an ADMIN only. 409 EXPORT_TOO_LARGE when a sheet would pass the rows Excel holds',
+      'The student list as an Excel workbook (IPP_All_Applicants_YYYY-MM-DD.xlsx): every student the list shows over all its pages, with the same search, filters and order (page and limit are not used), never the Trash; sheets Applicants, Documents, Verification History (not cleared) and Follow-ups. Batch transfer dates and history clears only with batch_changes.manage. 409 EXPORT_TOO_LARGE when a sheet would pass the rows Excel holds',
     file: XLSX_MIME,
     query: studentListQuery,
   },
@@ -102,12 +106,12 @@ async function setTrashed(id: string, trash: boolean, req: Request, userId: stri
 
 api.delete(
   '/manage/applicants/:id',
-  { auth: 'admin', summary: 'Move a record to trash (409 APPROVED_NOT_DELETABLE once the Auditor has approved its form)', returns: 'null', params: studentParams, notFound: STUDENT_NOT_FOUND },
+  { auth: 'panel', can: 'students.delete', scope: { student: 'id' }, summary: 'Move a record to trash (409 APPROVED_NOT_DELETABLE once the Auditor has approved its form)', returns: 'null', params: studentParams, notFound: STUDENT_NOT_FOUND },
   async ({ req, res, params }) => { await setTrashed(params.id, true, req, panelOf(res).id); ok(res, null, 'Record moved to trash'); },
 );
 api.post(
   '/manage/applicants/:id/restore',
-  { auth: 'admin', summary: 'Restore a record from trash', returns: 'null', params: studentParams, notFound: STUDENT_NOT_FOUND },
+  { auth: 'panel', can: 'students.delete', scope: { student: 'id' }, summary: 'Restore a record from trash', returns: 'null', params: studentParams, notFound: STUDENT_NOT_FOUND },
   async ({ req, res, params }) => { await setTrashed(params.id, false, req, panelOf(res).id); ok(res, null, 'Record restored'); },
 );
 
@@ -115,6 +119,8 @@ api.get(
   '/manage/applicants/:id',
   {
     auth: 'panel',
+    can: ['students.view', 'batches.view'],
+    scope: { student: 'id' },
     summary: 'One student in full, at any stage',
     returns: 'ApplicantDetail',
     params: studentParams,

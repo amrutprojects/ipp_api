@@ -43,6 +43,8 @@ const accountExists = () => AppError.conflict('An account with this email addres
 const disabled = () => AppError.forbidden('This account has been disabled. Please contact the programme office.');
 
 interface Account extends StudentAccount {
+  /* The student's centre (program/scope.ts); its support contact is in their e-mails. */
+  centre_id: string | null;
   password_hash: string;
   is_active: boolean;
   otp_hash: string | null;
@@ -69,7 +71,7 @@ interface Account extends StudentAccount {
 const seconds = (interval: string) => `extract(epoch FROM ${interval})::float8`;
 const sends = (what: 'otp' | 'reset') =>
   `CASE WHEN ${what}_window_start > clock_timestamp() - interval '1 hour' THEN ${what}_send_count ELSE 0 END`;
-const COLUMNS = `id, first_name, middle_name, last_name, email, mobile, password_hash, verified_at, password_changed_at, is_active,
+const COLUMNS = `id, first_name, middle_name, last_name, email, mobile, centre_id, password_hash, verified_at, password_changed_at, is_active,
   otp_hash, otp_expires_at, otp_sent_at, otp_attempts, otp_send_count, otp_window_start,
   reset_token_hash, reset_expires_at, reset_sent_at, reset_send_count, reset_window_start,
   ${seconds('otp_expires_at - clock_timestamp()')} AS otp_left, ${seconds('clock_timestamp() - otp_sent_at')} AS otp_age,
@@ -89,6 +91,7 @@ export const accountDto = (a: StudentAccount) => ({
   last_name: a.last_name,
   email: a.email,
   mobile_number: a.mobile,
+  centre_id: a.centre_id,
   email_verified: !!a.verified_at,
 });
 
@@ -214,6 +217,11 @@ export const accountsService = {
    */
   async register(req: Request, body: SignupBody): Promise<OtpTiming> {
     if ((await byEmail(body.email))?.verified_at) throw accountExists();
+    const centre = await one<{ id: string }>(
+      `SELECT id FROM centres WHERE id = $1 AND is_active AND deleted_at IS NULL`,
+      [body.centre_id],
+    );
+    if (!centre) throw AppError.validation([{ field: 'body.centre_id', message: 'Select a valid centre' }]);
     const passwordHash = await hashPassword(body.password);
     const values = [
       body.first_name,
@@ -221,6 +229,7 @@ export const accountsService = {
       body.last_name,
       normaliseMobile(body.mobile_number),
       passwordHash,
+      centre.id,
     ] as const;
     const { account, otp } = await transaction(async (db) => {
       const existing = await lockByEmail(body.email, db);
@@ -230,9 +239,9 @@ export const accountsService = {
         const mobileChanged = existing.mobile !== values[3];
         account = (await one<Account>(
           `UPDATE student_accounts SET first_name = $2, middle_name = $3, last_name = $4, mobile = $5, password_hash = $6,
-             failed_logins = 0, failed_window_start = NULL,
-             otp_hash = CASE WHEN $7 THEN NULL ELSE otp_hash END, otp_expires_at = CASE WHEN $7 THEN NULL ELSE otp_expires_at END,
-             otp_sent_at = CASE WHEN $7 THEN NULL ELSE otp_sent_at END, otp_attempts = CASE WHEN $7 THEN 0 ELSE otp_attempts END
+             centre_id = $7, failed_logins = 0, failed_window_start = NULL,
+             otp_hash = CASE WHEN $8 THEN NULL ELSE otp_hash END, otp_expires_at = CASE WHEN $8 THEN NULL ELSE otp_expires_at END,
+             otp_sent_at = CASE WHEN $8 THEN NULL ELSE otp_sent_at END, otp_attempts = CASE WHEN $8 THEN 0 ELSE otp_attempts END
            WHERE id = $1 RETURNING ${COLUMNS}`,
           [existing.id, ...values, mobileChanged],
           db,
@@ -240,8 +249,8 @@ export const accountsService = {
         await audit.inTx(db, req, event('signup_replaced', account.id, { mobile_changed: mobileChanged }));
       } else {
         account = (await one<Account>(
-          `INSERT INTO student_accounts (first_name, middle_name, last_name, mobile, password_hash, email)
-           VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${COLUMNS}`,
+          `INSERT INTO student_accounts (first_name, middle_name, last_name, mobile, password_hash, centre_id, email)
+           VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${COLUMNS}`,
           [...values, body.email],
           db,
         ))!;
@@ -378,7 +387,7 @@ export const accountsService = {
     });
     try {
       const link = `${config.portalUrl}/reset-password?token=${token}`;
-      await mailer.sendPasswordReset(account.email, account.first_name, link, RESET_LINK_MINUTES);
+      await mailer.sendPasswordReset(account.email, account.first_name, link, RESET_LINK_MINUTES, account.centre_id);
     } catch (err) {
       /* Not sent: as before the request (an earlier link still works); the student can ask again at once. */
       await pool.query(

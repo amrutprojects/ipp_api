@@ -158,7 +158,13 @@ const failure = (err: unknown) => {
  * E-mails the link to the portal's page for a new password, through the SMTP server (SMTP_*). Without one, a development or
  * test run writes the link to the log, so the flow can be tried locally; any other environment refuses (503).
  */
-async function sendPasswordReset(to: string, name: string, link: string, minutes: number): Promise<void> {
+async function sendPasswordReset(
+  to: string,
+  name: string,
+  link: string,
+  minutes: number,
+  centreId: string | null = null,
+): Promise<void> {
   const { host, port, secure, user, pass } = config.smtp;
   if (!host) {
     if (!env.isLocal) {
@@ -168,7 +174,7 @@ async function sendPasswordReset(to: string, name: string, link: string, minutes
     logger.warn({ link }, 'password reset e-mail NOT sent: SMTP_HOST is not set (development only, logged instead)');
     return;
   }
-  const support = await supportForStudents();
+  const support = await supportForStudents(centreId);
   try {
     await nodemailer.createTransport({ host, port, secure, auth: user ? { user, pass } : undefined, ...TIMEOUTS }).sendMail({
       from: env.SMTP_FROM ?? { name: SENDER_NAME, address: user ?? '' },
@@ -240,7 +246,7 @@ export type Delivery = 'SENT' | 'FAILED' | 'NOT_SENT';
  * E-mails a candidate that the Auditor sent the form back, with the reason. Never throws: the form is already sent back, so
  * a mail server that is missing or fails is only reported (FAILED), for the panel to show.
  */
-async function sendFormReturned(to: string, name: string, reason: string): Promise<Delivery> {
+async function sendFormReturned(to: string, name: string, reason: string, centreId: string | null = null): Promise<Delivery> {
   const { host, port, secure, user, pass } = config.smtp;
   const loginUrl = `${config.portalUrl}/login`;
   if (!host) {
@@ -252,7 +258,7 @@ async function sendFormReturned(to: string, name: string, reason: string): Promi
     return 'NOT_SENT';
   }
   try {
-    const support = await supportForStudents();
+    const support = await supportForStudents(centreId);
     await nodemailer.createTransport({ host, port, secure, auth: user ? { user, pass } : undefined, ...TIMEOUTS }).sendMail({
       from: env.SMTP_FROM ?? { name: SENDER_NAME, address: user ?? '' },
       ...(support.email ? { replyTo: support.email } : {}),

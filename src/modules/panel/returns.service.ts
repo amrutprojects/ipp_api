@@ -16,7 +16,7 @@ import { actor, applicationOf, FINALLY_APPROVED, lockedApplication, studentAccou
  */
 
 export const REJECTION_OFF =
-  'Sending a form back to the candidate is switched off. An ADMIN can switch on "Enable Rejection Email Notification and Resubmission" in Settings.';
+  'Sending a form back to the candidate is switched off for this centre. It can be switched on in Settings → "Enable Rejection Email Notification and Resubmission".';
 
 export async function returnToCandidate(
   req: Request,
@@ -25,8 +25,9 @@ export async function returnToCandidate(
   reason: string,
 ): Promise<{ email: Delivery }> {
   const sent = await transaction(async (db) => {
-    if (!(await rejectionSettings(db)).enabled) throw AppError.conflict(REJECTION_OFF, 'REJECTION_OFF');
     const account = await studentAccount(accountId, db);
+    if (!account.centre_id || !(await rejectionSettings(account.centre_id, db)).enabled)
+      throw AppError.conflict(REJECTION_OFF, 'REJECTION_OFF');
     const p = await lockedApplication(accountId, db);
     if (p?.status !== 'SUBMITTED') throw AppError.conflict('Only a submitted form can be sent back to the candidate.');
     if (p.approval_stage === 'APPROVED') throw AppError.conflict(FINALLY_APPROVED);
@@ -46,9 +47,9 @@ export async function returnToCandidate(
       actor: actor(user),
       details: { applicationId: p.id, return: row.seq },
     });
-    return { seq: row.seq, to: account.email, name: account.first_name || account.full_name };
+    return { seq: row.seq, to: account.email, name: account.first_name || account.full_name, centre: account.centre_id };
   });
-  const email = await mailer.sendFormReturned(sent.to, sent.name, reason);
+  const email = await mailer.sendFormReturned(sent.to, sent.name, reason, sent.centre);
   try {
     await pool.query(`UPDATE application_returns SET email_status = $2, email_at = now() WHERE seq = $1`, [sent.seq, email]);
   } catch (err) {
@@ -59,8 +60,11 @@ export async function returnToCandidate(
 
 /* The returns of a student's form (latest first), the open one, and whether the Auditor can send it back now. */
 export async function returnsOfStudent(accountId: string) {
-  await studentAccount(accountId);
-  const [p, setting] = await Promise.all([applicationOf(accountId), rejectionSettings()]);
+  const account = await studentAccount(accountId);
+  const [p, setting] = await Promise.all([
+    applicationOf(accountId),
+    account.centre_id ? rejectionSettings(account.centre_id) : { enabled: false },
+  ]);
   const list = p ? await returnsOf(p.id) : [];
   const open = list.find((r) => !r.resubmitted_at) ?? null;
   return {

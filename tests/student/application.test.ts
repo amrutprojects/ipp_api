@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { one, pool } from '../../src/db/pool';
 import { decryptAadhaar } from '../../src/lib/aadhaar';
 import {
-  districtId,
   makeAccount,
   makeApplication,
   makeCentre,
@@ -33,7 +32,7 @@ afterEach(async () => {
   await pool.query(`UPDATE program_options SET is_active = true WHERE deleted_at IS NULL`);
   await pool.query(`DELETE FROM program_fields WHERE is_custom`);
   await pool.query(`DELETE FROM program_options WHERE kind LIKE 'FIELD:%'`);
-  await pool.query(`DELETE FROM district_technologies`);
+  await pool.query(`DELETE FROM centre_technologies`);
   await pool.query(
     `UPDATE program_fields SET is_active = true, required = key NOT IN ('landmark', 'taluka', 'alternate_mobile_number', 'alternate_email')`,
   );
@@ -374,7 +373,7 @@ describe('PUT /application/steps/:step, complete = true', () => {
     ]);
   });
 
-  it('checks the course: an active center, a technology offered in the district of step 1', async () => {
+  it('checks the course: an active center, a technology offered at that center', async () => {
     const token = await verifiedToken();
     const { basic, main } = await steps();
     await step(token, 1, basic);
@@ -387,16 +386,15 @@ describe('PUT /application/steps/:step, complete = true', () => {
       { field: 'body.centre_id', message: 'Center Name not found or inactive' },
     ]);
     await pool.query(
-      `INSERT INTO district_technologies SELECT $1, id FROM program_options WHERE kind = 'TECHNOLOGY' AND code IN ('T03', 'T05')`,
-      [await districtId()],
+      `INSERT INTO centre_technologies SELECT $1, id FROM program_options WHERE kind = 'TECHNOLOGY' AND code IN ('T03', 'T05')`,
+      [main.centre_id],
     );
     expect(details(await step(token, 2, main))).toEqual([
-      { field: 'body.technology', message: 'Technology is not offered in the selected district' },
+      { field: 'body.technology', message: 'Technology is not offered at the selected centre' },
     ]);
     expect((await step(token, 2, { ...main, technology: 'T05' })).status).toBe(200);
-    /* A district without a selection offers every active technology. */
-    await step(token, 1, { ...basic, district_id: await districtId('PUN') });
-    expect((await step(token, 2, main)).status).toBe(200);
+    /* A centre without a selection offers every active technology. */
+    expect((await step(token, 2, { ...main, centre_id: await makeCentre() })).status).toBe(200);
   });
 
   it('checks the score by the grading type, and the date', async () => {

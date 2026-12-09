@@ -4,29 +4,29 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { env, projectRoot } from '../../src/config/env';
 import { portalLinks } from '../../src/config/portal-links';
 import { pool } from '../../src/db/pool';
-import { VIEW_ONLY } from '../../src/http/auth';
+import { NOT_ALLOWED } from '../../src/http/auth';
 import { cmsApis } from '../../src/modules/cms';
 import { DEFAULT_CONTENT } from '../../src/modules/cms/defaults';
 import { closeDatabase, resetDatabase } from '../helpers/db';
 import { FILES, makeAccount, makePanelUser, request, type TestPanelUser, type TestStudent } from '../helpers/factory';
 import { audits, del, get, issues, NOBODY, patch, post, put, refused } from '../masters/helpers';
 
-/* Method, path and who may call it, of every endpoint of the module. */
+/* Method, path, who may call it (admin: a panel user with a permission to change) and the permission, of every endpoint of the module. */
 const ENDPOINTS = [
-  ['get', '/landing', 'public'],
-  ['get', '/landing/logo', 'public'],
-  ['get', '/manage/cms/landing', 'panel'],
-  ['put', '/manage/cms/landing', 'admin'],
-  ['put', '/manage/cms/landing/logo', 'admin'],
-  ['delete', '/manage/cms/landing/logo', 'admin'],
-  ['get', '/manage/cms/courses', 'panel'],
-  ['post', '/manage/cms/courses', 'admin'],
-  ['patch', '/manage/cms/courses/:id', 'admin'],
-  ['delete', '/manage/cms/courses/:id', 'admin'],
-  ['get', '/manage/cms/faqs', 'panel'],
-  ['post', '/manage/cms/faqs', 'admin'],
-  ['patch', '/manage/cms/faqs/:id', 'admin'],
-  ['delete', '/manage/cms/faqs/:id', 'admin'],
+  ['get', '/landing', 'public', null],
+  ['get', '/landing/logo', 'public', null],
+  ['get', '/manage/cms/landing', 'panel', 'cms.view'],
+  ['put', '/manage/cms/landing', 'admin', 'cms.edit'],
+  ['put', '/manage/cms/landing/logo', 'admin', 'cms.edit'],
+  ['delete', '/manage/cms/landing/logo', 'admin', 'cms.edit'],
+  ['get', '/manage/cms/courses', 'panel', 'cms.view'],
+  ['post', '/manage/cms/courses', 'admin', 'cms.edit'],
+  ['patch', '/manage/cms/courses/:id', 'admin', 'cms.edit'],
+  ['delete', '/manage/cms/courses/:id', 'admin', 'cms.edit'],
+  ['get', '/manage/cms/faqs', 'panel', 'cms.view'],
+  ['post', '/manage/cms/faqs', 'admin', 'cms.edit'],
+  ['patch', '/manage/cms/faqs/:id', 'admin', 'cms.edit'],
+  ['delete', '/manage/cms/faqs/:id', 'admin', 'cms.edit'],
 ] as const;
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -66,7 +66,9 @@ const shown = (content: typeof DEFAULT_CONTENT) => ({
 
 describe('who may call what', () => {
   it('has exactly these endpoints', () => {
-    const declared = cmsApis.flatMap((a) => a.endpoints).map((e) => [e.method, e.path, e.auth]);
+    const declared = cmsApis
+      .flatMap((a) => a.endpoints)
+      .map((e) => [e.method, e.path, e.can === 'cms.edit' ? 'admin' : e.auth, e.can ?? null]);
     expect(declared).toHaveLength(ENDPOINTS.length);
     for (const e of ENDPOINTS) expect(declared).toContainEqual([...e]);
   });
@@ -84,7 +86,7 @@ describe('who may call what', () => {
   it.each(ENDPOINTS.filter(([, , auth]) => auth === 'admin'))('%s %s is refused to a VIEWER', async (method, path) => {
     const res = await request(method, path.replace(':id', NOBODY), viewer.token).send({ title: 'X' });
     expect(res.status).toBe(403);
-    expect(res.body.message).toBe(VIEW_ONLY);
+    expect(res.body.message).toBe(NOT_ALLOWED);
     expect(await audits('%')).toEqual([]);
   });
 
