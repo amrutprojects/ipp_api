@@ -92,8 +92,8 @@ describe('clearing the history of a student sent back by the Divisional Officer'
     expect((await audits('edp.application.history_clear')).map((a) => [a.resource_id, a.details])).toEqual([
       [s.student.id, { applicationId: s.applicationId, clear: kept[0]!.history_clear_id, events: 3, returns: 0 }],
     ]);
-    /* Sarthi is told under the student's batch. */
-    expect(await outbox()).toEqual([{ kind: 'CLEAR', batch_id: batch, application_id: s.applicationId }]);
+    /* Nothing is queued for Sarthi any more. */
+    expect(await outbox()).toEqual([]);
 
     /* The other student of the batch is untouched. */
     expect((await allEvents(other.applicationId)).every((e) => e.cleared_at === null)).toBe(true);
@@ -114,7 +114,7 @@ describe('clearing the history of a student sent back by the Divisional Officer'
     expect(d.approval.stage).toBe('DIVISION');
     expect(d.history.map((h: { action: string }) => h.action)).toEqual(['APPROVE']);
     expect(d.active_rejection).toBeNull();
-    expect((await outbox()).map((m) => m.kind)).toEqual(['CLEAR', 'RESUBMIT']);
+    expect(await outbox()).toEqual([]);
   });
 
   it('is refused at every other stage, with the reason', async () => {
@@ -160,7 +160,7 @@ describe('clearing the history of a student sent back by the Divisional Officer'
     const results = await Promise.all([clear(s.student.id), clear(s.student.id)]);
     expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
     expect(await rows(`SELECT 1 FROM history_clears`)).toHaveLength(1);
-    expect((await outbox()).map((m) => m.kind)).toEqual(['CLEAR']);
+    expect(await outbox()).toEqual([]);
   });
 
   it('keeps a cleared row as it is: it cannot be changed, un-cleared or deleted, and an uncleared one stays append-only', async () => {
@@ -219,7 +219,7 @@ describe('clearing around a return to the candidate', () => {
     await expect(pool.query(`DELETE FROM application_returns WHERE application_id = $1`, [s.applicationId])).rejects.toThrow();
   });
 
-  it('a form never in a batch, returned by the Auditor and resubmitted, may be cleared; Sarthi is told nothing', async () => {
+  it('a form never in a batch, returned by the Auditor and resubmitted, may be cleared', async () => {
     const s = await makeApplication('VERIFIED_DOCS', { centre, by: admin });
     await sendBackToCandidate(s.student.id);
     expect((await resubmit(s.student.token)).status).toBe(200);
@@ -241,15 +241,3 @@ describe('clearing around a return to the candidate', () => {
   });
 });
 
-describe('what the connection to Sarthi shows of it', () => {
-  it('an ADMIN sees a waiting clear and move as such; a VIEWER as a change of the student’s record', async () => {
-    const s = await makeApplication('RETURNED', { centre, by: admin, batch });
-    const other = await makeBatch({ centre, by: admin, size: 5 });
-    await post(`/manage/applicants/${s.student.id}/batch`, admin.token, { batch_id: other });
-    await clear(s.student.id);
-    const kinds = async (token: string) =>
-      ((await get('/manage/link', token)).body.data.items as { kind: string }[]).map((m) => m.kind);
-    expect(await kinds(admin.token)).toEqual(['TRANSFER', 'CLEAR']);
-    expect(await kinds(viewer.token)).toEqual(['STUDENT', 'STUDENT']);
-  });
-});

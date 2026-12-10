@@ -3,8 +3,6 @@ import { one, transaction } from '../../db/pool';
 import type { PanelUser } from '../../http/auth';
 import { AppError } from '../../http/errors';
 import { actionState, clearHistoryState, NOT_NOW } from '../../program/approval';
-import { enqueueApplications } from '../../program/link/outbox';
-import { kickLink } from '../../program/link/runtime';
 import { audit } from '../../services/audit';
 import { actor, lockedApplication, studentAccount } from './common';
 
@@ -46,8 +44,6 @@ export async function clearHistory(req: Request, user: PanelUser, accountId: str
        WHERE application_id = $1 AND cleared_at IS NULL AND resubmitted_at IS NOT NULL`,
       [p.id, clear.id],
     );
-    /* Nothing for a form in no batch: Sarthi never had it. */
-    await enqueueApplications(db, 'CLEAR', [p.id]);
     await audit.inTx(db, req, {
       action: 'edp.application.history_clear',
       resource: 'student_account',
@@ -57,6 +53,5 @@ export async function clearHistory(req: Request, user: PanelUser, accountId: str
     });
     return counts;
   });
-  kickLink();
   return result;
 }

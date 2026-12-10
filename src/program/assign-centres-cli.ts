@@ -1,12 +1,11 @@
 import { pending } from '../db/migrate';
 import { one, pool, rows, transaction, type Db } from '../db/pool';
 import { audit } from '../services/audit';
-import { enqueueApplications } from './link/outbox';
 
 /*
  * Gives every student without a centre the given one (docs/RBAC_CENTRES_PLAN.md): their account (student_accounts.centre_id)
  * and, when their form names no Center Name, the form too. Students that already have a centre keep it. One transaction,
- * and run again it changes nothing. Students in a batch get an UPDATE message for Sarthi, so it learns the centre.
+ * and run again it changes nothing.
  *   npm run centres:assign -- --centre SMG-01            what would change (the same as --dry-run)
  *   npm run centres:assign -- --centre SMG-01 --yes      changes it
  */
@@ -18,7 +17,6 @@ interface Summary {
   keptOther: { code: string | null; name: string | null; count: number }[];
   assigned: number;
   formsUpdated: number;
-  sarthiUpdates: number;
 }
 
 async function assign(db: Db, code: string, apply: boolean): Promise<Summary> {
@@ -55,7 +53,6 @@ async function assign(db: Db, code: string, apply: boolean): Promise<Summary> {
     keptOther,
     assigned: without,
     formsUpdated: forms.length,
-    sarthiUpdates: forms.filter((f) => f.in_batch).length,
   };
   if (!apply || !without) return summary;
 
@@ -66,11 +63,6 @@ async function assign(db: Db, code: string, apply: boolean): Promise<Summary> {
   );
   /* Also the students whose form had none to change (no form yet, or one deleted). */
   await db.query(`UPDATE student_accounts SET centre_id = $1 WHERE centre_id IS NULL AND deleted_at IS NULL`, [centre.id]);
-  await enqueueApplications(
-    db,
-    'UPDATE',
-    forms.filter((f) => f.in_batch).map((f) => f.id),
-  );
   await audit.inTx(db, null, {
     action: 'edp.centres.assign',
     resource: 'centre',
@@ -95,7 +87,6 @@ async function main(args: string[]): Promise<void> {
     ...s.keptOther.map((k) => `  kept at ${k.code ?? '?'} (${k.name ?? 'unknown'}): ${k.count}`),
     `  without a centre: ${s.assigned}${apply ? ' → assigned' : ' (would be assigned)'}`,
     `Forms given the Center Name: ${s.formsUpdated}`,
-    `Sarthi UPDATE messages (students in a batch): ${s.sarthiUpdates}`,
   ];
   console.log(lines.join('\n'));
   if (!apply) console.log('\nNothing changed. Run again with --yes to assign.');

@@ -1,13 +1,11 @@
 import type { Request, Response } from 'express';
-import { config } from '../../config';
 import { one, pool, rows, transaction, type Db } from '../../db/pool';
 import type { PanelUser } from '../../http/auth';
 import { AppError } from '../../http/errors';
 import { pageMeta } from '../../lib/paging';
 import { CHAIN_KEY, CHAIN_LOCK_KEY, holdChain, levelsOn, notifyFinalApproved, readChain, type Chain } from '../../program/chain';
-import { formOfBatch } from '../../program/link/message';
+import { formOfBatch, sendDocument } from './officer.form';
 import { audit } from '../../services/audit';
-import { sendDocument } from '../link/link.service';
 import {
   accessOf,
   approveTo,
@@ -33,7 +31,7 @@ import type { DashboardQuery, ListApplicationsQuery, ListBatchesQuery } from './
 /*
  * The officers' approval chain in IPP (docs/OFFICER_APPROVALS.md), as Sarthi ran it (ipp-approvals.service.ts). A decision
  * locks the forms, checks the officer's rights on the stage they are at now, and stores the new stage and the history in one
- * transaction. While the link to Sarthi is on, Sarthi decides: nothing here changes a stage.
+ * transaction.
  */
 type Decision = { event: 'APPROVED'; reason: string | null } | { event: 'REJECTED'; reason: string };
 
@@ -46,11 +44,6 @@ export interface DecidedMany {
 const notFound = (what: string) => AppError.notFound(`${what} not found`);
 const notYours = () => AppError.conflict('This form is not yours to decide now', 'NOT_YOURS_TO_DECIDE');
 const actor = (user: PanelUser) => ({ kind: 'PANEL' as const, id: user.id });
-
-function assertIppDecides(): void {
-  if (config.link.enabled)
-    throw AppError.conflict('The officers decide in Sarthi while the link to Sarthi is on', 'DECIDED_IN_SARTHI');
-}
 
 function assertReasons(found: { decidedHere: boolean }[], decision: Decision, many: boolean): void {
   if (decision.event !== 'APPROVED' || decision.reason) return;
@@ -132,7 +125,6 @@ export async function summary(user: PanelUser) {
     districts: limitedToDistricts(access) ? await repository.districtsOf(user.id) : null,
     headOfficeEnabled: chain.headOffice,
     chain: chainDto(chain),
-    decidesHere: !config.link.enabled,
     toDecide,
     sentBack,
     counts: stages,
@@ -245,7 +237,6 @@ async function store(
 }
 
 async function decideOne(req: Request, user: PanelUser, id: string, decision: Decision) {
-  assertIppDecides();
   await transaction(async (db) => {
     const chain = await holdChain(db);
     const access = accessOf(user, chain);
@@ -270,7 +261,6 @@ export const reject = (req: Request, user: PanelUser, id: string, reason: string
   decideOne(req, user, id, { event: 'REJECTED', reason });
 
 export async function approveMany(req: Request, user: PanelUser, ids: string[], reason: string | null): Promise<DecidedMany> {
-  assertIppDecides();
   return transaction(async (db) => {
     const chain = await holdChain(db);
     const found = await repository.lockDecidable(db, accessOf(user, chain), { ids });
@@ -290,7 +280,6 @@ export async function approveMany(req: Request, user: PanelUser, ids: string[], 
 }
 
 export async function approveBatch(req: Request, user: PanelUser, batchId: string, reason: string | null): Promise<DecidedMany> {
-  assertIppDecides();
   return transaction(async (db) => {
     const chain = await holdChain(db);
     const access = accessOf(user, chain);
@@ -328,7 +317,6 @@ export async function chainState() {
  * form back: the forms already past it stay where they are.
  */
 export async function setChain(req: Request, user: PanelUser, change: Partial<Chain>) {
-  assertIppDecides();
   const moved = await transaction(async (db) => {
     await db.query(`SELECT pg_advisory_xact_lock($1)`, [CHAIN_LOCK_KEY]);
     const before = await readChain(db);

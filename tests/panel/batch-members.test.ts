@@ -62,7 +62,7 @@ describe('the capacity of a batch', () => {
 });
 
 describe('POST /manage/batches/:id/members (Add Candidates)', () => {
-  it('fills the free place left by a student moved out, by the saved size, and tells Sarthi', async () => {
+  it('fills the free place left by a student moved out, by the saved size; nothing is queued for Sarthi', async () => {
     await setBatchSize(2);
     const b = await makeBatch({ centre, by: admin, size: 2, name: 'Alpha' });
     const other = await makeBatch({ centre, by: admin, size: 2, name: 'Beta' });
@@ -85,10 +85,7 @@ describe('POST /manage/batches/:id/members (Add Candidates)', () => {
     expect((await audits('edp.batch.add_members')).map((a) => a.details)).toEqual([
       { added: 1, applicationIds: [x.applicationId], students: 2, size: 2 },
     ]);
-    expect((await outbox()).map((m) => [m.kind, m.batch_id, m.application_id])).toEqual([
-      ['TRANSFER', other, moved.applicationId],
-      ['SUBMIT', b, x.applicationId],
-    ]);
+    expect(await outbox()).toEqual([]);
     /* Complete now. */
     res = await add(b, [y.student.id]);
     expect([res.status, res.body.message]).toEqual([409, 'This batch is complete: it has 2 of 2 candidates.']);

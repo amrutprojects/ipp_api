@@ -7,7 +7,6 @@ import { dashboardApi } from './dashboard.routes';
 import { filesApi } from './files.routes';
 import { followUpsApi } from './follow-ups.routes';
 import { historyApi } from './history.routes';
-import { linkPanelApi } from './link.routes';
 import { officerApi } from '../officer';
 import { centreFormApi } from './centre-form.routes';
 import { returnsApi } from './returns.routes';
@@ -17,8 +16,7 @@ import { studentsApi } from './students.routes';
 import { usersApi } from './users.routes';
 
 /*
- * The panel (/manage): its sign-in, users, roles and activity, the students, their approval, batches, the settings and the
- * connection to Sarthi.
+ * The panel (/manage): its sign-in, users, roles and activity, the students, their approval, batches and the settings.
  */
 export const panelApis: Api[] = [
   usersApi,
@@ -34,7 +32,6 @@ export const panelApis: Api[] = [
   followUpsApi,
   batchesApi,
   settingsApi,
-  linkPanelApi,
   officerApi,
   centreFormApi,
 ];

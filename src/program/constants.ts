@@ -111,13 +111,13 @@ export const LIST_NAMES: Record<string, string> = { [FOLLOW_UP_KIND]: 'Follow-up
  * A submitted form: the Auditor verifies each document and approves it (BATCH: waiting for a batch), then puts it into a
  * batch, which sends it on to the Divisional Officer → COEP → Head Office, or the Super Admin (stage ADMIN) while Head Office
  * approval is off → APPROVED. A rejected student goes back one stage, in the same batch; from the Divisional Officer, back to
- * the Auditor (no stage), whose new approval sends it straight to the Divisional Officer. The officers decide in Sarthi, a
- * project of its own (program/link, docs/SARTHI_LINK.md).
+ * the Auditor (no stage), whose new approval sends it straight to the Divisional Officer. The officers decide in IPP
+ * (Approvals, docs/OFFICER_APPROVALS.md).
  */
 export const OFFICER_STAGES = ['DIVISION', 'COEP', 'HEAD_OFFICE', 'ADMIN', 'APPROVED'] as const;
 export const APPROVAL_STAGES = ['BATCH', ...OFFICER_STAGES] as const;
 export type ApprovalStage = (typeof APPROVAL_STAGES)[number];
-/* A move between stages; MOVE = the final decision changed hands (Head Office approval switched on or off in Sarthi). */
+/* A move between stages; MOVE = the final decision changed hands (Head Office approval switched on or off). */
 export type MoveAction = 'APPROVE' | 'REJECT' | 'MOVE';
 /* Where an approval event starts or ends: AUDITOR = with the Auditor (no stage). */
 export type StagePoint = 'AUDITOR' | ApprovalStage;

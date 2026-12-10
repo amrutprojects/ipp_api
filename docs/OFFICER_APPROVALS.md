@@ -5,8 +5,7 @@ screens and the answers are Sarthi's, unchanged: an officer sees and does in IPP
 only difference: a decision is written straight to `applications.approval_stage` and `approval_events` in the same
 transaction, with no link, queue or retry.
 
-While `SARTHI_LINK_ENABLED` is on, the officers still decide in Sarthi and every decision here answers 409 `DECIDED_IN_SARTHI`:
-the two never decide at the same time.
+The link to Sarthi is removed: the officers always decide here.
 
 ## Stages
 
@@ -62,10 +61,10 @@ Answers and shapes are those of Sarthi's `/api/v1/ipp-approvals` (`sarthi_admin/
 
 "An officer" = the Super Admin or anyone with a permission of module `officer`.
 
-## Moving from Sarthi
+## The officers' logins
 
-`npm run officers:import` copies from Sarthi's database (read only) the officers (users with a role DIVISIONAL_OFFICER, COEP or
-HEAD_OFFICER), their districts and the Head Office switch. Dry run by default; `--yes` writes. See docs/RUNBOOK_OFFICERS.md.
+The Super Admin creates the DO, COEP and HO logins under Manage → Users (Add user: the role and, for a Divisional Officer,
+the districts). See docs/RUNBOOK_OFFICERS.md.
 
 ## Approval chain switches (added)
 

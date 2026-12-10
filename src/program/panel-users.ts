@@ -57,7 +57,6 @@ export async function viewerRoleId(db: Db): Promise<string> {
         'technologies.view',
         'masters.view',
         'centres.view',
-        'link.view',
         'cms.view',
       ],
     ],

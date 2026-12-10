@@ -53,19 +53,13 @@ not be edited).
 
 Approval: every document verified → approved by the Auditor → in a batch (of one district, exactly its batch size: Settings, a default and
 a size per district) → with the Divisional Officer → COEP → Head Office, or the Super Admin while Head Office approval is off → approved.
-The officers decide in **Sarthi**, a project of its own; a rejection comes back one level at a time.
+The officers decide in IPP (Approvals, [docs/OFFICER_APPROVALS.md](docs/OFFICER_APPROVALS.md)); a rejection goes back one level at a time.
 
-## The link to Sarthi
+## Sarthi
 
-Contract: [docs/SARTHI_LINK.md](docs/SARTHI_LINK.md). `src/program/link` signs, makes and sends the messages (an outbox in the database, a
-worker in every server process of which one sends at a time); `src/modules/link` answers Sarthi's signed calls (`/api/v1/link/…`).
-
-Switch it on with `SARTHI_LINK_ENABLED=true`, `SARTHI_API_URL` (https, without a path) and `SARTHI_LINK_SECRET` (the same on both servers; the
-server does not start while one is missing). Until then everything works and the messages wait. Panel → Settings → Sarthi connection shows what
-is not sent and why, tries it again and tests the connection; a batch shows whether Sarthi has it. Both servers need a right clock (NTP):
-a call older than five minutes is refused. nginx must pass `/api/v1/link/` on unchanged (the path is signed).
-
-Students who were further than the Divisional Officer before the link existed are not sent: Sarthi starts with the Divisional Officer.
+The link to Sarthi (an outbox of messages and Sarthi's signed calls) is removed: the officers decide in IPP. Its old tables
+(`link_outbox`, `link_inbound`) and their rows are kept as they were; nothing writes or reads them any more. Old
+`SARTHI_LINK_*` / `SARTHI_API_URL` settings in an `.env` are ignored.
 
 ## Security notes
 

@@ -30,7 +30,6 @@ const VIEWER_PERMISSIONS = [
   'batches.view',
   'final_approved.view',
   'followups.view',
-  'link.view',
   'masters.view',
   'settings.view',
   'students.export',

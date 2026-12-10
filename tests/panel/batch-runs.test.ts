@@ -76,8 +76,8 @@ describe('starting and ending a batch', () => {
       ['START', 'Program Auditor', startedAt],
       ['END', 'Program Auditor', endedAt],
     ]);
-    /* Sarthi is told each time, and each is audited. */
-    expect(await messages()).toHaveLength(2);
+    /* Each is audited; nothing is queued for Sarthi. */
+    expect(await messages()).toEqual([]);
     expect((await audits('edp.batch.start')).map((a) => a.resource_id)).toEqual([batchId]);
     expect((await audits('edp.batch.end')).map((a) => a.resource_id)).toEqual([batchId]);
   });

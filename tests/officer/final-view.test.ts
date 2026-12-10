@@ -2,7 +2,6 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { pool } from '../../src/db/pool';
 import { closeDatabase, resetDatabase } from '../helpers/db';
 import { districtId, makeApplication, makeBatch, makeCentre, makePanelUser, type TestPanelUser } from '../helpers/factory';
-import { linkOff } from '../helpers/sarthi';
 import { get, post, put } from '../panel/helpers';
 
 /*
@@ -21,7 +20,6 @@ const BASE = '/manage/officer';
 
 beforeEach(async () => {
   await resetDatabase();
-  linkOff();
   admin = await makePanelUser('ADMIN', { name: 'Super' });
   centre = await makeCentre();
   batch = await makeBatch({ centre, by: admin });

@@ -9,8 +9,6 @@ import { approvalDto, batchProgress, recordMove, type BatchProgress } from '../.
 import { allVerified } from '../../program/document-checks';
 import { filterDto } from '../../program/filters';
 import { loadProgram } from '../../program/masters';
-import { batchSync, enqueueApplications, enqueueBatch } from '../../program/link/outbox';
-import { kickLink } from '../../program/link/runtime';
 import { batchSizeOf } from '../../program/settings';
 import { inCentres } from '../../program/scope';
 import { audit } from '../../services/audit';
@@ -99,7 +97,6 @@ const runDto = (b: BatchRow, p: BatchProgress) => ({
 async function batchDtos(list: BatchRow[], db: Db) {
   const ids = list.map((b) => b.id);
   const progress = await batchProgress(ids, db);
-  const sync = await batchSync(ids, db);
   return list.map((b) => ({
     id: b.id,
     code: b.code,
@@ -110,8 +107,6 @@ async function batchDtos(list: BatchRow[], db: Db) {
     ...progress.get(b.id)!,
     capacity: capacityOf(b.size, progress.get(b.id)!.students),
     run: runDto(b, progress.get(b.id)!),
-    /* Whether Sarthi has it as it is now; null = nothing was sent of it. */
-    sync: sync.get(b.id) ?? null,
     /* How many of its students chose another center than the batch's. */
     other_centre: b.other_centre,
     start_date: b.start_date,
@@ -268,7 +263,6 @@ export async function createBatch(req: Request, user: PanelUser, body: CreateBat
         [made.id, waiting.map((c) => c.id), entry],
       );
       for (const c of waiting) await recordMove(db, { applicationId: c.id, action: 'APPROVE', from: 'BATCH', to: entry, by: user });
-      await enqueueBatch(db, 'BATCH', made.id);
       await audit.inTx(db, req, {
         action: 'edp.batch.create',
         resource: 'batch',
@@ -279,7 +273,6 @@ export async function createBatch(req: Request, user: PanelUser, body: CreateBat
       return batch(made.id, db);
     }),
   );
-  kickLink();
   return made;
 }
 
@@ -326,7 +319,6 @@ export async function updateBatch(req: Request, user: PanelUser, id: string, bod
            updated_by = $8 WHERE id = $1`,
         [id, after.name, after.centre_id, after.start_date, after.end_date, after.delivery_mode, after.technology_id, user.id],
       );
-      await enqueueBatch(db, 'BATCH_UPDATE', id);
       await audit.inTx(db, req, {
         action: 'edp.batch.update',
         resource: 'batch',
@@ -337,7 +329,6 @@ export async function updateBatch(req: Request, user: PanelUser, id: string, bod
       return batch(id, db);
     }),
   );
-  kickLink();
   return saved;
 }
 
@@ -390,7 +381,6 @@ export async function addMembers(req: Request, user: PanelUser, id: string, ids:
       [id, added, entry],
     );
     for (const c of added) await recordMove(db, { applicationId: c, action: 'APPROVE', from: 'BATCH', to: entry, by: user });
-    await enqueueApplications(db, 'SUBMIT', added);
     await audit.inTx(db, req, {
       action: 'edp.batch.add_members',
       resource: 'batch',
@@ -400,7 +390,6 @@ export async function addMembers(req: Request, user: PanelUser, id: string, ids:
     });
     return batch(id, db);
   });
-  kickLink();
   return saved;
 }
 
@@ -442,7 +431,6 @@ async function runBatch(req: Request, user: PanelUser, id: string, body: BatchRu
       user.id,
       user.name,
     ]);
-    await enqueueBatch(db, 'BATCH_UPDATE', id);
     await audit.inTx(db, req, {
       action: action === 'START' ? 'edp.batch.start' : 'edp.batch.end',
       resource: 'batch',
@@ -452,7 +440,6 @@ async function runBatch(req: Request, user: PanelUser, id: string, body: BatchRu
     });
     return batch(id, db);
   });
-  kickLink();
   return saved;
 }
 

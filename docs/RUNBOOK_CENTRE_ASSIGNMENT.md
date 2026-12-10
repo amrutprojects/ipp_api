@@ -125,8 +125,7 @@ FROM panel_users u JOIN roles r ON r.id = u.role_id WHERE u.deleted_at IS NULL O
 SELECT created_at, action, details FROM audit_logs WHERE action = 'edp.centres.assign' ORDER BY created_at DESC LIMIT 5;
 ```
 
-The Sarthi UPDATE messages are delivered by the backend's outbox worker once the Sarthi link is on
-(`SARTHI_LINK_ENABLED=true`). You can follow them in the panel under Settings → Sarthi connection.
+Nothing is sent to Sarthi: the link to Sarthi is removed.
 
 ## 7. Start the application and smoke test
 

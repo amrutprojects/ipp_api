@@ -21,7 +21,7 @@ api.get(
   {
     auth: 'panel', can: 'batches.view',
     summary: 'The batches, newest first; search by code, name, center or district',
-    returns: 'Batch[] (sync: whether Sarthi has it), with meta { page, limit, total, totalPages, size: the default batch size }',
+    returns: 'Batch[], with meta { page, limit, total, totalPages, size: the default batch size }',
     query: batchListQuery,
   },
   async ({ res, query }) => {

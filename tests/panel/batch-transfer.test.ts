@@ -85,17 +85,14 @@ describe('moving a student sent back by the Divisional Officer', () => {
     expect((await audits('edp.application.batch_transfer')).map((a) => a.details)).toEqual([
       { applicationId: s.applicationId, from, to },
     ]);
-    /* Sarthi is told under the new batch, with the batch it left. */
-    expect(await outbox()).toEqual([{ kind: 'TRANSFER', batch_id: to, application_id: s.applicationId, from_batch_id: from }]);
+    /* Nothing is queued for Sarthi any more. */
+    expect(await outbox()).toEqual([]);
 
     /* Approved again: a second approval (its history is kept), to the Divisional Officer of the new batch. */
     expect((await post(`/manage/applicants/${s.student.id}/approve`, admin.token, {})).status).toBe(422);
     expect((await post(`/manage/applicants/${s.student.id}/approve`, admin.token, { reason: 'Photo uploaded again' })).status).toBe(200);
     expect(await applicationRow(s.student.id)).toMatchObject({ batch_id: to, approval_stage: 'DIVISION' });
-    expect((await outbox()).map((m) => [m.kind, m.batch_id])).toEqual([
-      ['TRANSFER', to],
-      ['RESUBMIT', to],
-    ]);
+    expect(await outbox()).toEqual([]);
   });
 
   it('keeps the original batch over several moves, oldest first', async () => {
@@ -110,11 +107,7 @@ describe('moving a student sent back by the Divisional Officer', () => {
       [from, to, third],
       [from, third, from],
     ]);
-    expect((await outbox()).map((m) => [m.kind, m.from_batch_id, m.batch_id])).toEqual([
-      ['TRANSFER', from, to],
-      ['TRANSFER', to, third],
-      ['TRANSFER', third, from],
-    ]);
+    expect(await outbox()).toEqual([]);
   });
 
   it('refuses a full, started, other district, unknown or the same batch, and nothing changes', async () => {
@@ -185,7 +178,7 @@ describe('moving a student sent back by the Divisional Officer', () => {
       'A student can be moved only to a batch of their district (Pune).',
     ]);
     expect((await move(s.student.id, pune)).status).toBe(200);
-    expect(await outbox()).toEqual([{ kind: 'TRANSFER', batch_id: pune, application_id: s.applicationId, from_batch_id: from }]);
+    expect(await outbox()).toEqual([]);
   });
 
   it('moves a student only to a batch of the centre of their batch (OTHER_CENTRE)', async () => {
@@ -255,6 +248,6 @@ describe('moving a student sent back by the Divisional Officer', () => {
     /* The history is cleared, and a move after it does not bring it back. */
     expect((await move(s.student.id, from)).status).toBe(200);
     expect((await detail(s.student.id)).history).toEqual([]);
-    expect((await outbox()).map((m) => m.kind)).toEqual(['TRANSFER', 'CLEAR', 'TRANSFER']);
+    expect(await outbox()).toEqual([]);
   });
 });

@@ -3,8 +3,6 @@ import { one, pool, rows, transaction, type Db } from '../../db/pool';
 import type { PanelUser } from '../../http/auth';
 import { AppError } from '../../http/errors';
 import { actionState, changeBatchState, NOT_NOW } from '../../program/approval';
-import { enqueueTransfer } from '../../program/link/outbox';
-import { kickLink } from '../../program/link/runtime';
 import { audit } from '../../services/audit';
 import { runStatus, studentsIn, type RunStatus } from './batches.service';
 import { actor, applicationOf, lockedApplication, studentAccount } from './common';
@@ -148,7 +146,6 @@ export async function transferStudent(
        VALUES ($1, $2, $3, $4, $5, $6)`,
       [p.id, first?.original_batch_id ?? from.id, from.id, to.id, user.id, user.name],
     );
-    await enqueueTransfer(db, p.id, from.id, to.id);
     await audit.inTx(db, req, {
       action: 'edp.application.batch_transfer',
       resource: 'student_account',
@@ -158,7 +155,6 @@ export async function transferStudent(
     });
     return { from: { id: from.id, name: from.name }, to: { id: to.id, name: to.name } };
   });
-  kickLink();
   return moved;
 }
 

@@ -12,8 +12,6 @@ import type { Form } from '../../program/constants';
 import { syncDocumentsVerified } from '../../program/document-checks';
 import { checkForm, fieldText, referenceNames } from '../../program/form';
 import { inCentres } from '../../program/scope';
-import { enqueueApplications } from '../../program/link/outbox';
-import { kickLink } from '../../program/link/runtime';
 import { loadProgram, type Program } from '../../program/masters';
 import { aadhaarDigits } from '../../program/rules';
 import { folderFor, relocateFiles } from '../../program/folders';
@@ -177,7 +175,6 @@ export async function editForm(req: Request, editor: Editor, accountId: string, 
         editor,
         keys.map((key) => ({ key, label: program.label(key), from: from(key), to: to(key) })),
       );
-      await enqueueApplications(db, 'UPDATE', [p.id]);
       /* The names of the fields only: their values are in the record of the edit. */
       await audit.inTx(db, req, {
         action: 'edp.application.edit',
@@ -194,7 +191,6 @@ export async function editForm(req: Request, editor: Editor, accountId: string, 
       ]);
     throw err;
   }
-  kickLink();
   await followName(accountId);
 }
 
@@ -296,7 +292,6 @@ export async function uploadDocuments(
         })),
       );
       await syncDocumentsVerified(db, p.id, editor.kind === 'PANEL' ? editor.user.id : null);
-      await enqueueApplications(db, 'UPDATE', [p.id]);
       await audit.inTx(db, req, {
         action: 'edp.application.documents',
         resource: 'student_account',
@@ -314,6 +309,5 @@ export async function uploadDocuments(
     await discardUnusedFiles(written);
     throw err;
   }
-  kickLink();
   await discardFiles(replaced);
 }

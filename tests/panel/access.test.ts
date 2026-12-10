@@ -85,9 +85,6 @@ const ENDPOINTS: Row[] = [
   ['put', '/manage/centres/:centreId/settings/help', 'panel', 'settings.edit', { centre: 'centreId' }],
   ['get', '/manage/centres/:centreId/settings/rejection', 'panel', 'settings.view', { centre: 'centreId' }],
   ['put', '/manage/centres/:centreId/settings/rejection', 'panel', 'settings.edit', { centre: 'centreId' }],
-  ['get', '/manage/link', 'panel', 'link.view'],
-  ['post', '/manage/link/retry', 'panel', ['link.manage', 'batches.edit']],
-  ['post', '/manage/link/test', 'panel', 'link.manage'],
   /* The officers' approval chain (docs/OFFICER_APPROVALS.md). */
   ...(['/summary', '/dashboard', '/applications', '/applications/:id', '/applications/:id/documents/:code', '/batches', '/batches/:id', '/districts', '/centres', '/chain', '/head-office'].map(
     (p): Row => ['get', `/manage/officer${p}`, 'panel', ['officer.view', 'officer.division', 'officer.coep', 'officer.head_office']],
@@ -135,10 +132,10 @@ beforeAll(async () => {
 afterAll(closeDatabase);
 
 describe('who may call the panel', () => {
-  it('has the 95 endpoints of the panel, each with its guard, permissions and scope', () => {
+  it('has the 92 endpoints of the panel, each with its guard, permissions and scope', () => {
     const shown = (list: Row[]) => list.map((e) => JSON.stringify(e.slice(0, 4).concat(e[4] ? [e[4]] : []))).sort();
     expect(shown(declared().map((e) => [e.method, e.path, e.auth, e.can ?? null, e.scope] as Row))).toEqual(shown(ENDPOINTS));
-    expect(ENDPOINTS).toHaveLength(95);
+    expect(ENDPOINTS).toHaveLength(92);
   });
 
   it.each(ENDPOINTS.filter(([, , auth]) => auth !== 'public'))('%s %s needs a panel session', async (method, path) => {
@@ -179,8 +176,6 @@ describe('who may call the panel', () => {
       expect((await call(method, address(path), denied.token)).status).toBe(403);
       /* Any one of them is enough: past the permission check (whatever the record or body then says). */
       for (const one of needed) {
-        /* With batches.edit alone, a retry needs a batch of the user's centres: rbac.test.ts. */
-        if (path === '/manage/link/retry' && one === 'batches.edit') continue;
         const granted = await makePanelUser({ permissions: [] });
         await pool.query(`INSERT INTO user_permissions (user_id, permission, allowed) VALUES ($1, $2, true)`, [granted.id, one]);
         expect([path, one, (await call(method, address(path), granted.token)).status]).not.toEqual([path, one, 403]);
@@ -228,7 +223,6 @@ describe('who may call the panel', () => {
       `/manage/centres/${centre}/settings/help`,
       `/manage/centres/${centre}/settings/rejection`,
       `/manage/applicants/${student.id}/returns`,
-      '/manage/link',
     ])
       expect([path, (await get(path, viewer.token)).status]).toEqual([path, 200]);
     for (const path of ['/manage/users', '/manage/roles', '/manage/permissions', '/manage/overview', '/manage/activity'])

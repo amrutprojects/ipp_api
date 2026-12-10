@@ -14,8 +14,6 @@ import {
   syncDocumentsVerified,
   type DocumentCounts,
 } from '../../program/document-checks';
-import { enqueueApplications } from '../../program/link/outbox';
-import { kickLink } from '../../program/link/runtime';
 import { audit } from '../../services/audit';
 import { OPEN_RETURN, openReturn, WITH_CANDIDATE } from '../../program/returns';
 import { actor, applicationOf, FINALLY_APPROVED, lockedApplication, NO_FILE, studentAccount } from './common';
@@ -79,12 +77,6 @@ async function approveForms(
   );
   for (const p of moved)
     await recordMove(db, { applicationId: p.id, action: 'APPROVE', from: 'AUDITOR', to: p.stage, reason, by: user });
-  /* Sent back before, and now with the Divisional Officer again. */
-  await enqueueApplications(
-    db,
-    'RESUBMIT',
-    moved.filter((p) => p.stage !== 'BATCH').map((p) => p.id),
-  );
   return { approved: moved.map((r) => r.id), waiting: counted.filter((r) => !allVerified(r)) };
 }
 
@@ -109,7 +101,6 @@ export async function approve(req: Request, user: PanelUser, accountId: string, 
     });
     return { approved: 1 };
   });
-  kickLink();
   return result;
 }
 
@@ -130,7 +121,6 @@ export async function approveSelected(req: Request, user: PanelUser, accountIds:
       });
     return { approved: approved.length, skipped: accountIds.length - approved.length };
   });
-  kickLink();
   return result;
 }
 
@@ -153,7 +143,6 @@ export async function verifyDocument(req: Request, user: PanelUser, accountId: s
         )
       : await db.query(`DELETE FROM document_checks WHERE application_id = $1 AND document_code = $2`, [p.id, code]);
     const documents = await syncDocumentsVerified(db, p.id, user.id);
-    if (rowCount) await enqueueApplications(db, 'UPDATE', [p.id]);
     if (rowCount)
       await audit.inTx(db, req, {
         action: verified ? 'edp.document.verify' : 'edp.document.unverify',
@@ -164,6 +153,5 @@ export async function verifyDocument(req: Request, user: PanelUser, accountId: s
       });
     return { ...(await documentChecks(p.id, db))(code), documents };
   });
-  kickLink();
   return result;
 }

@@ -59,7 +59,6 @@ const BATCH_KEYS = [
   'size',
   'stages',
   'rejected',
-  'sync',
   'other_centre',
   'start_date',
   'end_date',

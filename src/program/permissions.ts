@@ -118,15 +118,6 @@ export const PERMISSION_MODULES = [
     ],
   },
   {
-    key: 'link',
-    label: 'Sarthi connection',
-    centreWise: false,
-    actions: [
-      { key: 'view', label: 'View' },
-      { key: 'manage', label: 'Retry and test' },
-    ],
-  },
-  {
     key: 'cms',
     label: 'CMS (landing page)',
     centreWise: false,

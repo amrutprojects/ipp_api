@@ -62,17 +62,6 @@ describe('permissions', () => {
     expect((await get(`/manage/applicants/${s.student.id}`, reader.token)).status).toBe(403);
   });
 
-  it('with batches.edit but not link.manage, retries the Sarthi messages of a batch of the user’s centres only', async () => {
-    const editor = await makePanelUser({ permissions: ['batches.edit'] }, { centres: [mine] });
-    const [own, other] = [await makeBatch({ centre: mine, by: admin }), await makeBatch({ centre: theirs, by: admin })];
-    expect((await post('/manage/link/retry', editor.token, { batch_id: own })).body.data).toEqual({ retried: 0 });
-    for (const body of [{ batch_id: other }, {}]) {
-      const res = await post('/manage/link/retry', editor.token, body);
-      expect([res.status, res.body.message]).toEqual([403, NOT_ALLOWED]);
-    }
-    expect((await post('/manage/link/retry', local.token, {})).status).toBe(200);
-  });
-
   it('the Super Admin may do everything, at every centre', async () => {
     const me = (await get('/manage/me', admin.token)).body.data;
     expect(me).toMatchObject({ is_super: true, centres: null, all_centres: true });

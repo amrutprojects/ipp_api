@@ -2,7 +2,6 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { one, pool, rows } from '../../src/db/pool';
 import { closeDatabase, resetDatabase } from '../helpers/db';
 import { districtId, makeApplication, makeBatch, makeCentre, makePanelUser, type TestPanelUser } from '../helpers/factory';
-import { linkOff, linkOn } from '../helpers/sarthi';
 import { get, post, put } from '../panel/helpers';
 
 /* The officers' approval chain in IPP (docs/OFFICER_APPROVALS.md), with Sarthi's rules. */
@@ -16,7 +15,6 @@ let auditor: TestPanelUser;
 
 beforeEach(async () => {
   await resetDatabase();
-  linkOff();
   admin = await makePanelUser('ADMIN', { name: 'Super' });
   centre = await makeCentre();
   batch = await makeBatch({ centre, by: admin });
@@ -112,14 +110,12 @@ describe('deciding', () => {
     expect(p).toMatchObject({ approval_stage: null, approved_at: null, batch_id: batch });
   });
 
-  it('not yours to decide: 409; while the link to Sarthi is on: 409 DECIDED_IN_SARTHI', async () => {
+  it('not yours to decide: 409; the next officer decides in IPP', async () => {
     const id = await inBatch();
     await post(`${BASE}/applications/${id}/approve`, divisionOfficer.token, {});
     expect((await post(`${BASE}/applications/${id}/approve`, divisionOfficer.token, {})).body.error.code).toBe('NOT_YOURS_TO_DECIDE');
-    linkOn();
     const res = await post(`${BASE}/applications/${id}/approve`, coep.token, {});
-    expect([res.status, res.body.error.code]).toEqual([409, 'DECIDED_IN_SARTHI']);
-    linkOff();
+    expect(res.status).toBe(200);
   });
 
   it('approves a whole batch at once', async () => {

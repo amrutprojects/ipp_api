@@ -36,8 +36,8 @@ including the decisions officers made in Sarthi.
 ## Deploy (API and portal together)
 
 1. Deploy `ipp_api` from branch `feature/officer-approvals`.
-2. Set `SARTHI_LINK_ENABLED=false` in the API's environment. While it is `true`, IPP refuses officer decisions with
-   409 `DECIDED_IN_SARTHI`, because Sarthi still owns them.
+2. The link to Sarthi is removed from the code: old `SARTHI_LINK_*` / `SARTHI_API_URL` lines in the API's environment
+   are ignored and can be deleted. Nothing is sent to Sarthi any more.
 3. Run `npm run db:migrate`. On a database without the Super Admin release it reports `0017_roles_and_centres.sql` to
    `0020_registration_at_centre.sql`; with it, `0018` to `0020`. 0020 switches student self-registration off: students
    register at their centre, and the landing page and portal show no "Register" button.
@@ -46,29 +46,10 @@ including the decisions officers made in Sarthi.
      539 students SMG-01 (1 stays at Scope) and set the centre on 526 forms.
 4. Deploy `ipp_front` from branch `feature/officer-approvals`, at the same time as the API.
 
-## Bring the officers over
+## Create the officers' logins
 
-Choose one of the two options.
-
-**A. Import from Sarthi.** Sarthi is only read. Officers keep their passwords, because both systems use bcrypt.
-1. Set `SARTHI_DB_HOST`, `SARTHI_DB_PORT`, `SARTHI_DB_USER`, `SARTHI_DB_PASSWORD`, `SARTHI_DB_NAME` and `SARTHI_DB_SSL`. A
-   read-only user is enough.
-2. Do a dry run, which changes nothing:
-   ```
-   npm run officers:import
-   ```
-   Read the list it prints:
-   - `SKIPPED` means the e-mail already exists in IPP.
-   - `NOT FOUND` means a district could not be matched by code or name.
-3. Write it:
-   ```
-   npm run officers:import -- --yes
-   ```
-   - Officers of more than one level get one combined role, for example "Divisional Officer + COEP".
-   - Everyone gets every centre.
-   - The Head Office switch is copied from Sarthi.
-
-**B. By hand.** Manage → Users → Add user: pick the role and, for a Divisional Officer, the districts.
+As Super Admin, create the DO, COEP and HO logins under **Users**: Manage → Users → Add user, pick the role and, for a
+Divisional Officer, the districts.
 
 Then, as Super Admin, open **Approvals → Officers**. "Districts without an officer" should be empty.
 
@@ -128,8 +109,8 @@ Then, as Super Admin, open **Approvals → Officers**. "Districts without an off
 
 ## Rollback
 
-- **Code:** redeploy the previous API and portal builds, and set `SARTHI_LINK_ENABLED` back to `true`. Sarthi takes over
-  again.
+- **Code:** redeploy the previous API and portal builds, and set `SARTHI_LINK_ENABLED` back to `true` there. Sarthi takes
+  over again.
 - **Data:** the new tables and settings can stay; the old code never reads them.
 - **Decisions already taken in IPP:** they are in `applications` and `approval_events`, but Sarthi does not know about them.
   They have to be repeated in Sarthi by hand, or restore the backup from "Before" step 3. Restoring loses
