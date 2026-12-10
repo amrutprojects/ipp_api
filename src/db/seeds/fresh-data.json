@@ -1,0 +1,3677 @@
+{
+  "states": [
+    {
+      "id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Maharashtra",
+      "code": "MH",
+      "is_active": true
+    }
+  ],
+  "districts": [
+    {
+      "id": "d2e16583-9b47-45da-886d-0617ebebe602",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Ahilyanagar",
+      "code": "AHL",
+      "is_active": true,
+      "batch_size": null
+    },
+    {
+      "id": "0ee70287-7839-47af-a274-5c96fb70cec9",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Akola",
+      "code": "AKO",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "edb4c6ef-536b-433c-a5e6-ebd4452c5aa4",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Amravati",
+      "code": "AMR",
+      "is_active": true,
+      "batch_size": null
+    },
+    {
+      "id": "da35dd75-71a6-4286-b765-6761b4044735",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Beed",
+      "code": "BEE",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "056d398f-c67b-42b0-bf7b-eb15909f4430",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Bhandara",
+      "code": "BHA",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "2628e053-86b9-42ee-ad5b-149748666d22",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Buldhana",
+      "code": "BUL",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "35d23fbe-36f7-4421-9834-e14497899724",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Chandrapur",
+      "code": "CHA",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "72c16a9b-bc01-432c-b260-c07f30569792",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Chhatrapati Sambhajinagar",
+      "code": "CSN",
+      "is_active": true,
+      "batch_size": null
+    },
+    {
+      "id": "46320a9d-db86-4b50-ae91-a2e3e02358bb",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Dharashiv",
+      "code": "DHA",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "5530d505-04b5-4e2a-b405-ed34078d271e",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Dhule",
+      "code": "DHU",
+      "is_active": true,
+      "batch_size": null
+    },
+    {
+      "id": "cb846090-dc72-4106-ab5a-8976f7db44d4",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Gadchiroli",
+      "code": "GAD",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "31de8b33-9b74-40e9-b723-aa38333c9e6f",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Gondia",
+      "code": "GON",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "8e75f5e6-b6e2-4bc9-9d0d-230950600a6b",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Hingoli",
+      "code": "HIN",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "fbee7eaa-7472-4b21-aa22-b79abfecd602",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Jalgaon",
+      "code": "JAL",
+      "is_active": true,
+      "batch_size": null
+    },
+    {
+      "id": "c74288f3-fb79-497c-9176-af48af18b40e",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Jalna",
+      "code": "JLN",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "ea3ca093-ace5-41dc-86c0-de53b727fe2d",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Kolhapur",
+      "code": "KOL",
+      "is_active": true,
+      "batch_size": null
+    },
+    {
+      "id": "8e2d9e41-4bb4-4c17-9bff-84294df324ec",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Latur",
+      "code": "LAT",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "267a743e-63b2-46dd-a769-225df4ace4b6",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Mumbai City",
+      "code": "MUC",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "a40ec14e-f3e1-4dca-ba07-1e32d89f6302",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Mumbai Suburban",
+      "code": "MUS",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "f77082fe-1787-491d-9985-9fb8f3e4cebc",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Nagpur",
+      "code": "NAG",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "f7d106b5-e16d-4d3f-8874-ef8d1781c786",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Nanded",
+      "code": "NAN",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "39bcf523-ae6b-4646-9e31-4db4a4d80610",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Nashik",
+      "code": "NAS",
+      "is_active": true,
+      "batch_size": null
+    },
+    {
+      "id": "da3a95f3-2500-4dd3-bde6-c6e7f3faf2b4",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Nandurbar",
+      "code": "NDB",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "4aee8400-ae15-46dd-a247-567fc0598217",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Palghar",
+      "code": "PAL",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "0d8ce6af-516e-4c0c-9744-1ca8c4ebf44e",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Parbhani",
+      "code": "PAR",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "f2edbbbc-6993-4a50-85d5-5a931b79aa3a",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Pune",
+      "code": "PUN",
+      "is_active": true,
+      "batch_size": null
+    },
+    {
+      "id": "9a73a95d-e841-49ca-b341-149a9a8cf4e1",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Raigad",
+      "code": "RAI",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "42fdf1eb-c525-4add-a54f-1fe59d142553",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Ratnagiri",
+      "code": "RAT",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "f01fc53c-fdd2-4a1f-9589-27f5323f4652",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Sangli",
+      "code": "SAN",
+      "is_active": true,
+      "batch_size": null
+    },
+    {
+      "id": "4f0222e0-a06a-4e25-820d-d007580f0c21",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Satara",
+      "code": "SAT",
+      "is_active": true,
+      "batch_size": null
+    },
+    {
+      "id": "34b9e741-4cca-4e53-a964-f243ca9a1cc4",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Sindhudurg",
+      "code": "SIN",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "3cdf25ae-f9ed-4377-afac-dd21078d932c",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Solapur",
+      "code": "SOL",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "201e1ab5-4e34-4ed9-ae64-b6cdd41323a2",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Thane",
+      "code": "THA",
+      "is_active": true,
+      "batch_size": null
+    },
+    {
+      "id": "1fa177ca-7231-4f4f-8f30-b66508c137aa",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Wardha",
+      "code": "WAR",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "d8f2275e-aa77-4dc0-a626-1574ee41b097",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Washim",
+      "code": "WAS",
+      "is_active": false,
+      "batch_size": null
+    },
+    {
+      "id": "1a1b1f1e-0575-481d-bfb5-9f660d6b4f54",
+      "state_id": "2678db78-389b-49d0-8288-fb8ad5eded87",
+      "name": "Yavatmal",
+      "code": "YAV",
+      "is_active": false,
+      "batch_size": null
+    }
+  ],
+  "talukas": [],
+  "program_options": [
+    {
+      "id": "1f35fc14-3bfe-448b-8c10-643d3147a09f",
+      "kind": "CASTE",
+      "code": "SAR01",
+      "name_en": "Maratha",
+      "name_mr": "मराठा",
+      "display_order": 10,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "e65aa11e-4def-4541-a2b9-8401e676066c",
+      "kind": "CASTE",
+      "code": "SAR02",
+      "name_en": "Maratha-Kunbi",
+      "name_mr": "मराठा-कुणबी",
+      "display_order": 20,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "9ced3a1f-96b5-45a5-8902-9bfe189f5d8d",
+      "kind": "CASTE",
+      "code": "SAR03",
+      "name_en": "Kunbi-Maratha",
+      "name_mr": "कुणबी-मराठा",
+      "display_order": 30,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "26c7a343-005b-46c4-99e8-3c52560165a2",
+      "kind": "CASTE",
+      "code": "IPP_C1",
+      "name_en": "Kunbi",
+      "name_mr": "कुणबी",
+      "display_order": 55,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "16e0f939-6eca-487e-b937-d8ab15667d9b",
+      "kind": "CGPA_SCALE",
+      "code": "4",
+      "name_en": "4",
+      "name_mr": null,
+      "display_order": 10,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "93b7bc66-1525-4393-acab-2f7366b8ac82",
+      "kind": "CGPA_SCALE",
+      "code": "5",
+      "name_en": "5",
+      "name_mr": null,
+      "display_order": 20,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "cae8685a-5a27-45a2-8d6d-98b75a0bff8e",
+      "kind": "CGPA_SCALE",
+      "code": "10",
+      "name_en": "10",
+      "name_mr": null,
+      "display_order": 30,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "9ff2d4e7-aa63-496b-8de9-47bcd4a6f2c9",
+      "kind": "EDUCATION",
+      "code": "BA",
+      "name_en": "B.A.",
+      "name_mr": null,
+      "display_order": 10,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "d4d09da0-ddb8-45c0-9f1c-21b3b6b24d9d",
+      "kind": "EDUCATION",
+      "code": "BCOM",
+      "name_en": "B.Com",
+      "name_mr": null,
+      "display_order": 20,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "49a9a006-6763-4f58-8921-ceb00ce9e396",
+      "kind": "EDUCATION",
+      "code": "BE_BTECH",
+      "name_en": "B.E. / B.Tech",
+      "name_mr": null,
+      "display_order": 30,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "bbcb6218-69f8-4b99-abd8-7ea8fc77fb79",
+      "kind": "EDUCATION",
+      "code": "BSC",
+      "name_en": "B.Sc",
+      "name_mr": null,
+      "display_order": 40,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "614607af-8be9-4387-9605-3285904b1ba7",
+      "kind": "EDUCATION",
+      "code": "BBA",
+      "name_en": "BBA",
+      "name_mr": null,
+      "display_order": 50,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "fbc6b32f-0372-461d-80a7-a1c029009437",
+      "kind": "EDUCATION",
+      "code": "BCA",
+      "name_en": "BCA",
+      "name_mr": null,
+      "display_order": 60,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "809d50bf-45a7-4ae0-bd1c-8e64e83ec142",
+      "kind": "EDUCATION",
+      "code": "DIPLOMA",
+      "name_en": "Diploma",
+      "name_mr": null,
+      "display_order": 70,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "5a26aaa3-0847-4ea4-8c2a-73e64bd7ab82",
+      "kind": "EDUCATION",
+      "code": "HSC",
+      "name_en": "HSC (12th)",
+      "name_mr": null,
+      "display_order": 80,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "bab9defa-ce22-4d10-b6a5-5287cb5d479a",
+      "kind": "EDUCATION",
+      "code": "ITI",
+      "name_en": "ITI",
+      "name_mr": null,
+      "display_order": 90,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "23393792-c896-4838-b904-31653355e035",
+      "kind": "EDUCATION",
+      "code": "MA",
+      "name_en": "M.A.",
+      "name_mr": null,
+      "display_order": 100,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "068d9328-6be1-4b8d-8f15-8e3802b9704f",
+      "kind": "EDUCATION",
+      "code": "MCOM",
+      "name_en": "M.Com",
+      "name_mr": null,
+      "display_order": 110,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "6ab1aaf3-4469-4eda-8575-b45ea20ad82f",
+      "kind": "EDUCATION",
+      "code": "ME_MTECH",
+      "name_en": "M.E. / M.Tech",
+      "name_mr": null,
+      "display_order": 120,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "18d0bd32-372f-4b6d-a0bd-db22663c15b5",
+      "kind": "EDUCATION",
+      "code": "MSC",
+      "name_en": "M.Sc",
+      "name_mr": null,
+      "display_order": 130,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "f6cc75ad-4472-4520-be09-0da2ba2d25bd",
+      "kind": "EDUCATION",
+      "code": "MBA",
+      "name_en": "MBA",
+      "name_mr": null,
+      "display_order": 140,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "8a99aa11-e7ad-4726-98c3-9aa4f7160160",
+      "kind": "EDUCATION",
+      "code": "MCA",
+      "name_en": "MCA",
+      "name_mr": null,
+      "display_order": 150,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "7667e24e-db39-4bb4-9092-f549bcdeb8d3",
+      "kind": "EDUCATION",
+      "code": "GRAD_OTHER",
+      "name_en": "Other Graduate",
+      "name_mr": null,
+      "display_order": 160,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "9ba749ad-4cec-421b-83c6-1969a6423095",
+      "kind": "EDUCATION",
+      "code": "PG_OTHER",
+      "name_en": "Other Post Graduate",
+      "name_mr": null,
+      "display_order": 170,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "5ab1bf35-8dc8-481f-9d78-6b516b77155f",
+      "kind": "EDUCATION",
+      "code": "SSC",
+      "name_en": "SSC (10th)",
+      "name_mr": null,
+      "display_order": 180,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "03c751d6-1c9a-48ee-84ae-19f3c2ca7c59",
+      "kind": "EDUCATIONAL_STATUS",
+      "code": "Third Year",
+      "name_en": "Third Year",
+      "name_mr": "तृतीय वर्ष",
+      "display_order": 10,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "e548f7bb-05ef-4188-9c6c-56907f0b0222",
+      "kind": "EDUCATIONAL_STATUS",
+      "code": "Final Year",
+      "name_en": "Final Year",
+      "name_mr": "अंतिम वर्ष",
+      "display_order": 20,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "cbd0a747-2f0d-4cb4-96e1-dfe05a1e44b5",
+      "kind": "EDUCATIONAL_STATUS",
+      "code": "Completed",
+      "name_en": "Completed",
+      "name_mr": "पूर्ण",
+      "display_order": 30,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "2791c58d-38cb-46a4-b6d2-4889db708ff0",
+      "kind": "FIELD:x_are_you_a_resident_of_maharashtra",
+      "code": "Yes",
+      "name_en": "Yes",
+      "name_mr": "हो",
+      "display_order": 10,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "2e98b1ef-4d70-4eb5-a8e5-b5519a46698b",
+      "kind": "FIELD:x_are_you_a_resident_of_maharashtra",
+      "code": "No",
+      "name_en": "No",
+      "name_mr": "नाही",
+      "display_order": 20,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "7e1988f8-2f68-4885-9285-e7642d1cbc5a",
+      "kind": "FIELD:x_are_you_currently_unemployed",
+      "code": "Yes",
+      "name_en": "Yes",
+      "name_mr": "हो",
+      "display_order": 10,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "1ebc71cb-9456-407d-855e-bd9d1bba6f18",
+      "kind": "FIELD:x_are_you_currently_unemployed",
+      "code": "No",
+      "name_en": "No",
+      "name_mr": "नाही",
+      "display_order": 20,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "6386149d-ed72-4709-8205-a4a410c315a0",
+      "kind": "FIELD:x_do_you_belong_to_one_of_the_four_eli",
+      "code": "Yes",
+      "name_en": "Yes",
+      "name_mr": "हो",
+      "display_order": 10,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "79a8a3af-cd0f-42b6-883c-8c585017f170",
+      "kind": "FIELD:x_do_you_belong_to_one_of_the_four_eli",
+      "code": "No",
+      "name_en": "No",
+      "name_mr": "नाही",
+      "display_order": 20,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "0448a589-a38a-4e55-8391-4904ab8a507b",
+      "kind": "FIELD:x_is_your_annual_family_income_below_8",
+      "code": "Yes",
+      "name_en": "Yes",
+      "name_mr": "हो",
+      "display_order": 10,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "c12e3b5a-8654-4fd8-a231-9ca28b6c0df5",
+      "kind": "FIELD:x_is_your_annual_family_income_below_8",
+      "code": "No",
+      "name_en": "No",
+      "name_mr": "नाही",
+      "display_order": 20,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "8a77ff6a-1034-4659-a01d-556ff0ab835c",
+      "kind": "FOLLOW_UP_STATUS",
+      "code": "PENDING",
+      "name_en": "Pending follow-up",
+      "name_mr": null,
+      "display_order": 10,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "638c8842-6068-4332-90bd-3ef150f0adae",
+      "kind": "FOLLOW_UP_STATUS",
+      "code": "CALLED",
+      "name_en": "Follow-up call",
+      "name_mr": null,
+      "display_order": 20,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "90a04b82-c7ff-4ad6-badd-52536c9f0784",
+      "kind": "FOLLOW_UP_STATUS",
+      "code": "SECOND_CALL",
+      "name_en": "Second follow-up",
+      "name_mr": null,
+      "display_order": 30,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "e53d888b-71f2-4221-a7d4-cc4449d231d7",
+      "kind": "FOLLOW_UP_STATUS",
+      "code": "FORM_FILLED",
+      "name_en": "Form filled",
+      "name_mr": null,
+      "display_order": 40,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "faa815b1-8cad-42cb-9dc8-fe7384a0007c",
+      "kind": "GENDER",
+      "code": "Male",
+      "name_en": "Male",
+      "name_mr": "पुरुष",
+      "display_order": 10,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "0360fbe4-16ae-46f6-b98e-df029cbdaf12",
+      "kind": "GENDER",
+      "code": "Female",
+      "name_en": "Female",
+      "name_mr": "स्त्री",
+      "display_order": 20,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "fa4180f2-8a20-48db-93f1-73c4d36c5e74",
+      "kind": "GENDER",
+      "code": "Transgender",
+      "name_en": "Others",
+      "name_mr": "इतर",
+      "display_order": 30,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "5f4fca34-17d5-441c-9d04-310b1fcb3c9a",
+      "kind": "GRADING_TYPE",
+      "code": "PERCENTAGE",
+      "name_en": "Percentage",
+      "name_mr": "टक्केवारी",
+      "display_order": 10,
+      "is_system": true,
+      "is_active": true
+    },
+    {
+      "id": "98c1c37b-392f-412e-b430-baa74ebbddc1",
+      "kind": "GRADING_TYPE",
+      "code": "CGPA",
+      "name_en": "CGPA",
+      "name_mr": "सीजीपीए",
+      "display_order": 20,
+      "is_system": true,
+      "is_active": true
+    },
+    {
+      "id": "02a4356d-11f1-48d4-9477-5a0229d45c76",
+      "kind": "MARITAL_STATUS",
+      "code": "Unmarried",
+      "name_en": "Unmarried",
+      "name_mr": "अविवाहित",
+      "display_order": 10,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "f1384464-f7df-4e5e-8da2-0ab65a7d1215",
+      "kind": "MARITAL_STATUS",
+      "code": "Married",
+      "name_en": "Married",
+      "name_mr": "विवाहित",
+      "display_order": 20,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "88c03642-bff1-421f-8977-d62e9f9f9f54",
+      "kind": "QUALIFICATION_CLASS",
+      "code": "Distinction",
+      "name_en": "Distinction",
+      "name_mr": "विशेष प्रावीण्य",
+      "display_order": 10,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "29bfc537-7588-4c59-90d6-b506591e3249",
+      "kind": "QUALIFICATION_CLASS",
+      "code": "First Class",
+      "name_en": "First Class",
+      "name_mr": "प्रथम श्रेणी",
+      "display_order": 20,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "1e0af933-a75f-4683-a463-9829a8c60707",
+      "kind": "QUALIFICATION_CLASS",
+      "code": "Higher Second Class",
+      "name_en": "Higher Second Class",
+      "name_mr": "उच्च द्वितीय श्रेणी",
+      "display_order": 30,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "e34284cf-d46c-46dd-9ba0-1726fbcec81c",
+      "kind": "QUALIFICATION_CLASS",
+      "code": "Second Class",
+      "name_en": "Second Class",
+      "name_mr": "द्वितीय श्रेणी",
+      "display_order": 40,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "7d3d932c-72d9-4170-b5d0-021f5712f43c",
+      "kind": "QUALIFICATION_CLASS",
+      "code": "Pass Class",
+      "name_en": "Pass Class",
+      "name_mr": "उत्तीर्ण श्रेणी",
+      "display_order": 50,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "908e9770-4c5b-44a5-8852-c45f044c9563",
+      "kind": "REGION",
+      "code": "AHL",
+      "name_en": "Ahilyanagar",
+      "name_mr": null,
+      "display_order": 10,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "98ffec54-f0cf-4290-a076-a60d930e6286",
+      "kind": "REGION",
+      "code": "AKO",
+      "name_en": "Akola",
+      "name_mr": null,
+      "display_order": 20,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "a238933e-9c64-4516-86d4-0610cbf20ea6",
+      "kind": "REGION",
+      "code": "AMR",
+      "name_en": "Amravati",
+      "name_mr": null,
+      "display_order": 30,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "c1ef65f2-805a-4250-b634-40b74f7979ba",
+      "kind": "REGION",
+      "code": "BEE",
+      "name_en": "Beed",
+      "name_mr": null,
+      "display_order": 40,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "df727db6-a50d-4c97-8388-4e2165ec9b8a",
+      "kind": "REGION",
+      "code": "BHA",
+      "name_en": "Bhandara",
+      "name_mr": null,
+      "display_order": 50,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "fb1a64d0-a1fe-454e-8b5d-8ebc4dc2b8d9",
+      "kind": "REGION",
+      "code": "BUL",
+      "name_en": "Buldhana",
+      "name_mr": null,
+      "display_order": 60,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "f6eba502-d0a0-43fa-af93-a55a28789d08",
+      "kind": "REGION",
+      "code": "CHA",
+      "name_en": "Chandrapur",
+      "name_mr": null,
+      "display_order": 70,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "c5e8fb31-d8ac-4af2-a109-ad28b6877f45",
+      "kind": "REGION",
+      "code": "CSN",
+      "name_en": "Chhatrapati Sambhajinagar",
+      "name_mr": null,
+      "display_order": 80,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "d687c827-c823-4995-a657-a99483ce279b",
+      "kind": "REGION",
+      "code": "DHA",
+      "name_en": "Dharashiv",
+      "name_mr": null,
+      "display_order": 90,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "b0cb1887-7d4a-4fe3-918c-b78659c27abc",
+      "kind": "REGION",
+      "code": "DHU",
+      "name_en": "Dhule",
+      "name_mr": null,
+      "display_order": 100,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "05898e73-047f-4283-8f72-b200281389c8",
+      "kind": "REGION",
+      "code": "GAD",
+      "name_en": "Gadchiroli",
+      "name_mr": null,
+      "display_order": 110,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "de9e631f-0dd4-47b1-8ebd-2177b3a60dd1",
+      "kind": "REGION",
+      "code": "GON",
+      "name_en": "Gondia",
+      "name_mr": null,
+      "display_order": 120,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "9abd2bf8-f05e-4047-9484-54618d8b3ff7",
+      "kind": "REGION",
+      "code": "HIN",
+      "name_en": "Hingoli",
+      "name_mr": null,
+      "display_order": 130,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "bbed1242-65b6-433c-9a58-81e0c95cf43a",
+      "kind": "REGION",
+      "code": "JAL",
+      "name_en": "Jalgaon",
+      "name_mr": null,
+      "display_order": 140,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "2d1341e7-e6d9-4de2-ab53-3aa9790854b3",
+      "kind": "REGION",
+      "code": "JLN",
+      "name_en": "Jalna",
+      "name_mr": null,
+      "display_order": 150,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "7cfff1d0-2bf0-4b49-b347-37eae0bb74d7",
+      "kind": "REGION",
+      "code": "KOL",
+      "name_en": "Kolhapur",
+      "name_mr": null,
+      "display_order": 160,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "a34c776a-0fa1-4e95-8851-b28ce2cbec78",
+      "kind": "REGION",
+      "code": "LAT",
+      "name_en": "Latur",
+      "name_mr": null,
+      "display_order": 170,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "ddd7caca-2046-4057-a312-d662328afd34",
+      "kind": "REGION",
+      "code": "MUC",
+      "name_en": "Mumbai City",
+      "name_mr": null,
+      "display_order": 180,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "8ca3bb79-078f-4545-a466-1b88eac50e0a",
+      "kind": "REGION",
+      "code": "MUS",
+      "name_en": "Mumbai Suburban",
+      "name_mr": null,
+      "display_order": 190,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "515cfc79-7770-45af-b8a7-7dbce68d8666",
+      "kind": "REGION",
+      "code": "NAG",
+      "name_en": "Nagpur",
+      "name_mr": null,
+      "display_order": 200,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "31da0709-f5c1-4f22-af90-477296a4c333",
+      "kind": "REGION",
+      "code": "NAN",
+      "name_en": "Nanded",
+      "name_mr": null,
+      "display_order": 210,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "17ed3809-338d-4668-8116-849955655f94",
+      "kind": "REGION",
+      "code": "NDB",
+      "name_en": "Nandurbar",
+      "name_mr": null,
+      "display_order": 220,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "e79d3249-1cae-42aa-8947-9652e6ac0500",
+      "kind": "REGION",
+      "code": "NAS",
+      "name_en": "Nashik",
+      "name_mr": null,
+      "display_order": 230,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "50d0162f-bbd8-4c89-80ef-b9b9ab3ee965",
+      "kind": "REGION",
+      "code": "PAL",
+      "name_en": "Palghar",
+      "name_mr": null,
+      "display_order": 240,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "858de5af-78e5-4438-ab97-78c60b954984",
+      "kind": "REGION",
+      "code": "PAR",
+      "name_en": "Parbhani",
+      "name_mr": null,
+      "display_order": 250,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "e7559f4e-d112-4764-93bc-7ce1363b4026",
+      "kind": "REGION",
+      "code": "PUN",
+      "name_en": "Pune",
+      "name_mr": null,
+      "display_order": 260,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "b6d53990-6da7-4b45-a8b6-8145453dab9a",
+      "kind": "REGION",
+      "code": "RAI",
+      "name_en": "Raigad",
+      "name_mr": null,
+      "display_order": 270,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "839c1fd5-5806-4af7-8422-0d5b656e5359",
+      "kind": "REGION",
+      "code": "RAT",
+      "name_en": "Ratnagiri",
+      "name_mr": null,
+      "display_order": 280,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "d8a6b7b2-51e3-47aa-b182-7e70f8ee05cc",
+      "kind": "REGION",
+      "code": "SAN",
+      "name_en": "Sangli",
+      "name_mr": null,
+      "display_order": 290,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "273dcd13-a5d7-43ef-b124-09d9f15d99b7",
+      "kind": "REGION",
+      "code": "SAT",
+      "name_en": "Satara",
+      "name_mr": null,
+      "display_order": 300,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "ccc7d4d8-cacd-457d-9f9e-edf0eebc2b9c",
+      "kind": "REGION",
+      "code": "SIN",
+      "name_en": "Sindhudurg",
+      "name_mr": null,
+      "display_order": 310,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "d96f521d-06e7-41be-8d5a-ce580ffa8d8b",
+      "kind": "REGION",
+      "code": "SOL",
+      "name_en": "Solapur",
+      "name_mr": null,
+      "display_order": 320,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "dadfd8b6-2992-4c63-8d49-e14e6a47ad1e",
+      "kind": "REGION",
+      "code": "THA",
+      "name_en": "Thane",
+      "name_mr": null,
+      "display_order": 330,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "1920da31-85c5-4047-9823-a249bcbd933b",
+      "kind": "REGION",
+      "code": "WAR",
+      "name_en": "Wardha",
+      "name_mr": null,
+      "display_order": 340,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "3abe6345-bb18-40b4-877d-d176c2c1a8f4",
+      "kind": "REGION",
+      "code": "WAS",
+      "name_en": "Washim",
+      "name_mr": null,
+      "display_order": 350,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "d31e3a43-3713-4107-b879-096558a17f84",
+      "kind": "REGION",
+      "code": "YAV",
+      "name_en": "Yavatmal",
+      "name_mr": null,
+      "display_order": 360,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "c6ecb7e6-b4e0-409f-acee-506b474311e9",
+      "kind": "RELIGION",
+      "code": "हिंदू",
+      "name_en": "Hindu",
+      "name_mr": "हिंदू",
+      "display_order": 10,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "cda4ddcb-6c47-41b5-911b-c55ec33a4e45",
+      "kind": "TECHNOLOGY",
+      "code": "T01",
+      "name_en": "Certification Course in Artificial Intelligence & Machine Learning",
+      "name_mr": null,
+      "display_order": 10,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "c9f87982-4e6c-4474-8b67-57ca874970d8",
+      "kind": "TECHNOLOGY",
+      "code": "T02",
+      "name_en": "Certification Course in Artificial Intelligence & Data Science",
+      "name_mr": null,
+      "display_order": 20,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "43c11521-b82d-4fd3-be80-85071bcdb8fe",
+      "kind": "TECHNOLOGY",
+      "code": "T03",
+      "name_en": "Certification Course in Full Stack Development (Python)",
+      "name_mr": null,
+      "display_order": 30,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "c3d805f8-47e4-4ac0-8f85-abe3e8980420",
+      "kind": "TECHNOLOGY",
+      "code": "T04",
+      "name_en": "Certification Course in Full Stack Development (Java)",
+      "name_mr": null,
+      "display_order": 40,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "77eba0cb-058f-4619-a3cc-892aa5bccff1",
+      "kind": "TECHNOLOGY",
+      "code": "T05",
+      "name_en": "Certification Course in Full Stack Development (.NET)",
+      "name_mr": null,
+      "display_order": 50,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "8166b8ff-b96d-4cb8-a2f3-87be1aee7c1a",
+      "kind": "TECHNOLOGY",
+      "code": "T06",
+      "name_en": "Certification Course in Full Stack Development (MERN)",
+      "name_mr": null,
+      "display_order": 60,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "70882195-f395-4335-a54f-b9d0a631b82f",
+      "kind": "TECHNOLOGY",
+      "code": "T07",
+      "name_en": "Certification Course in Software Testing (Manual + Automation)",
+      "name_mr": null,
+      "display_order": 70,
+      "is_system": false,
+      "is_active": false
+    },
+    {
+      "id": "98bda696-6bb9-4eea-85d1-764ca0bea0b4",
+      "kind": "TECHNOLOGY",
+      "code": "T08",
+      "name_en": "Certification Course in Cyber Security",
+      "name_mr": null,
+      "display_order": 80,
+      "is_system": false,
+      "is_active": false
+    }
+  ],
+  "program_documents": [
+    {
+      "id": "8093cdab-8389-450a-af2b-c92beb6ad5c1",
+      "code": "PHOTO",
+      "name_en": "Caste Certificate OR applicable School Leaving Certificate",
+      "name_mr": "जातीचे प्रमाणपत्र किंवा संबंधित शाळा सोडल्याचा दाखला",
+      "kind": "DOCUMENT",
+      "required": true,
+      "display_order": 10,
+      "is_system": true,
+      "is_active": true
+    },
+    {
+      "id": "d84d29e5-2adf-4d07-a171-a88ba9995688",
+      "code": "SIGNATURE",
+      "name_en": "Maharashtra Domicile Certificate",
+      "name_mr": "महाराष्ट्र अधिवास प्रमाणपत्र",
+      "kind": "DOCUMENT",
+      "required": true,
+      "display_order": 20,
+      "is_system": true,
+      "is_active": true
+    },
+    {
+      "id": "58322847-b2c0-48cd-ad59-51d60f0fb63e",
+      "code": "AADHAAR_CARD",
+      "name_en": "Parent/Guardian Income Certificate",
+      "name_mr": "पालक/पालकांचे उत्पन्न प्रमाणपत्र",
+      "kind": "DOCUMENT",
+      "required": true,
+      "display_order": 30,
+      "is_system": true,
+      "is_active": true
+    },
+    {
+      "id": "7a3912fc-453b-4381-86a1-1bf9193f8df5",
+      "code": "AADHAAR_PHOTO",
+      "name_en": "Educational Qualification Certificates (10th Or 12th Marksheet)",
+      "name_mr": "शैक्षणिक अर्हता प्रमाणपत्रे (१० वी किंवा १२ वीची गुणपत्रिका)",
+      "kind": "DOCUMENT",
+      "required": true,
+      "display_order": 40,
+      "is_system": true,
+      "is_active": true
+    },
+    {
+      "id": "5fff95d8-718e-4cea-9a29-e073fbd73531",
+      "code": "APPLICANT_VIDEO",
+      "name_en": "Recent Passport-size Photograph",
+      "name_mr": "अलीकडील पासपोर्ट आकाराचा फोटो",
+      "kind": "VIDEO",
+      "required": true,
+      "display_order": 50,
+      "is_system": true,
+      "is_active": false
+    },
+    {
+      "id": "2fba5fc2-915b-48f2-bde6-c091e499b74c",
+      "code": "IPP_DOC_1",
+      "name_en": "Passport Photograph",
+      "name_mr": "पासपोर्ट फोटो",
+      "kind": "DOCUMENT",
+      "required": true,
+      "display_order": 51,
+      "is_system": false,
+      "is_active": true
+    },
+    {
+      "id": "ec6c9b7a-9897-4df2-abeb-c5b95ed1d70d",
+      "code": "PAN_CARD",
+      "name_en": "Aadhar Card",
+      "name_mr": "आधार कार्ड",
+      "kind": "DOCUMENT",
+      "required": true,
+      "display_order": 60,
+      "is_system": true,
+      "is_active": true
+    },
+    {
+      "id": "1c0bd07b-96e8-4a1e-b969-2821bed09eef",
+      "code": "HSC_DIPLOMA",
+      "name_en": "12th Pass Or 3 Years Diploma Pass Marksheet / Certificate",
+      "name_mr": "१२ वी उत्तीर्ण किंवा ३ वर्षांची पदविका उत्तीर्ण गुणपत्रिका / प्रमाणपत्र",
+      "kind": "DOCUMENT",
+      "required": true,
+      "display_order": 70,
+      "is_system": true,
+      "is_active": false
+    },
+    {
+      "id": "6d4875b2-c792-4e7a-86b1-4cface4f8821",
+      "code": "EDU_CERT",
+      "name_en": "Highest Qualification Certificate / Marksheet",
+      "name_mr": "सर्वोच्च पात्रतेचे प्रमाणपत्र / गुणपत्रिका",
+      "kind": "DOCUMENT",
+      "required": true,
+      "display_order": 80,
+      "is_system": true,
+      "is_active": false
+    },
+    {
+      "id": "49bd0113-0335-4564-919d-1cf3e7b69c19",
+      "code": "INCOME_EWS",
+      "name_en": "EWS Certificate",
+      "name_mr": "ईडब्ल्यूएस प्रमाणपत्र",
+      "kind": "DOCUMENT",
+      "required": true,
+      "display_order": 90,
+      "is_system": true,
+      "is_active": false
+    },
+    {
+      "id": "83f1dc60-d980-4dcc-8757-3e60dbcbeb04",
+      "code": "SCHOOL_LEAVING",
+      "name_en": "School Leaving Certificate / Transfer Certificate",
+      "name_mr": "शाळा सोडल्याचा दाखला / स्थलांतर प्रमाणपत्र",
+      "kind": "DOCUMENT",
+      "required": true,
+      "display_order": 100,
+      "is_system": true,
+      "is_active": false
+    },
+    {
+      "id": "186d63c1-eae0-48b8-b236-93292ab5a824",
+      "code": "DOMICILE",
+      "name_en": "Domicile of Certificate Maharashtra",
+      "name_mr": "महाराष्ट्र अधिवास प्रमाणपत्र",
+      "kind": "DOCUMENT",
+      "required": true,
+      "display_order": 110,
+      "is_system": true,
+      "is_active": false
+    }
+  ],
+  "program_fields": [
+    {
+      "id": "93c7c4d8-b2a8-48ed-a557-933171353734",
+      "key": "first_name",
+      "step": 1,
+      "type": "TEXT",
+      "label_en": "First Name",
+      "label_mr": "पहिले नाव",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 10,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": true,
+      "validation": {
+        "rules": [
+          {
+            "type": "letters"
+          },
+          {
+            "type": "max_length",
+            "value": 100
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "id": "0911199d-fb97-4c55-8e33-5c3e6bbfd925",
+      "key": "last_name",
+      "step": 1,
+      "type": "TEXT",
+      "label_en": "Last Name",
+      "label_mr": "आडनाव",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 20,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": true,
+      "validation": {
+        "rules": [
+          {
+            "type": "letters"
+          },
+          {
+            "type": "max_length",
+            "value": 100
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "id": "ecca6ca4-cf56-48d3-9950-5373cfd8315c",
+      "key": "father_name",
+      "step": 1,
+      "type": "TEXT",
+      "label_en": "Father Name",
+      "label_mr": "वडिलांचे नाव",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 30,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": false,
+      "validation": {
+        "rules": [
+          {
+            "type": "letters"
+          },
+          {
+            "type": "max_length",
+            "value": 150
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "id": "552f6e2a-6666-4544-9d9d-6f17e6bb0567",
+      "key": "mother_name",
+      "step": 1,
+      "type": "TEXT",
+      "label_en": "Mother Name",
+      "label_mr": "आईचे नाव",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 40,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": false,
+      "validation": {
+        "rules": [
+          {
+            "type": "letters"
+          },
+          {
+            "type": "max_length",
+            "value": 150
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "id": "af99e19b-dbd4-4fc7-98d5-65bf658de091",
+      "key": "email",
+      "step": 1,
+      "type": "TEXT",
+      "label_en": "Email",
+      "label_mr": "ईमेल आयडी",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 50,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": true,
+      "validation": {
+        "rules": [
+          {
+            "type": "email"
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "id": "1cb29977-b233-4916-a4a7-00dc02e4edc9",
+      "key": "date_of_birth",
+      "step": 1,
+      "type": "DATE",
+      "label_en": "Date of Birth",
+      "label_mr": "जन्मतारीख",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 60,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": true,
+      "validation": {
+        "rules": [
+          {
+            "type": "min_age",
+            "value": 18
+          },
+          {
+            "type": "max_age",
+            "value": 35
+          },
+          {
+            "type": "not_future"
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "id": "ef86fd3e-568f-4ae0-9179-0b89d72517ee",
+      "key": "current_address",
+      "step": 1,
+      "type": "TEXTAREA",
+      "label_en": "Full Residential Address",
+      "label_mr": "पूर्ण निवासी पत्ता",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 70,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": true,
+      "validation": {
+        "rules": [
+          {
+            "type": "max_length",
+            "value": 500
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "id": "e06bf33c-62c0-43c9-bc3a-27293d70a004",
+      "key": "permanent_address",
+      "step": 1,
+      "type": "TEXTAREA",
+      "label_en": "Permanent Address",
+      "label_mr": "कायमचा पत्ता",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 80,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": false,
+      "validation": {
+        "rules": [
+          {
+            "type": "max_length",
+            "value": 500
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "id": "6051a0aa-4e6c-46bb-83fa-a7e1edda8caf",
+      "key": "landmark",
+      "step": 1,
+      "type": "TEXT",
+      "label_en": "Landmark",
+      "label_mr": "जवळची खूण",
+      "help_en": null,
+      "help_mr": null,
+      "required": false,
+      "display_order": 90,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": false,
+      "validation": {
+        "rules": [
+          {
+            "type": "max_length",
+            "value": 150
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "id": "374aeb33-cc05-4258-8dd3-4fc519318a24",
+      "key": "pin_code",
+      "step": 1,
+      "type": "TEXT",
+      "label_en": "PIN Code",
+      "label_mr": "पिन कोड",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 100,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": false,
+      "validation": {
+        "rules": [
+          {
+            "type": "pin_code"
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "id": "f31b1369-a79b-4bf6-bad4-352bc5849147",
+      "key": "district_id",
+      "step": 1,
+      "type": "DROPDOWN",
+      "label_en": "District",
+      "label_mr": "जिल्हा",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 110,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": true,
+      "validation": null
+    },
+    {
+      "id": "b74bc7e1-25dc-4e06-b566-ca1f395725f3",
+      "key": "taluka",
+      "step": 1,
+      "type": "TEXT",
+      "label_en": "Taluka",
+      "label_mr": "तालुका",
+      "help_en": null,
+      "help_mr": null,
+      "required": false,
+      "display_order": 120,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": true,
+      "validation": {
+        "rules": [
+          {
+            "type": "letters"
+          },
+          {
+            "type": "min_length",
+            "value": 2
+          },
+          {
+            "type": "max_length",
+            "value": 10
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "id": "fd8294ea-3201-43b0-b05f-36aca828bdd5",
+      "key": "aadhaar_number",
+      "step": 1,
+      "type": "TEXT",
+      "label_en": "WhatsApp Number",
+      "label_mr": "व्हॉट्सॲप क्रमांक",
+      "help_en": "Enter",
+      "help_mr": null,
+      "required": true,
+      "display_order": 130,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": false,
+      "validation": {
+        "rules": [
+          {
+            "type": "aadhaar"
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "id": "6dadc46f-5ac7-4766-a1b1-186f35039021",
+      "key": "mobile_number",
+      "step": 1,
+      "type": "TEXT",
+      "label_en": "Mobile Number",
+      "label_mr": "मोबाईल क्रमांक",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 140,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": true,
+      "validation": {
+        "rules": [
+          {
+            "type": "min_length",
+            "value": 10
+          },
+          {
+            "type": "max_length",
+            "value": 10
+          },
+          {
+            "type": "indian_mobile"
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "id": "7d295a41-3487-4970-a6eb-e0ef4532ef0a",
+      "key": "religion",
+      "step": 1,
+      "type": "DROPDOWN",
+      "label_en": "Religion",
+      "label_mr": "धर्म",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 150,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": true,
+      "validation": null
+    },
+    {
+      "id": "e6ed72cc-ceda-4039-8f14-a00b8e58ddff",
+      "key": "caste_id",
+      "step": 1,
+      "type": "DROPDOWN",
+      "label_en": "Category",
+      "label_mr": "वर्ग",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 160,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": true,
+      "validation": null
+    },
+    {
+      "id": "6d46c03d-722e-457f-8b77-ad52731a2844",
+      "key": "gender",
+      "step": 1,
+      "type": "DROPDOWN",
+      "label_en": "Gender",
+      "label_mr": "लिंग",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 170,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": true,
+      "validation": null
+    },
+    {
+      "id": "ca44ee77-550c-474f-9e38-77ad3431c2af",
+      "key": "marital_status",
+      "step": 1,
+      "type": "DROPDOWN",
+      "label_en": "Marital Status",
+      "label_mr": "वैवाहिक स्थिती",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 180,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": false,
+      "validation": null
+    },
+    {
+      "id": "6b850ba9-f719-44ce-b2e3-dad4d2a69a17",
+      "key": "alternate_mobile_number",
+      "step": 1,
+      "type": "TEXT",
+      "label_en": "WhatsApp Number",
+      "label_mr": "व्हॉट्सॲप क्रमांक",
+      "help_en": null,
+      "help_mr": null,
+      "required": false,
+      "display_order": 190,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": true,
+      "validation": {
+        "rules": [
+          {
+            "type": "digits"
+          },
+          {
+            "type": "indian_mobile"
+          },
+          {
+            "type": "min_length",
+            "value": 10
+          },
+          {
+            "type": "max_length",
+            "value": 10
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "id": "348a75e4-518f-45a4-95c6-d8b147c76c7e",
+      "key": "alternate_email",
+      "step": 1,
+      "type": "TEXT",
+      "label_en": "Alternate Email",
+      "label_mr": "पर्यायी ईमेल आयडी",
+      "help_en": null,
+      "help_mr": null,
+      "required": false,
+      "display_order": 200,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": false,
+      "validation": {
+        "rules": [
+          {
+            "type": "email"
+          },
+          {
+            "type": "different_from",
+            "value": "email"
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "id": "4dbc8fe5-e3b8-4db3-8332-698b194f3710",
+      "key": "disability_status",
+      "step": 1,
+      "type": "DROPDOWN",
+      "label_en": "Person with Disability",
+      "label_mr": "दिव्यांग व्यक्ती",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 210,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": false,
+      "validation": null
+    },
+    {
+      "id": "22843f9a-93ed-4bfe-8ebb-01b5d24738d2",
+      "key": "disability_type",
+      "step": 1,
+      "type": "TEXT",
+      "label_en": "Type of Disability",
+      "label_mr": "दिव्यांगत्वाचा प्रकार",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 220,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": false,
+      "validation": {
+        "rules": [
+          {
+            "type": "max_length",
+            "value": 100
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "id": "6f4a72d6-27b9-4031-ba36-a07a509e301e",
+      "key": "disability_certificate_number",
+      "step": 1,
+      "type": "TEXT",
+      "label_en": "Disability Certificate Number",
+      "label_mr": "दिव्यांग प्रमाणपत्र क्रमांक",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 230,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": false,
+      "validation": {
+        "rules": [],
+        "custom": [
+          {
+            "kind": "REGEX",
+            "flags": "",
+            "source": "[A-Za-z0-9/-]{4,50}",
+            "message_en": "Use 4–50 characters: letters, digits, / and - only",
+            "message_mr": "४–५० वर्ण वापरा: फक्त इंग्रजी अक्षरे, अंक, / आणि -"
+          }
+        ]
+      }
+    },
+    {
+      "id": "46ca009d-2d16-405e-bd60-c75d51714fdc",
+      "key": "x_my_date",
+      "step": 1,
+      "type": "DATE",
+      "label_en": "my date",
+      "label_mr": null,
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 240,
+      "is_core": false,
+      "is_custom": true,
+      "is_active": false,
+      "validation": {
+        "rules": [
+          {
+            "type": "min_date",
+            "value": "2026-11-26"
+          },
+          {
+            "type": "max_date",
+            "value": "2026-11-26"
+          },
+          {
+            "type": "min_age",
+            "value": 20
+          },
+          {
+            "type": "max_age",
+            "value": 50
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "id": "26ec072a-3bbb-48b1-8a6c-9c0afd843979",
+      "key": "x_whatsapp_number",
+      "step": 1,
+      "type": "TEXT",
+      "label_en": "WhatsApp Number",
+      "label_mr": "व्हॉट्सॲप क्रमांक",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 240,
+      "is_core": false,
+      "is_custom": true,
+      "is_active": false,
+      "validation": null
+    },
+    {
+      "id": "55626cb6-cd23-4e32-97f8-0b7060fe8111",
+      "key": "region_id",
+      "step": 2,
+      "type": "DROPDOWN",
+      "label_en": "Course District",
+      "label_mr": "अभ्यासक्रमाचा जिल्हा",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 10,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": false,
+      "validation": null
+    },
+    {
+      "id": "10dd0a60-9271-4a36-882a-2ec4165c6402",
+      "key": "centre_id",
+      "step": 2,
+      "type": "DROPDOWN",
+      "label_en": "Center Name",
+      "label_mr": "केंद्राचे नाव",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 20,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": true,
+      "validation": null
+    },
+    {
+      "id": "70caecc3-086e-4c69-a246-487687597d87",
+      "key": "technology",
+      "step": 2,
+      "type": "DROPDOWN",
+      "label_en": "Technology",
+      "label_mr": "तंत्रज्ञान",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 30,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": true,
+      "validation": null
+    },
+    {
+      "id": "a5cf76f7-a425-4993-bda0-5dab2126ea1d",
+      "key": "education_id",
+      "step": 2,
+      "type": "DROPDOWN",
+      "label_en": "Education Qualification",
+      "label_mr": "शैक्षणिक पात्रता",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 40,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": true,
+      "validation": null
+    },
+    {
+      "id": "626c45c7-d3a5-4b31-a8c9-b75b4ee593f7",
+      "key": "educational_status",
+      "step": 2,
+      "type": "DROPDOWN",
+      "label_en": "Educational Status",
+      "label_mr": "शैक्षणिक स्थिती",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 50,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": true,
+      "validation": null
+    },
+    {
+      "id": "01672093-d07c-4d93-b765-57571562668e",
+      "key": "qualification_name",
+      "step": 2,
+      "type": "TEXT",
+      "label_en": "Qualification Name",
+      "label_mr": "पात्रतेचे नाव",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 60,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": false,
+      "validation": {
+        "rules": [
+          {
+            "type": "max_length",
+            "value": 150
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "id": "9d3be3eb-ebd8-4e21-8e9c-65be6720e9ca",
+      "key": "qualification_stream",
+      "step": 2,
+      "type": "TEXT",
+      "label_en": "Branch/Specialisation",
+      "label_mr": "शाखा/विशेषज्ञता",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 70,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": true,
+      "validation": {
+        "rules": [
+          {
+            "type": "max_length",
+            "value": 150
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "id": "0a67e7db-8c91-49cf-9701-0feae9799c2d",
+      "key": "qualification_board",
+      "step": 2,
+      "type": "TEXT",
+      "label_en": "College Name",
+      "label_mr": "महाविद्यालयाचे नाव",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 80,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": true,
+      "validation": {
+        "rules": [
+          {
+            "type": "max_length",
+            "value": 200
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "id": "d61064b5-fd49-458f-988a-0a3f5f130d39",
+      "key": "qualification_completed_on",
+      "step": 2,
+      "type": "DATE",
+      "label_en": "Qualification Completed On",
+      "label_mr": "पात्रता पूर्ण झाल्याची तारीख",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 90,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": false,
+      "validation": {
+        "rules": [
+          {
+            "type": "not_future"
+          },
+          {
+            "type": "min_date",
+            "value": "1940-01-01"
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "id": "2ea4b959-e5fe-4c30-b74d-e742ed96f9f2",
+      "key": "grading_type",
+      "step": 2,
+      "type": "DROPDOWN",
+      "label_en": "Grading Type",
+      "label_mr": "गुणांकन प्रकार",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 100,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": false,
+      "validation": null
+    },
+    {
+      "id": "69507f58-6f65-444f-b006-1f706217aaf3",
+      "key": "cgpa_scale",
+      "step": 2,
+      "type": "DROPDOWN",
+      "label_en": "CGPA Scale",
+      "label_mr": "सीजीपीए मापन",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 110,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": false,
+      "validation": null
+    },
+    {
+      "id": "6c09e70b-37ce-4ab1-bc75-62d820fd4c24",
+      "key": "score",
+      "step": 2,
+      "type": "NUMBER",
+      "label_en": "Score",
+      "label_mr": "गुण",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 120,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": false,
+      "validation": {
+        "rules": [
+          {
+            "type": "max_decimals",
+            "value": 2
+          },
+          {
+            "type": "min_value",
+            "value": 0
+          },
+          {
+            "type": "grading_scale"
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "id": "1daf78f0-ff47-4b2f-8a9b-0cd290c3c635",
+      "key": "qualification_class",
+      "step": 2,
+      "type": "DROPDOWN",
+      "label_en": "Class / Division",
+      "label_mr": "श्रेणी",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 130,
+      "is_core": false,
+      "is_custom": false,
+      "is_active": false,
+      "validation": null
+    },
+    {
+      "id": "d1399587-3210-4a9e-a241-9729790c5a0e",
+      "key": "x_are_you_a_resident_of_maharashtra",
+      "step": 2,
+      "type": "DROPDOWN",
+      "label_en": "Are you a resident of Maharashtra?",
+      "label_mr": "तुम्ही महाराष्ट्राचे रहिवासी आहात का?",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 140,
+      "is_core": false,
+      "is_custom": true,
+      "is_active": true,
+      "validation": null
+    },
+    {
+      "id": "dbc346cd-76f9-4879-a49e-0034148575ef",
+      "key": "x_do_you_belong_to_one_of_the_four_eli",
+      "step": 2,
+      "type": "DROPDOWN",
+      "label_en": "Do you belong to one of the four eligible categories?(Maratha,Kunbi-Maratha,Maratha-Kunbi,Kunbi)",
+      "label_mr": "तुम्ही खालील चार पात्र प्रवर्गांपैकी (मराठा, कुणबी-मराठा, मराठा-कुणबी, कुणबी) एका प्रवर्गातील आहात का?",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 150,
+      "is_core": false,
+      "is_custom": true,
+      "is_active": true,
+      "validation": null
+    },
+    {
+      "id": "bf9ae587-cdc2-48db-a88e-d939d25850b8",
+      "key": "x_are_you_currently_unemployed",
+      "step": 2,
+      "type": "DROPDOWN",
+      "label_en": "Are you currently unemployed?",
+      "label_mr": "तुम्ही सध्या बेरोजगार आहात का?",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 160,
+      "is_core": false,
+      "is_custom": true,
+      "is_active": true,
+      "validation": null
+    },
+    {
+      "id": "637a00bf-d205-49cc-9e5c-93359adc7e76",
+      "key": "x_is_your_annual_family_income_below_8",
+      "step": 2,
+      "type": "DROPDOWN",
+      "label_en": "Is your annual family income below ₹8 lakh?",
+      "label_mr": "तुमचे वार्षिक कौटुंबिक उत्पन्न ₹८ लाखांपेक्षा कमी आहे का?",
+      "help_en": null,
+      "help_mr": null,
+      "required": true,
+      "display_order": 170,
+      "is_core": false,
+      "is_custom": true,
+      "is_active": true,
+      "validation": null
+    }
+  ],
+  "centres": [
+    {
+      "id": "82a00c68-d410-4513-896b-8e3d8121319a",
+      "district_id": "39bcf523-ae6b-4646-9e31-4db4a4d80610",
+      "taluka_id": null,
+      "name": "Sumago Infotech Pvt Ltd",
+      "code": "SMG-01",
+      "address": "Nashik",
+      "pin_code": null,
+      "contact_person": null,
+      "contact_number": null,
+      "email": null,
+      "is_active": true
+    },
+    {
+      "id": "d705f65d-68c4-44b3-ba7d-7d32dfc795ed",
+      "district_id": "39bcf523-ae6b-4646-9e31-4db4a4d80610",
+      "taluka_id": null,
+      "name": "Scope",
+      "code": "SMG-02",
+      "address": "Nashik Satpur",
+      "pin_code": null,
+      "contact_person": null,
+      "contact_number": null,
+      "email": null,
+      "is_active": true
+    }
+  ],
+  "centre_technologies": [
+    {
+      "centre_id": "82a00c68-d410-4513-896b-8e3d8121319a",
+      "option_id": "cda4ddcb-6c47-41b5-911b-c55ec33a4e45"
+    },
+    {
+      "centre_id": "82a00c68-d410-4513-896b-8e3d8121319a",
+      "option_id": "c9f87982-4e6c-4474-8b67-57ca874970d8"
+    },
+    {
+      "centre_id": "82a00c68-d410-4513-896b-8e3d8121319a",
+      "option_id": "43c11521-b82d-4fd3-be80-85071bcdb8fe"
+    },
+    {
+      "centre_id": "82a00c68-d410-4513-896b-8e3d8121319a",
+      "option_id": "c3d805f8-47e4-4ac0-8f85-abe3e8980420"
+    },
+    {
+      "centre_id": "82a00c68-d410-4513-896b-8e3d8121319a",
+      "option_id": "77eba0cb-058f-4619-a3cc-892aa5bccff1"
+    },
+    {
+      "centre_id": "82a00c68-d410-4513-896b-8e3d8121319a",
+      "option_id": "8166b8ff-b96d-4cb8-a2f3-87be1aee7c1a"
+    },
+    {
+      "centre_id": "82a00c68-d410-4513-896b-8e3d8121319a",
+      "option_id": "70882195-f395-4335-a54f-b9d0a631b82f"
+    },
+    {
+      "centre_id": "82a00c68-d410-4513-896b-8e3d8121319a",
+      "option_id": "98bda696-6bb9-4eea-85d1-764ca0bea0b4"
+    }
+  ],
+  "centre_settings": [
+    {
+      "centre_id": "82a00c68-d410-4513-896b-8e3d8121319a",
+      "key": "batch",
+      "value": {
+        "size": 30
+      }
+    },
+    {
+      "centre_id": "82a00c68-d410-4513-896b-8e3d8121319a",
+      "key": "help",
+      "value": {
+        "intro": "For any query about your registration, you can contact the programme office.",
+        "title": "Need help?",
+        "fields": [
+          {
+            "label": "Contact No.",
+            "value": "+91 8530388815"
+          },
+          {
+            "label": "Contact No.",
+            "value": "+91 7887457233"
+          },
+          {
+            "label": "Contact No.",
+            "value": "+91 9112114035"
+          },
+          {
+            "label": "Email",
+            "value": "bdesumagoinfotech@gmail.com"
+          }
+        ],
+        "enabled": true
+      }
+    },
+    {
+      "centre_id": "82a00c68-d410-4513-896b-8e3d8121319a",
+      "key": "rejection",
+      "value": {
+        "enabled": true
+      }
+    },
+    {
+      "centre_id": "82a00c68-d410-4513-896b-8e3d8121319a",
+      "key": "support",
+      "value": {
+        "email": "bdesumagoinfotech@gmail.com",
+        "mobile": "8530388815",
+        "message": "If you have any query related to your registration, you can contact us on email ID {email} or mobile number {mobile}."
+      }
+    },
+    {
+      "centre_id": "82a00c68-d410-4513-896b-8e3d8121319a",
+      "key": "welcome",
+      "value": {
+        "title": "Congratulations! Your account is created",
+        "enabled": true,
+        "message": "Your mobile number is verified and your 3 Month Internship Placement Program account is ready. Fill in the form in three steps, upload your documents and submit it — you can see your application any time.",
+        "button_label": ""
+      }
+    },
+    {
+      "centre_id": "d705f65d-68c4-44b3-ba7d-7d32dfc795ed",
+      "key": "batch",
+      "value": {
+        "size": 30
+      }
+    },
+    {
+      "centre_id": "d705f65d-68c4-44b3-ba7d-7d32dfc795ed",
+      "key": "help",
+      "value": {
+        "intro": "For any query about your registration, you can contact the programme office.",
+        "title": "Need help?",
+        "fields": [
+          {
+            "label": "Contact No.",
+            "value": "+91 8530388815"
+          },
+          {
+            "label": "Contact No.",
+            "value": "+91 7887457233"
+          },
+          {
+            "label": "Contact No.",
+            "value": "+91 9112114035"
+          },
+          {
+            "label": "Email",
+            "value": "bdesumagoinfotech@gmail.com"
+          }
+        ],
+        "enabled": true
+      }
+    },
+    {
+      "centre_id": "d705f65d-68c4-44b3-ba7d-7d32dfc795ed",
+      "key": "rejection",
+      "value": {
+        "enabled": true
+      }
+    },
+    {
+      "centre_id": "d705f65d-68c4-44b3-ba7d-7d32dfc795ed",
+      "key": "support",
+      "value": {
+        "email": "bdesumagoinfotech@gmail.com",
+        "mobile": "8530388815",
+        "message": "If you have any query related to your registration, you can contact us on email ID {email} or mobile number {mobile}."
+      }
+    },
+    {
+      "centre_id": "d705f65d-68c4-44b3-ba7d-7d32dfc795ed",
+      "key": "welcome",
+      "value": {
+        "title": "Congratulations! Your account is created",
+        "enabled": true,
+        "message": "Your mobile number is verified and your 3 Month Internship Placement Program account is ready. Fill in the form in three steps, upload your documents and submit it — you can see your application any time.",
+        "button_label": ""
+      }
+    }
+  ],
+  "settings": [
+    {
+      "key": "batch",
+      "value": {
+        "size": 30
+      }
+    },
+    {
+      "key": "help",
+      "value": {
+        "intro": "For any query about your registration, you can contact the programme office.",
+        "title": "Need help?",
+        "fields": [
+          {
+            "label": "Contact No.",
+            "value": "+91 8530388815"
+          },
+          {
+            "label": "Contact No.",
+            "value": "+91 7887457233"
+          },
+          {
+            "label": "Contact No.",
+            "value": "+91 9112114035"
+          },
+          {
+            "label": "Email",
+            "value": "bdesumagoinfotech@gmail.com"
+          }
+        ],
+        "enabled": true
+      }
+    },
+    {
+      "key": "officer_chain",
+      "value": {
+        "coep": true,
+        "division": true,
+        "head_office": true
+      }
+    },
+    {
+      "key": "rejection",
+      "value": {
+        "enabled": true
+      }
+    },
+    {
+      "key": "self_registration",
+      "value": {
+        "open": false
+      }
+    },
+    {
+      "key": "support",
+      "value": {
+        "email": "bdesumagoinfotech@gmail.com",
+        "mobile": "8530388815",
+        "message": "If you have any query related to your registration, you can contact us on email ID {email} or mobile number {mobile}."
+      }
+    },
+    {
+      "key": "welcome",
+      "value": {
+        "title": "Congratulations! Your account is created",
+        "enabled": true,
+        "message": "Your mobile number is verified and your 3 Month Internship Placement Program account is ready. Fill in the form in three steps, upload your documents and submit it — you can see your application any time.",
+        "button_label": ""
+      }
+    }
+  ],
+  "roles": [
+    {
+      "id": "44e1efc7-081b-45d8-bea5-232a21773dba",
+      "name": "Super Admin",
+      "description": "Every permission and every centre; manages users and roles.",
+      "is_super": true,
+      "is_active": true
+    },
+    {
+      "id": "f90400da-9f31-4c9a-9b82-9b68c4c54d7d",
+      "name": "Centre Auditor",
+      "description": null,
+      "is_super": false,
+      "is_active": true
+    },
+    {
+      "id": "3aa223d4-aa19-4d3f-a0e3-a9567db7afbc",
+      "name": "COEP",
+      "description": "Approves or rejects the forms the Divisional Officers approved (second officer level).",
+      "is_super": false,
+      "is_active": true
+    },
+    {
+      "id": "75e35d44-9fc8-486f-b11d-28c6ce20aad2",
+      "name": "Divisional Officer",
+      "description": "Approves or rejects the forms of the batches of their districts (first officer level).",
+      "is_super": false,
+      "is_active": true
+    },
+    {
+      "id": "dffa81be-ce43-42da-9266-b765d685ea33",
+      "name": "Head Officer",
+      "description": "Final approval of the forms COEP approved, while Head Office approval is on.",
+      "is_super": false,
+      "is_active": true
+    }
+  ],
+  "role_permissions": [
+    {
+      "role_id": "f90400da-9f31-4c9a-9b82-9b68c4c54d7d",
+      "permission": "approval.approve"
+    },
+    {
+      "role_id": "f90400da-9f31-4c9a-9b82-9b68c4c54d7d",
+      "permission": "approval.return"
+    },
+    {
+      "role_id": "f90400da-9f31-4c9a-9b82-9b68c4c54d7d",
+      "permission": "batches.create"
+    },
+    {
+      "role_id": "f90400da-9f31-4c9a-9b82-9b68c4c54d7d",
+      "permission": "batches.view"
+    },
+    {
+      "role_id": "f90400da-9f31-4c9a-9b82-9b68c4c54d7d",
+      "permission": "dashboard.view"
+    },
+    {
+      "role_id": "f90400da-9f31-4c9a-9b82-9b68c4c54d7d",
+      "permission": "documents.verify"
+    },
+    {
+      "role_id": "f90400da-9f31-4c9a-9b82-9b68c4c54d7d",
+      "permission": "documents.view"
+    },
+    {
+      "role_id": "f90400da-9f31-4c9a-9b82-9b68c4c54d7d",
+      "permission": "final_approved.view"
+    },
+    {
+      "role_id": "f90400da-9f31-4c9a-9b82-9b68c4c54d7d",
+      "permission": "students.create"
+    },
+    {
+      "role_id": "f90400da-9f31-4c9a-9b82-9b68c4c54d7d",
+      "permission": "students.edit"
+    },
+    {
+      "role_id": "f90400da-9f31-4c9a-9b82-9b68c4c54d7d",
+      "permission": "students.view"
+    },
+    {
+      "role_id": "f90400da-9f31-4c9a-9b82-9b68c4c54d7d",
+      "permission": "technologies.edit"
+    },
+    {
+      "role_id": "f90400da-9f31-4c9a-9b82-9b68c4c54d7d",
+      "permission": "technologies.view"
+    },
+    {
+      "role_id": "3aa223d4-aa19-4d3f-a0e3-a9567db7afbc",
+      "permission": "final_approved.view"
+    },
+    {
+      "role_id": "3aa223d4-aa19-4d3f-a0e3-a9567db7afbc",
+      "permission": "officer.coep"
+    },
+    {
+      "role_id": "3aa223d4-aa19-4d3f-a0e3-a9567db7afbc",
+      "permission": "officer.view"
+    },
+    {
+      "role_id": "75e35d44-9fc8-486f-b11d-28c6ce20aad2",
+      "permission": "final_approved.view"
+    },
+    {
+      "role_id": "75e35d44-9fc8-486f-b11d-28c6ce20aad2",
+      "permission": "officer.division"
+    },
+    {
+      "role_id": "75e35d44-9fc8-486f-b11d-28c6ce20aad2",
+      "permission": "officer.view"
+    },
+    {
+      "role_id": "dffa81be-ce43-42da-9266-b765d685ea33",
+      "permission": "final_approved.view"
+    },
+    {
+      "role_id": "dffa81be-ce43-42da-9266-b765d685ea33",
+      "permission": "officer.head_office"
+    },
+    {
+      "role_id": "dffa81be-ce43-42da-9266-b765d685ea33",
+      "permission": "officer.view"
+    }
+  ],
+  "cms_documents": [
+    {
+      "key": "landing",
+      "value": {
+        "nav": [
+          {
+            "label": "Home",
+            "enabled": true,
+            "section": "home"
+          },
+          {
+            "label": "About Programme",
+            "enabled": true,
+            "section": "about"
+          },
+          {
+            "label": "Courses",
+            "enabled": true,
+            "section": "courses"
+          },
+          {
+            "label": "Eligibility",
+            "enabled": true,
+            "section": "eligibility"
+          },
+          {
+            "label": "Documents Required",
+            "enabled": true,
+            "section": "documents"
+          },
+          {
+            "label": "Programme Benefits",
+            "enabled": true,
+            "section": "benefits"
+          },
+          {
+            "label": "FAQs",
+            "enabled": true,
+            "section": "faqs"
+          }
+        ],
+        "seo": {
+          "title": "3 Month Internship & Placement Program | Free Skill Development Training",
+          "keywords": "3 Month Internship Program, Free Skill Development Training Maharashtra, Free Technical Training, AI ML Training, Data Science Training, Full Stack Development Training, Python Internship, Java Internship, .NET Internship, MERN Stack Internship, Software Testing Training, Cyber Security Training, Placement Assistance Maharashtra",
+          "description": "Explore the 3 Month Internship & Placement Program offering 100% free technical skill development training, practical projects and placement assistance for eligible youth in Maharashtra."
+        },
+        "faqs": {
+          "title": "Frequently Asked Questions",
+          "enabled": true,
+          "eyebrow": "FAQs",
+          "subtitle": "Quick answers to common questions about the programme."
+        },
+        "hero": {
+          "note": "Registration, document upload and application tracking are handled through the official candidate portal.",
+          "stats": [
+            {
+              "icon": "gift",
+              "label": "FREE Training",
+              "value": "100%",
+              "enabled": true
+            },
+            {
+              "icon": "calendar",
+              "label": "Months Programme",
+              "value": "3",
+              "enabled": true
+            },
+            {
+              "icon": "clock",
+              "label": "Hours of Training",
+              "value": "300",
+              "enabled": true
+            },
+            {
+              "icon": "user-check",
+              "label": "Minimum Attendance",
+              "value": "90%",
+              "enabled": true
+            },
+            {
+              "icon": "briefcase",
+              "label": "Assistance",
+              "value": "Placement",
+              "enabled": true
+            }
+          ],
+          "primary": {
+            "url": "",
+            "label": "Register Now",
+            "action": "register",
+            "enabled": true,
+            "section": "home"
+          },
+          "tagline": "Build Industry-Ready Skills. Gain Practical Experience. Prepare for Your Career.",
+          "snapshot": {
+            "chips": [
+              "3 Months",
+              "300 Hours",
+              "100% Free"
+            ],
+            "title": "Career Tracks to Choose From",
+            "kicker": "Programme Snapshot",
+            "enabled": true,
+            "show_mix": true
+          },
+          "badge_tag": "100% FREE",
+          "secondary": {
+            "url": "",
+            "label": "Login",
+            "action": "login",
+            "enabled": true,
+            "section": "home"
+          },
+          "badge_text": "Skill Development & Internship Opportunity",
+          "paragraphs": [
+            "A **100% FREE** skill development and internship opportunity for eligible unemployed youth from Maharashtra belonging to the **Maratha, Maratha-Kunbi, Kunbi-Maratha and Kunbi** communities.",
+            "Gain practical technical knowledge, work on industry-oriented projects, improve your professional skills and receive placement assistance after successful programme completion."
+          ],
+          "title_line1": "3 MONTH INTERNSHIP",
+          "title_line2": "& PLACEMENT PROGRAM"
+        },
+        "about": {
+          "lead": "The 3 Month Internship & Placement Program aims to empower eligible unemployed youth through structured, industry-oriented technical and professional training.",
+          "chips": [
+            "Practical Learning",
+            "Technical Competency",
+            "Real-World Assignments",
+            "Project Development",
+            "Employment Readiness"
+          ],
+          "title": "About the Programme",
+          "enabled": true,
+          "eyebrow": "About Programme",
+          "pillars": [
+            {
+              "icon": "code",
+              "text": "Structured, industry-oriented technical training that builds strong fundamentals and technology-specific competency.",
+              "title": "Technical Skill Development",
+              "enabled": true
+            },
+            {
+              "icon": "tool",
+              "text": "Real-world assignments and an industry-oriented project that give you hands-on practical exposure.",
+              "title": "Practical Industry Experience",
+              "enabled": true
+            },
+            {
+              "icon": "briefcase",
+              "text": "Career preparation and placement assistance after successful completion, as per programme guidelines.",
+              "title": "Placement Assistance",
+              "enabled": true
+            }
+          ],
+          "subtitle": "",
+          "paragraphs": [
+            "The programme focuses on practical learning, technical competency, real-world assignments, project development and employment readiness.",
+            "Candidates will receive structured training, practical exposure, assessments and career preparation to improve their employability."
+          ]
+        },
+        "links": {
+          "login_url": "https://ipp.sumago.ai/login",
+          "landing_url": "",
+          "register_url": "https://ipp.sumago.ai/register"
+        },
+        "footer": {
+          "primary": {
+            "url": "",
+            "label": "Register Now",
+            "action": "register",
+            "enabled": true,
+            "section": "home"
+          },
+          "copyright": "3 MONTH INTERNSHIP & PLACEMENT PROGRAM. All rights reserved.",
+          "secondary": {
+            "url": "",
+            "label": "Login",
+            "action": "login",
+            "enabled": true,
+            "section": "home"
+          },
+          "bottom_note": "",
+          "description": "A free, industry-oriented technical training and internship programme for eligible unemployed youth of Maharashtra, with practical projects and placement assistance after successful completion.",
+          "portal_text": "Register, upload your documents and track your application on the official portal.",
+          "portal_title": "Candidate Portal",
+          "portal_enabled": true,
+          "show_programmes": true,
+          "programmes_title": "Training Programmes",
+          "show_quick_links": true,
+          "quick_links_title": "Quick Links"
+        },
+        "header": {
+          "login": {
+            "url": "",
+            "label": "Login",
+            "action": "login",
+            "enabled": true,
+            "section": "home"
+          },
+          "register": {
+            "url": "",
+            "label": "Register Now",
+            "action": "register",
+            "enabled": true,
+            "section": "home"
+          },
+          "mobile_bar": true
+        },
+        "courses": {
+          "note": "Educational qualification criteria for each course are as prescribed by the programme.",
+          "title": "Choose Your Career Path",
+          "enabled": true,
+          "eyebrow": "Available Training Programmes",
+          "subtitle": "Explore industry-oriented certification courses, each combining technical learning with practical assignments and project work.",
+          "button_label": "Register Now",
+          "closed_label": "Registration Closed"
+        },
+        "journey": {
+          "cta": {
+            "text": "Create your account and begin your application.",
+            "title": "Ready to take the first step?",
+            "enabled": true,
+            "primary": {
+              "url": "",
+              "label": "Register Now",
+              "action": "register",
+              "enabled": true,
+              "section": "home"
+            },
+            "secondary": {
+              "url": "",
+              "label": "Login",
+              "action": "login",
+              "enabled": true,
+              "section": "home"
+            }
+          },
+          "note": {
+            "text": "This is an informational representation of the candidate journey. Your actual application status and approval are managed through the official candidate portal.",
+            "title": "Important:",
+            "enabled": true
+          },
+          "steps": [
+            {
+              "icon": "edit",
+              "text": "Candidates register through the official portal.",
+              "title": "Online Registration",
+              "enabled": true
+            },
+            {
+              "icon": "send",
+              "text": "Candidates submit their personal, educational and eligibility details.",
+              "title": "Application Submission",
+              "enabled": true
+            },
+            {
+              "icon": "search",
+              "text": "Submitted documents are checked by authorised personnel.",
+              "title": "Document Verification",
+              "enabled": true
+            },
+            {
+              "icon": "shield",
+              "text": "Eligible applications proceed through the approval workflow.",
+              "title": "Application Approval",
+              "enabled": true
+            },
+            {
+              "icon": "flag",
+              "text": "Approved candidates receive the required onboarding instructions.",
+              "title": "Training Onboarding",
+              "enabled": true
+            },
+            {
+              "icon": "monitor",
+              "text": "Candidates participate in structured technical sessions and practical activities.",
+              "title": "Training & Practical Assignments",
+              "enabled": true
+            },
+            {
+              "icon": "box",
+              "text": "Candidates complete assignments, assessments and an industry-oriented final project.",
+              "title": "Project Development & Assessment",
+              "enabled": true
+            },
+            {
+              "icon": "briefcase",
+              "text": "Successful candidates receive placement preparation and placement assistance as per programme guidelines.",
+              "title": "Placement Assistance",
+              "enabled": true
+            }
+          ],
+          "title": "Your Journey Towards a Successful Career",
+          "enabled": true,
+          "eyebrow": "Candidate Journey",
+          "subtitle": "From registration to placement assistance, here is how the programme works."
+        },
+        "benefits": {
+          "items": [
+            {
+              "icon": "gift",
+              "title": "100% Free Training",
+              "enabled": true
+            },
+            {
+              "icon": "book",
+              "title": "Industry-Oriented Curriculum",
+              "enabled": true
+            },
+            {
+              "icon": "users",
+              "title": "Experienced Trainers",
+              "enabled": true
+            },
+            {
+              "icon": "clipboard",
+              "title": "Practical Assignments",
+              "enabled": true
+            },
+            {
+              "icon": "box",
+              "title": "Real-World Project Development",
+              "enabled": true
+            },
+            {
+              "icon": "target",
+              "title": "Technical Assessments",
+              "enabled": true
+            },
+            {
+              "icon": "star",
+              "title": "Professional Skill Development",
+              "enabled": true
+            },
+            {
+              "icon": "message",
+              "title": "Interview Preparation",
+              "enabled": true
+            },
+            {
+              "icon": "briefcase",
+              "title": "Placement Assistance",
+              "enabled": true
+            },
+            {
+              "icon": "grid",
+              "title": "Structured Learning Environment",
+              "enabled": true
+            }
+          ],
+          "title": "Why Join This Programme?",
+          "enabled": true,
+          "eyebrow": "Programme Benefits",
+          "subtitle": "Everything you need to build skills, gain confidence and prepare for the industry.",
+          "attendance_note": {
+            "text": "Candidates must maintain a minimum of 90% attendance to fulfil the programme attendance requirement.",
+            "title": "Attendance requirement:",
+            "enabled": true
+          }
+        },
+        "branding": {
+          "logo_alt": "3 Month Internship & Placement Program",
+          "title_line1": "3 MONTH INTERNSHIP",
+          "title_line2": "& PLACEMENT PROGRAM",
+          "show_title_with_logo": true
+        },
+        "documents": {
+          "cta": {
+            "text": "Start your registration and upload your documents on the official portal.",
+            "title": "Documents ready?",
+            "enabled": true,
+            "primary": {
+              "url": "",
+              "label": "Register Now",
+              "action": "register",
+              "enabled": true,
+              "section": "home"
+            },
+            "secondary": {
+              "url": "",
+              "label": "Login",
+              "action": "login",
+              "enabled": true,
+              "section": "home"
+            }
+          },
+          "note": {
+            "text": "Candidates should keep clear, readable and valid copies of all required documents ready before starting registration.",
+            "title": "Before you begin:",
+            "enabled": true
+          },
+          "items": [
+            {
+              "icon": "edit",
+              "text": "Duly filled application/admission form.",
+              "enabled": true
+            },
+            {
+              "icon": "file",
+              "text": "Self-attested caste certificate or applicable school leaving certificate for caste verification.",
+              "enabled": true
+            },
+            {
+              "icon": "home",
+              "text": "Address proof.",
+              "enabled": true
+            },
+            {
+              "icon": "pin",
+              "text": "Maharashtra domicile certificate.",
+              "enabled": true
+            },
+            {
+              "icon": "wallet",
+              "text": "Parent/guardian income certificate showing annual family income below ₹8 lakh.",
+              "enabled": true
+            },
+            {
+              "icon": "cap",
+              "text": "Educational qualification certificates.",
+              "enabled": true
+            },
+            {
+              "icon": "photo",
+              "text": "Recent passport-size photograph.",
+              "enabled": true
+            },
+            {
+              "icon": "id",
+              "text": "Identity proof.",
+              "enabled": true
+            }
+          ],
+          "title": "Documents Required for Registration",
+          "enabled": true,
+          "eyebrow": "Documents Required",
+          "subtitle": "Keep these documents ready. You will upload them through the official registration portal."
+        },
+        "final_cta": {
+          "text": "Take the next step towards developing industry-ready skills and building your professional future.",
+          "title": "Your Career Journey Starts Here!",
+          "points": [
+            "100% Free Training",
+            "3 Months · 300 Hours",
+            "Placement Assistance"
+          ],
+          "enabled": true,
+          "primary": {
+            "url": "",
+            "label": "Register Now",
+            "action": "register",
+            "enabled": true,
+            "section": "home"
+          },
+          "secondary": {
+            "url": "",
+            "label": "Login",
+            "action": "login",
+            "enabled": true,
+            "section": "home"
+          }
+        },
+        "placement": {
+          "lead": "Alongside technical training, the programme helps you build the career-readiness skills needed to present yourself confidently during the recruitment process.",
+          "note": {
+            "text": "Placement assistance is provided after successful completion, subject to programme guidelines.",
+            "title": "Please note:",
+            "enabled": true
+          },
+          "items": [
+            {
+              "icon": "file",
+              "label": "Resume preparation",
+              "enabled": true
+            },
+            {
+              "icon": "code",
+              "label": "Technical interview preparation",
+              "enabled": true
+            },
+            {
+              "icon": "zap",
+              "label": "Aptitude preparation",
+              "enabled": true
+            },
+            {
+              "icon": "mic",
+              "label": "Communication skills",
+              "enabled": true
+            },
+            {
+              "icon": "message",
+              "label": "Mock interviews",
+              "enabled": true
+            },
+            {
+              "icon": "folder",
+              "label": "Practical project portfolio",
+              "enabled": true
+            },
+            {
+              "icon": "compass",
+              "label": "Job application guidance",
+              "enabled": true
+            },
+            {
+              "icon": "briefcase",
+              "label": "Placement assistance",
+              "enabled": true
+            }
+          ],
+          "title": "Prepare Yourself for the Industry",
+          "enabled": true,
+          "eyebrow": "Placement & Career Support",
+          "primary": {
+            "url": "",
+            "label": "Register Now",
+            "action": "register",
+            "enabled": true,
+            "section": "home"
+          },
+          "subtitle": "",
+          "secondary": {
+            "url": "",
+            "label": "Login",
+            "action": "login",
+            "enabled": true,
+            "section": "home"
+          }
+        },
+        "structure": {
+          "facts": [
+            {
+              "icon": "calendar",
+              "label": "Duration",
+              "value": "3 Months",
+              "enabled": true
+            },
+            {
+              "icon": "clock",
+              "label": "Total Training",
+              "value": "300 Hours",
+              "enabled": true
+            },
+            {
+              "icon": "book",
+              "label": "Theory",
+              "value": "60%",
+              "enabled": true
+            },
+            {
+              "icon": "tool",
+              "label": "Practical",
+              "value": "40%",
+              "enabled": true
+            }
+          ],
+          "title": "Learn Through Practical Experience",
+          "months": {
+            "note": "Indicative sequence. The detailed schedule is shared with approved candidates during onboarding.",
+            "items": [
+              {
+                "label": "Month 1",
+                "title": "Build Strong Foundations",
+                "points": [
+                  "Technical Fundamentals",
+                  "Technology-Specific Training"
+                ]
+              },
+              {
+                "label": "Month 2",
+                "title": "Apply Through Practice",
+                "points": [
+                  "Technology-Specific Training",
+                  "Practical Assignments"
+                ]
+              },
+              {
+                "label": "Month 3",
+                "title": "Build, Assess & Get Ready",
+                "points": [
+                  "Industry-Oriented Project",
+                  "Technical Assessment",
+                  "Interview & Placement Readiness"
+                ]
+              }
+            ],
+            "title": "Your 3-Month Learning Journey",
+            "enabled": true
+          },
+          "stages": [
+            {
+              "text": "Core concepts and foundations for your chosen course.",
+              "title": "Technical Fundamentals",
+              "enabled": true
+            },
+            {
+              "text": "In-depth training in the technologies of your course.",
+              "title": "Technology-Specific Training",
+              "enabled": true
+            },
+            {
+              "text": "Hands-on tasks to apply what you learn.",
+              "title": "Practical Assignments",
+              "enabled": true
+            },
+            {
+              "text": "Build a final project aligned with industry practices.",
+              "title": "Industry-Oriented Project Development",
+              "enabled": true
+            },
+            {
+              "text": "Evaluation of your technical knowledge and skills.",
+              "title": "Technical Assessment",
+              "enabled": true
+            },
+            {
+              "text": "Preparation for interviews and the job search.",
+              "title": "Interview and Placement Readiness",
+              "enabled": true
+            }
+          ],
+          "enabled": true,
+          "eyebrow": "Programme Structure",
+          "show_mix": true,
+          "subtitle": "A focused three-month programme that balances concepts with hands-on practice.",
+          "project_note": {
+            "text": "Candidates complete practical assignments and develop a final industry-ready project that can be showcased in their portfolio and interviews.",
+            "title": "Build a portfolio-ready final project.",
+            "enabled": true
+          },
+          "stages_title": "Learning Structure",
+          "theory_label": "Theory",
+          "theory_percent": 60,
+          "practical_label": "Practical"
+        },
+        "eligibility": {
+          "items": [
+            {
+              "icon": "pin",
+              "text": "Must be a resident of Maharashtra.",
+              "chips": [],
+              "title": "Residence",
+              "enabled": true
+            },
+            {
+              "icon": "users",
+              "text": "Must belong to one of the following communities:",
+              "chips": [
+                "Maratha",
+                "Maratha-Kunbi",
+                "Kunbi-Maratha",
+                "Kunbi"
+              ],
+              "title": "Community",
+              "enabled": true
+            },
+            {
+              "icon": "calendar",
+              "text": "Age must be between 18 and 35 years.",
+              "chips": [],
+              "title": "Age",
+              "enabled": true
+            },
+            {
+              "icon": "wallet",
+              "text": "Annual family income must be below ₹8,00,000.",
+              "chips": [],
+              "title": "Annual Family Income",
+              "enabled": true
+            },
+            {
+              "icon": "ban",
+              "text": "Must not have previously availed benefits under any other Central or State Government Skill Development Training Scheme.",
+              "chips": [],
+              "title": "No Previous Scheme Benefit",
+              "enabled": true
+            },
+            {
+              "icon": "cap",
+              "text": "Must fulfil the educational qualification criteria prescribed for the selected course.",
+              "chips": [],
+              "title": "Educational Qualification",
+              "enabled": true
+            }
+          ],
+          "title": "Who Can Apply?",
+          "enabled": true,
+          "eyebrow": "Eligibility Criteria",
+          "summary": {
+            "note": "All applications are subject to document verification and approval by the authorised programme authorities.",
+            "rows": [
+              {
+                "label": "Residence",
+                "value": "Maharashtra"
+              },
+              {
+                "label": "Employment status",
+                "value": "Unemployed"
+              },
+              {
+                "label": "Age",
+                "value": "18 – 35 years"
+              },
+              {
+                "label": "Annual family income",
+                "value": "Below ₹8,00,000"
+              },
+              {
+                "label": "Communities",
+                "value": "Maratha, Maratha-Kunbi, Kunbi-Maratha, Kunbi"
+              }
+            ],
+            "title": "Eligibility at a Glance",
+            "kicker": "Quick Reference",
+            "enabled": true,
+            "primary": {
+              "url": "",
+              "label": "Register Now",
+              "action": "register",
+              "enabled": true,
+              "section": "home"
+            },
+            "secondary": {
+              "url": "",
+              "label": "Login",
+              "action": "login",
+              "enabled": true,
+              "section": "home"
+            }
+          },
+          "subtitle": "Candidates must fulfil all applicable conditions:",
+          "fine_print": "Submitting an application does not by itself confirm eligibility. Eligibility is confirmed only after verification of the submitted documents."
+        }
+      }
+    }
+  ],
+  "cms_courses": [
+    {
+      "id": "e5007e8a-32d7-4354-b2dd-2dee43c6f032",
+      "title": "Certification Course in Artificial Intelligence & Machine Learning",
+      "short_title": "Artificial Intelligence & Machine Learning",
+      "description": "Learn AI fundamentals, machine learning concepts & practical applications.",
+      "icon": "cpu",
+      "tags": [
+        "AI & Machine Learning"
+      ],
+      "registration_open": true,
+      "display_order": 10,
+      "is_active": true
+    },
+    {
+      "id": "93f9c714-b005-43fb-a72b-f15f7e0639de",
+      "title": "Certification Course in Artificial Intelligence & Data Science",
+      "short_title": "AI & Data Science",
+      "description": "Develop skills in Python, data science, statistical analysis, machine learning and AI-based problem solving.",
+      "icon": "trend",
+      "tags": [
+        "Python",
+        "Data Science",
+        "Statistics",
+        "Machine Learning",
+        "AI"
+      ],
+      "registration_open": true,
+      "display_order": 20,
+      "is_active": true
+    },
+    {
+      "id": "38545c90-9c12-430b-99bb-04aae684725a",
+      "title": "Certification Course in Full Stack Development (Python)",
+      "short_title": "Full Stack Python",
+      "description": "Learn frontend development, Python programming, backend development, database management and full-stack application development.",
+      "icon": "code",
+      "tags": [
+        "Frontend",
+        "Python",
+        "Backend",
+        "Database"
+      ],
+      "registration_open": true,
+      "display_order": 30,
+      "is_active": true
+    },
+    {
+      "id": "85a35594-c799-4172-8451-4e6514e3e96c",
+      "title": "Certification Course in Full Stack Development (Java)",
+      "short_title": "Full Stack Java",
+      "description": "Learn Java programming, backend development, database integration, web technologies and enterprise application development.",
+      "icon": "coffee",
+      "tags": [
+        "Java",
+        "Backend",
+        "Database",
+        "Web Technologies"
+      ],
+      "registration_open": true,
+      "display_order": 40,
+      "is_active": true
+    },
+    {
+      "id": "151ce36b-1a95-424d-9812-bd7a5c0d9745",
+      "title": "Certification Course in Full Stack Development (.NET)",
+      "short_title": "Full Stack .NET",
+      "description": "Learn C# programming, ASP.NET development, database integration, web technologies and full-stack application development.",
+      "icon": "server",
+      "tags": [
+        "C#",
+        "ASP.NET",
+        "Database",
+        "Web Technologies"
+      ],
+      "registration_open": true,
+      "display_order": 50,
+      "is_active": false
+    },
+    {
+      "id": "c11b1c4c-6470-4868-a9bd-5811458257eb",
+      "title": "Certification Course in Full Stack Development (MERN)",
+      "short_title": "Full Stack MERN",
+      "description": "Learn MongoDB, Express.js, React.js and Node.js to develop modern full-stack web applications.",
+      "icon": "layers",
+      "tags": [
+        "MongoDB",
+        "Express.js",
+        "React.js",
+        "Node.js"
+      ],
+      "registration_open": true,
+      "display_order": 60,
+      "is_active": true
+    },
+    {
+      "id": "1c61ffc3-e076-47cb-b3c0-744907a3001e",
+      "title": "Certification Course in Software Testing (Manual + Automation)",
+      "short_title": "Software Testing",
+      "description": "Learn software testing fundamentals, manual testing, test case design, defect management and test automation.",
+      "icon": "clipboard",
+      "tags": [
+        "Manual Testing",
+        "Test Cases",
+        "Automation",
+        "Defect Tracking"
+      ],
+      "registration_open": true,
+      "display_order": 70,
+      "is_active": false
+    },
+    {
+      "id": "02583274-9e15-4f2f-baf8-2409cf3dce97",
+      "title": "Certification Course in Cyber Security",
+      "short_title": "Cyber Security",
+      "description": "Learn cyber security fundamentals, network security, threat analysis, vulnerability assessment and security best practices.",
+      "icon": "shield",
+      "tags": [
+        "Network Security",
+        "Threat Analysis",
+        "Vulnerability Assessment",
+        "Security Practices"
+      ],
+      "registration_open": true,
+      "display_order": 80,
+      "is_active": false
+    }
+  ],
+  "cms_faqs": [
+    {
+      "id": "30589c50-2704-44a4-bd79-d766598aabc1",
+      "question": "Is the programme completely free?",
+      "answer": "Yes. Training is 100% free for candidates who meet the prescribed eligibility criteria and are approved.",
+      "answer_kind": "TEXT",
+      "display_order": 10,
+      "is_active": true
+    },
+    {
+      "id": "b388aae2-7a55-4635-8bd8-8e61d4edc7f6",
+      "question": "Who can apply?",
+      "answer": "Eligible unemployed Maharashtra residents belonging to the specified Maratha and Kunbi communities, meeting the other prescribed conditions.",
+      "answer_kind": "TEXT",
+      "display_order": 20,
+      "is_active": true
+    },
+    {
+      "id": "d550c86c-e18a-48ab-87f4-c792f1e8b3e4",
+      "question": "What is the duration?",
+      "answer": "The programme duration is three months.",
+      "answer_kind": "TEXT",
+      "display_order": 30,
+      "is_active": true
+    },
+    {
+      "id": "2b3e417e-8ddd-4e77-a35b-66ae6a7dfdee",
+      "question": "What is the minimum attendance requirement?",
+      "answer": "Candidates must maintain at least 90% attendance.",
+      "answer_kind": "TEXT",
+      "display_order": 40,
+      "is_active": true
+    },
+    {
+      "id": "93d439ba-5142-4890-b98e-89c9c71ec2c0",
+      "question": "Which courses are available?",
+      "answer": "Training is available in the following technologies:",
+      "answer_kind": "COURSES",
+      "display_order": 50,
+      "is_active": true
+    },
+    {
+      "id": "ed4f30df-66f8-41bd-b188-d81c9e3c64e7",
+      "question": "Is placement guaranteed?",
+      "answer": "No. Placement assistance is provided after successful completion, subject to programme guidelines.",
+      "answer_kind": "TEXT",
+      "display_order": 60,
+      "is_active": true
+    },
+    {
+      "id": "cb19b728-82c1-4963-a140-efdcdc1e6929",
+      "question": "What is the annual family income limit?",
+      "answer": "Annual family income must be below ₹8 lakh.",
+      "answer_kind": "TEXT",
+      "display_order": 70,
+      "is_active": true
+    },
+    {
+      "id": "4536211e-d082-4995-bb03-491650942f86",
+      "question": "What is the age limit?",
+      "answer": "18 to 35 years.",
+      "answer_kind": "TEXT",
+      "display_order": 80,
+      "is_active": true
+    },
+    {
+      "id": "ce711a1b-73f1-497f-b98d-48ea51b5eaf1",
+      "question": "Which documents are required?",
+      "answer": "The complete document checklist is provided in the Documents Required section above.",
+      "answer_kind": "TEXT",
+      "display_order": 90,
+      "is_active": true
+    },
+    {
+      "id": "cdb4949a-44bd-4817-bc66-319a4fdf2f59",
+      "question": "Where can I register?",
+      "answer": "Register on the official portal: {register_url}",
+      "answer_kind": "TEXT",
+      "display_order": 100,
+      "is_active": true
+    },
+    {
+      "id": "9f0bcadb-7663-4441-834d-ccc606978443",
+      "question": "How can I access my account?",
+      "answer": "Log in to your account at: {login_url}",
+      "answer_kind": "TEXT",
+      "display_order": 110,
+      "is_active": true
+    },
+    {
+      "id": "2c735da8-4530-4bce-aa71-171f9544ae2a",
+      "question": "Can I apply if I have already benefited from another government skill development scheme?",
+      "answer": "Candidates who have previously availed benefits under another Central or State Government Skill Development Training Scheme are not eligible under the stated criteria.",
+      "answer_kind": "TEXT",
+      "display_order": 120,
+      "is_active": true
+    }
+  ]
+}

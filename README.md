@@ -15,6 +15,31 @@ Node.js 20+, TypeScript, Express, PostgreSQL 14+. Plan and analysis: [docs/IMPLE
 4. `npm run db:migrate` and `npm run db:seed` (tables; then states, districts, dropdowns, documents, form fields).
 5. `npm run dev` starts the API on port 5101. Documentation: <http://localhost:5101/api/docs>.
 
+### Fresh start: a working system in one command
+
+`npm run db:fresh` **empties the database** (every student, form, batch, user, log) and fills it with what the Super Admin
+sets up, ready to use (`src/db/seeds/fresh.ts`, data in `fresh-data.json`):
+
+- **Masters:** states, districts, every list (castes, education, technologies …), documents, form fields, centres SMG-01 and
+  SMG-02, and the technologies of SMG-01.
+- **Settings:** batch size 30, approval chain DO → COEP → Head Office, self-registration closed, help, welcome and support texts.
+- **Roles and permissions:** Super Admin, Centre Auditor, Divisional Officer, COEP, Head Officer.
+- **CMS:** the website's texts, courses and FAQs. Logos and the favicon are uploaded again in CMS.
+- **Users:** `superadmin`, `centre.smg01` (SMG-01), `divisional.officer` (Dhule, Jalgaon, Nashik, Pune), `coep` (Ahilyanagar,
+  Nashik) and `head.officer`, all with the password in `SEED_PASSWORD`. Change their names, emails and passwords under Users.
+
+Registration numbers start again at IPP-000001 and batch codes at IPP-B-0001. Uploaded files in storage are not deleted.
+
+```
+npm run db:migrate
+npm run db:fresh                                    # shows what it would delete; changes nothing
+SEED_PASSWORD='…' npm run db:fresh -- --yes --database <DB_NAME> --delete-students
+```
+
+It refuses without `--yes` and the database's own name; while the database has students it also needs `--delete-students`,
+and with `NODE_ENV=production` also `--production`. It runs in one transaction: if anything fails, nothing changes.
+**Never run it on the live database** unless the live data is meant to go; take a dump first (`pg_dump`).
+
 The portal uses it with `VITE_API_PROXY_TARGET=http://localhost:5101` in the portal's `.env`.
 
 `STATIC_OTP=666666` in `.env` fixes the OTP on a developer's own machine: no SMS is sent. It works only with `NODE_ENV=development` and
@@ -27,6 +52,7 @@ The portal uses it with `VITE_API_PROXY_TARGET=http://localhost:5101` in the por
 | `npm run dev` / `npm run build` / `npm start`              | develop / compile to `dist` / run the compiled server              |
 | `npm run typecheck` · `npm run lint` · `npm test`          | checks; the tests run on the database of `.env.test`               |
 | `npm run db:status` · `db:migrate` · `db:seed`             | database (`db:migrate:prod`, `db:seed:prod` run the compiled ones) |
+| `npm run db:fresh` (`db:fresh:prod`)                       | empty the database and fill the Super Admin's setup (above)        |
 | `PANEL_PASSWORD=… npm run panel:admin -- <email> "<name>"` | make a panel ADMIN, or give one a new password                     |
 | `npm run import:legacy -- --dry-run` / `-- --yes`          | copy the earlier system's data into an empty database (below)      |
 
