@@ -325,8 +325,9 @@ export const CHAIN_EMPTY = 'At least one officer level must stay on: the last le
 /*
  * Switches officers' levels on or off (Super Admin); at least one stays on. The forms waiting at a level that is switched off
  * move on to the next level that is on, in the same transaction (MOVE in the history), so no form waits at a level nobody
- * decides. Where none is after it, the last level before it gave its final approval: they are final approved at once and the
- * centre is told. Head Office on again takes back the forms left with the Super Admin. A level switched on again takes no form
+ * decides. Where none is after it, the ones an officer's approval brought there are final approved at once (the last level
+ * before it that is on approved them) and the centre is told; the others (moved there past a level that was off, or sent back
+ * to it) go to that level to decide, so no form is final approved without an officer's approval. Head Office on again takes back the forms left with the Super Admin. A level switched on again takes no form
  * back: the forms already past it stay where they are.
  */
 export async function setChain(req: Request, user: PanelUser, change: Partial<Chain>) {
@@ -349,25 +350,36 @@ export async function setChain(req: Request, user: PanelUser, change: Partial<Ch
       /* Forms left with the Super Admin: to the Head Office once it is on again; else still the Super Admin's to decide. */
       if (from === 'ADMIN' && !after.headOffice) continue;
       const to = from === 'ADMIN' ? 'HEAD_OFFICE' : dbStage(approveTo(from, after));
-      const waiting = await rows<{ id: string }>(
-        `SELECT id FROM applications WHERE approval_stage = $1 AND batch_id IS NOT NULL AND deleted_at IS NULL ORDER BY id FOR UPDATE`,
+      /* approved = an officer's approval brought it to this stage (its latest step). */
+      const waiting = await rows<{ id: string; approved: boolean }>(
+        `SELECT p.id, coalesce((SELECT e.action = 'APPROVE' AND e.from_stage IN ('DIVISION', 'COEP', 'HEAD_OFFICE', 'ADMIN')
+                                FROM approval_events e WHERE e.application_id = p.id ORDER BY e.seq DESC LIMIT 1), false) AS approved
+           FROM applications p WHERE p.approval_stage = $1 AND p.batch_id IS NOT NULL AND p.deleted_at IS NULL ORDER BY p.id FOR UPDATE OF p`,
         [from],
         db,
       );
       if (!waiting.length) continue;
-      const ids = waiting.map((w) => w.id);
-      await db.query(`UPDATE applications SET approval_stage = $2, stage_updated_at = now() WHERE id = ANY($1::uuid[])`, [ids, to]);
-      await db.query(
-        `INSERT INTO approval_events (application_id, action, from_stage, to_stage, actor_kind, panel_user_id, actor_name, actor_role)
-         SELECT t.id, 'MOVE', $2, $3, 'PANEL', $4, $5, 'Super Admin' FROM unnest($1::uuid[]) WITH ORDINALITY AS t (id, n) ORDER BY t.n`,
-        [ids, from, to, user.id, user.name],
-      );
-      /* Final approved: by the last level before it that is on, which approved them. */
-      if (to === 'APPROVED') {
-        const by = from === 'ADMIN' ? null : previousStage(from, after);
-        await notifyFinalApproved(db, ids, by === 'DIVISION' ? 'Divisional Officer' : by === 'COEP' ? 'COEP' : 'Super Admin');
+      const by = from === 'ADMIN' ? null : previousStage(from, after);
+      const groups =
+        to === 'APPROVED' && by
+          ? [
+              { to: 'APPROVED', ids: waiting.filter((w) => w.approved).map((w) => w.id) },
+              { to: by, ids: waiting.filter((w) => !w.approved).map((w) => w.id) },
+            ]
+          : [{ to, ids: waiting.map((w) => w.id) }];
+      for (const g of groups) {
+        if (!g.ids.length) continue;
+        await db.query(`UPDATE applications SET approval_stage = $2, stage_updated_at = now() WHERE id = ANY($1::uuid[])`, [g.ids, g.to]);
+        await db.query(
+          `INSERT INTO approval_events (application_id, action, from_stage, to_stage, actor_kind, panel_user_id, actor_name, actor_role)
+           SELECT t.id, 'MOVE', $2, $3, 'PANEL', $4, $5, 'Super Admin' FROM unnest($1::uuid[]) WITH ORDINALITY AS t (id, n) ORDER BY t.n`,
+          [g.ids, from, g.to, user.id, user.name],
+        );
+        /* Final approved: by the last level before it that is on, which approved them. */
+        if (g.to === 'APPROVED')
+          await notifyFinalApproved(db, g.ids, by === 'DIVISION' ? 'Divisional Officer' : by === 'COEP' ? 'COEP' : 'Super Admin');
+        n += g.ids.length;
       }
-      n += ids.length;
     }
     await audit.inTx(db, req, {
       action: 'officer.chain',

@@ -246,6 +246,17 @@ describe('what the centre sees as final approved', () => {
     });
   });
 
+  it('a form no officer approved is never final approved by a switch: it goes to the new final level to decide', async () => {
+    const id = await inBatch();
+    /* Moved to COEP past the Divisional Officer (off), then COEP and Head Office off with the Divisional Officer on again. */
+    await put(`${BASE}/chain`, admin.token, { division: false });
+    expect(await stageOf(id)).toBe('COEP');
+    await put(`${BASE}/chain`, admin.token, { division: true, coep: false, headOffice: false });
+    expect(await stageOf(id)).toBe('DIVISION');
+    expect(await centreSees()).toEqual(nothingFinal);
+    expect((await post(`${BASE}/applications/${id}/approve`, divisionOfficer.token, {})).body.data.stage).toBe('APPROVED');
+  });
+
   it('a level switched off before the last moves its forms on, not to the final approval', async () => {
     const id = await inBatch();
     await post(`${BASE}/applications/${id}/approve`, divisionOfficer.token, {});
