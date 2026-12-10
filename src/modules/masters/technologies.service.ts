@@ -58,7 +58,6 @@ const lockCentre = async (db: Db, centreId: string) => {
 
 /* A centre never has two technologies of the same name (any capitals); two centres may (each its own technology). */
 const sameNameText = (centre: string, name: string) => `${centre} already has a technology named "${name}".`;
-const SUPER_DOES_NOT_ADD = "Technologies are added by the centres' own logins.";
 
 export const technologiesService = {
   /* The user's centres, A to Z, and the technologies they may give them (null = every one). */
@@ -108,13 +107,12 @@ export const technologiesService = {
   /*
    * Adds a technology to a centre: always a new one of the Technology master (the next code, T13, …) that is the centre's own,
    * also when another centre has one of that name. Refused when this centre already has one of that name (any capitals, also
-   * one switched off). The route checked the centre is the user's, and that the user is not the Super Admin.
+   * one switched off). The route checked the centre is the user's (the Super Admin: any centre, chosen first).
    */
-  add(who: By, centreId: string, body: NewCentreTechnologyBody, superAdmin = false) {
+  add(who: By, centreId: string, body: NewCentreTechnologyBody) {
     return orConflict({ uq_program_options_code: sameNameText('This centre', body.name_en) }, () =>
       transaction(async (db) => {
         await lockCentre(db, centreId);
-        if (superAdmin) throw AppError.forbidden(SUPER_DOES_NOT_ADD);
         await lockTechnologies(db);
         const same = await one<{ name_en: string; centre: string }>(
           `SELECT o.name_en, c.name AS centre FROM centre_technologies t

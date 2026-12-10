@@ -213,17 +213,22 @@ describe('POST /manage/technologies/centres/:centreId/technologies', () => {
     expect(issues(await add(pune, {}, atPune))).toEqual({ 'body.name_en': 'Name is required' });
   });
 
-  it("only a centre's own login adds, to its own centres; never the Super Admin, nor from the master list on its own", async () => {
+  it("a centre's login adds to its own centres, the Super Admin to the centre chosen; never to the master list on its own", async () => {
     const auditor = await loginOf(nashik);
     expect((await add(nashik, { name_en: 'Robotics' }, auditor)).status).toBe(201);
     refused(await add(pune, { name_en: 'Robotics' }, auditor), 404, 'Centre not found');
     const viewer = await makePanelUser({ permissions: ['technologies.view'] }, { centres: [nashik] });
     expect((await add(nashik, { name_en: 'IoT' }, viewer)).status).toBe(403);
-    refused(await add(pune, { name_en: 'IoT' }, admin), 403, "Technologies are added by the centres' own logins.");
+    /* The Super Admin: to the centre chosen, a new one of its own; the same name twice in that centre is refused. */
+    const byAdmin = await add(pune, { name_en: 'Robotics' }, admin);
+    expect(byAdmin.status).toBe(201);
+    expect(byAdmin.body.data.centre.codes).toContain(byAdmin.body.data.code);
+    refused(await add(pune, { name_en: 'ROBOTICS' }, admin), 409, 'Pune Centre already has a technology named "Robotics".');
+    refused(await add(NOBODY, { name_en: 'IoT' }, admin), 404, 'Centre not found');
     refused(
       await post(admin, '/masters/TECHNOLOGY', { name_en: 'IoT' }),
       409,
-      "A technology is added by its centre's login: Masters → Technologies, Add technology.",
+      'A technology is added to a centre: Masters → Technologies, Add technology, choose the centre first.',
     );
   });
 });

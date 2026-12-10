@@ -21,7 +21,7 @@ import type { NewOptionBody, OptionListQuery, UpdateOptionBody } from './options
  * off or deleted is no longer offered; forms that hold it still show its name. A rename never changes what a form stores.
  */
 const FIXED_LIST = 'This list is fixed: its entries can be renamed and switched on or off, not added or deleted.';
-const TECHNOLOGY_OF_A_CENTRE = "A technology is added by its centre's login: Masters → Technologies, Add technology.";
+const TECHNOLOGY_OF_A_CENTRE = 'A technology is added to a centre: Masters → Technologies, Add technology, choose the centre first.';
 const duplicateText = (name: string) => `"${name}" is already in this list.`;
 const duplicate = (name: string) => AppError.conflict(duplicateText(name));
 const duplicates = (name: string) => ({

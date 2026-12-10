@@ -59,8 +59,7 @@ technologiesApi.post(
     status: 201,
   },
   async (c) => {
-    /* A centre's own login adds its technologies; the Super Admin sees, ticks and renames them, and switches them off. */
-    const superAdmin = panelOf(c.res).isSuper;
-    created(c.res, await technologiesService.add(by(c), c.params.centreId, c.body, superAdmin), 'Added');
+    /* A centre's login adds to its own centres; the Super Admin to the centre they chose. */
+    created(c.res, await technologiesService.add(by(c), c.params.centreId, c.body), 'Added');
   },
 );

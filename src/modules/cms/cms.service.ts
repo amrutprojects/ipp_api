@@ -7,6 +7,7 @@ import { orConflict, record, type By } from '../masters/common.service';
 import type { NewCourseBody, NewFaqBody, UpdateCourseBody, UpdateFaqBody } from './cms.schemas';
 import { readContent, type LandingContent } from './content';
 import { DEFAULT_CONTENT } from './defaults';
+import { logoMetas, logoPath, shownLogo } from './headers';
 import type { LogoImage } from './logo';
 
 /*
@@ -131,7 +132,7 @@ export const cmsService = {
         `SELECT id, question, answer, answer_kind FROM cms_faqs
          WHERE is_active AND deleted_at IS NULL ORDER BY display_order, id`,
       ),
-      logoMeta(),
+      logoMetas(),
     ]);
     const content = readContent(page?.value);
     const links = pageLinks(content.links);
@@ -141,7 +142,9 @@ export const cmsService = {
       faqs: faqs
         .filter((f) => registrationOpen || !/\{(register|login)_url\}/.test(f.answer))
         .map((f) => ({ ...f, answer: answerWithLinks(f.answer, links) })),
-      logo: logo ? { path: LOGO_PATH, version: logo.version } : null,
+      logo: logo.website_left ? { path: LOGO_PATH, version: logo.website_left.version } : null,
+      /* The logo on the right of the title (Manage → CMS → Headers). */
+      logo_right: shownLogo('website_right', logo.website_right),
       updated_at: page?.updated_at ?? null,
     };
   },
@@ -157,12 +160,14 @@ export const cmsService = {
   async landing(db?: Db) {
     const page = await pageRow(db);
     const logo = await logoMeta(db);
+    const right = (await logoMetas(db)).website_right;
     return {
       content: readContent(page?.value),
       defaults: DEFAULT_CONTENT,
       /* What an empty registration or login page leads to on this server. */
       portal_links: env.portalLinks,
       logo: logo ? { ...logo, path: LOGO_PATH } : null,
+      logo_right: right ? { ...right, path: logoPath('website_right') } : null,
       updated_at: page?.updated_at ?? null,
       updated_by: page?.updated_by ?? null,
     };

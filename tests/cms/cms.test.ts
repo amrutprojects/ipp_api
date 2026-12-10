@@ -7,6 +7,7 @@ import { pool } from '../../src/db/pool';
 import { NOT_ALLOWED } from '../../src/http/auth';
 import { cmsApis } from '../../src/modules/cms';
 import { DEFAULT_CONTENT } from '../../src/modules/cms/defaults';
+import { APP_HEADER_DEFAULTS } from '../../src/modules/cms/headers';
 import { closeDatabase, resetDatabase } from '../helpers/db';
 import { FILES, makeAccount, makePanelUser, request, type TestPanelUser, type TestStudent } from '../helpers/factory';
 import { audits, del, get, issues, NOBODY, patch, post, put, refused } from '../masters/helpers';
@@ -27,7 +28,14 @@ const ENDPOINTS = [
   ['post', '/manage/cms/faqs', 'admin', 'cms.edit'],
   ['patch', '/manage/cms/faqs/:id', 'admin', 'cms.edit'],
   ['delete', '/manage/cms/faqs/:id', 'admin', 'cms.edit'],
+  ['get', '/cms/logos/:slot', 'public', null],
+  ['get', '/app-header', 'public', null],
+  ['get', '/manage/cms/app-header', 'panel', 'cms.view'],
+  ['put', '/manage/cms/app-header', 'admin', 'cms.edit'],
+  ['put', '/manage/cms/logos/:slot', 'admin', 'cms.edit'],
+  ['delete', '/manage/cms/logos/:slot', 'admin', 'cms.edit'],
 ] as const;
+const at = (path: string) => path.replace(':id', NOBODY).replace(':slot', 'app_right');
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const SVG = Buffer.from(
@@ -77,14 +85,14 @@ describe('who may call what', () => {
     '%s %s is refused without a panel session',
     async (method, path) => {
       for (const token of [undefined, student.token, 'not-a-token']) {
-        const res = await request(method, path.replace(':id', NOBODY), token);
+        const res = await request(method, at(path), token);
         expect(res.status).toBe(401);
       }
     },
   );
 
   it.each(ENDPOINTS.filter(([, , auth]) => auth === 'admin'))('%s %s is refused to a VIEWER', async (method, path) => {
-    const res = await request(method, path.replace(':id', NOBODY), viewer.token).send({ title: 'X' });
+    const res = await request(method, at(path), viewer.token).send({ title: 'X' });
     expect(res.status).toBe(403);
     expect(res.body.message).toBe(NOT_ALLOWED);
     expect(await audits('%')).toEqual([]);
@@ -102,7 +110,15 @@ describe('the public landing page', () => {
     expect(res.status).toBe(200);
     expect(res.headers['access-control-allow-origin']).toBe('*');
     expect(res.headers['cache-control']).toBe('public, max-age=60');
-    expect(res.body.data).toEqual({ content: shown(DEFAULT_CONTENT), courses: [], faqs: [], logo: null, updated_at: null, registration_open: true });
+    expect(res.body.data).toEqual({
+      content: shown(DEFAULT_CONTENT),
+      courses: [],
+      faqs: [],
+      logo: null,
+      logo_right: null,
+      updated_at: null,
+      registration_open: true,
+    });
   });
 
   it('shows only the active courses and FAQs, in order', async () => {
@@ -347,5 +363,83 @@ describe('the logo', () => {
     expect(issues(await upload(big, 'logo.png'))).toEqual({ logo: 'The logo must be at most 1 MB' });
     expect(issues(await request('put', '/manage/cms/landing/logo', admin.token))).toEqual({ logo: 'Choose an image' });
     expect((await landing()).body.data.logo).toBeNull();
+  });
+});
+
+describe('the headers: the signed-in header and the logos on each side of a title', () => {
+  const upload = (slot: string, file: Buffer = FILES.png, name = 'logo.png', by: TestPanelUser = admin) =>
+    request('put', `/manage/cms/logos/${slot}`, by.token).attach('logo', file, name);
+  const header = () => request('get', '/app-header');
+
+  it('starts from the built-in texts and the built-in logo, for anyone', async () => {
+    const res = await header();
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ ...APP_HEADER_DEFAULTS, logos: { left: null, right: null } });
+    const manage = await get(viewer, '/cms/app-header');
+    expect(manage.body.data).toMatchObject({ ...APP_HEADER_DEFAULTS, defaults: APP_HEADER_DEFAULTS, updated_at: null });
+  });
+
+  it('saves the title and the lines under it; the title is required, nothing else is taken', async () => {
+    const body = { title: '  IPP Portal ', byline_en: 'by Sarthi', byline_mr: '' };
+    const res = await put(admin, '/cms/app-header', body);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ title: 'IPP Portal', byline_en: 'by Sarthi', byline_mr: '', updated_by: admin.name });
+    expect((await header()).body.data).toMatchObject({ title: 'IPP Portal', byline_en: 'by Sarthi', byline_mr: '' });
+    expect((await audits('edp.cms.app_header.%')).map((a) => a.action)).toEqual(['edp.cms.app_header.update']);
+
+    expect(issues(await put(admin, '/cms/app-header', { ...body, title: '  ' }))).toEqual({ 'body.title': 'Title is required' });
+    expect(issues(await put(admin, '/cms/app-header', { ...body, title: 'x'.repeat(81) }))).toEqual({
+      'body.title': 'Title must be at most 80 characters',
+    });
+    expect((await put(admin, '/cms/app-header', { ...body, logo: 'x' })).status).toBe(422);
+    expect((await header()).body.data.title).toBe('IPP Portal');
+  });
+
+  it('a logo on each side of the signed-in title and on the right of the website title, each served and removed on its own', async () => {
+    const left = await upload('app_left');
+    expect(left.status).toBe(200);
+    expect(left.body.data).toMatchObject({ mime_type: 'image/png', path: '/cms/logos/app_left' });
+    const right = await upload('app_right', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), 'r.svg');
+    expect(right.body.data).toMatchObject({ mime_type: 'image/svg+xml', path: '/cms/logos/app_right' });
+    const site = await upload('website_right');
+    expect(site.status).toBe(200);
+
+    expect((await header()).body.data.logos).toEqual({
+      left: { path: '/cms/logos/app_left', version: left.body.data.version },
+      right: { path: '/cms/logos/app_right', version: right.body.data.version },
+    });
+    /* The website: its left logo stays the landing page's logo (none yet), the right one is new. */
+    expect((await landing()).body.data).toMatchObject({ logo: null, logo_right: { path: '/cms/logos/website_right', version: site.body.data.version } });
+    expect((await get(viewer, '/cms/landing')).body.data.logo_right).toMatchObject({ path: '/cms/logos/website_right' });
+
+    const image = await request('get', '/cms/logos/app_right');
+    expect(image.status).toBe(200);
+    expect(image.headers['content-type']).toBe('image/svg+xml');
+    expect(image.headers['content-security-policy']).toContain('sandbox');
+
+    /* The website's left logo is the landing page's one logo of before. */
+    await request('put', '/manage/cms/landing/logo', admin.token).attach('logo', FILES.png, 'logo.png');
+    expect((await request('get', '/cms/logos/website_left')).status).toBe(200);
+
+    expect((await del(admin, '/cms/logos/app_right')).status).toBe(200);
+    expect((await header()).body.data.logos.right).toBeNull();
+    expect((await request('get', '/cms/logos/app_right')).status).toBe(404);
+    expect((await del(admin, '/cms/logos/app_right')).status).toBe(404);
+    expect((await header()).body.data.logos.left).not.toBeNull();
+    expect((await audits('edp.cms.logo.%')).map((a) => [a.action, (a.details as { slot?: string } | null)?.slot ?? null])).toEqual([
+      ['edp.cms.logo.update', 'app_left'],
+      ['edp.cms.logo.update', 'app_right'],
+      ['edp.cms.logo.update', 'website_right'],
+      ['edp.cms.logo.update', null],
+      ['edp.cms.logo.delete', 'app_right'],
+    ]);
+  });
+
+  it('refuses an unknown logo, a file that is not an image, and a viewer', async () => {
+    expect((await upload('footer')).status).toBe(404);
+    expect((await request('get', '/cms/logos/footer')).status).toBe(404);
+    expect(issues(await upload('app_left', FILES.pdf, 'logo.pdf'))).toEqual({ logo: 'The logo must be a PNG, JPG, WebP or SVG image' });
+    expect((await upload('app_left', FILES.png, 'logo.png', viewer)).status).toBe(403);
+    expect((await header()).body.data.logos.left).toBeNull();
   });
 });
