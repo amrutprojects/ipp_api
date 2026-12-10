@@ -28,6 +28,7 @@ const VIEWER_PERMISSIONS = [
   'documents.view',
   'batches.export',
   'batches.view',
+  'final_approved.view',
   'followups.view',
   'link.view',
   'masters.view',
