@@ -1,4 +1,5 @@
 import type { Response } from 'express';
+import { registrationOpen } from '../../program/registration';
 import { Api } from '../../http/api';
 import { AppError } from '../../http/errors';
 import { created, ok } from '../../http/respond';
@@ -30,7 +31,8 @@ landingApi.get(
   async ({ res }) => {
     anyOrigin(res);
     res.setHeader('Cache-Control', 'public, max-age=60');
-    ok(res, await cmsService.publicPage());
+    /* registration_open: false = students register at their centre, and the page shows no "Register" button. */
+    ok(res, { ...(await cmsService.publicPage()), registration_open: await registrationOpen() });
   },
 );
 

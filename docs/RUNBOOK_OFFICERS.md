@@ -38,7 +38,12 @@ including the decisions officers made in Sarthi.
 1. Deploy `ipp_api` from branch `feature/officer-approvals`.
 2. Set `SARTHI_LINK_ENABLED=false` in the API's environment. While it is `true`, IPP refuses officer decisions with
    409 `DECIDED_IN_SARTHI`, because Sarthi still owns them.
-3. Run `npm run db:migrate`. It should report `0018_officer_approvals.sql` and `0019_centre_registration.sql`.
+3. Run `npm run db:migrate`. On a database without the Super Admin release it reports `0017_roles_and_centres.sql` to
+   `0020_registration_at_centre.sql`; with it, `0018` to `0020`. 0020 switches student self-registration off: students
+   register at their centre, and the landing page and portal show no "Register" button.
+   - Without the Super Admin release, also assign the students to their centre now
+     (`npm run centres:assign:prod -- --centre SMG-01`: docs/RUNBOOK_CENTRE_ASSIGNMENT.md). On the 9 Dec dump this gave
+     539 students SMG-01 (1 stays at Scope) and set the centre on 526 forms.
 4. Deploy `ipp_front` from branch `feature/officer-approvals`, at the same time as the API.
 
 ## Bring the officers over
@@ -66,6 +71,25 @@ Choose one of the two options.
 **B. By hand.** Manage → Users → Add user: pick the role and, for a Divisional Officer, the districts.
 
 Then, as Super Admin, open **Approvals → Officers**. "Districts without an officer" should be empty.
+
+## After go-live (Super Admin)
+
+1. **Centre login.** The live database has neither a centre role nor a centre user (its only panel user becomes Super
+   Admin). Only a centre login fills in students' forms and receives the "approved" notifications of its batches.
+   - Manage → Roles → Add role, e.g. "Centre Auditor", with at least: `dashboard.view`, `students.view`,
+     `students.create` (New student), `students.edit`, `documents.view`, `documents.verify`, `approval.approve`,
+     `approval.return`, `batches.view` (also the notifications), `batches.create`.
+   - Manage → Users → Add user with that role and centre SMG-01.
+2. **Landing texts.** Manage → CMS: the saved texts still speak of registering online. Change them to registering at the
+   centre:
+   - the hero and "portal" texts ("Registration, document upload and application tracking are handled through the
+     official candidate portal", "Register, upload your documents and track your application on the official portal");
+   - the "Online Registration" feature ("Candidates register through the official portal");
+   - the call to action "Start your registration and upload your documents on the official portal";
+   - the documents section ("You will upload them through the official registration portal");
+   - the FAQ "Where can I register?", whose answer is "Register on the official portal: {register_url}".
+
+   The "Register Now" buttons need no change: they are hidden while self-registration is off.
 
 ## Check (as each role)
 

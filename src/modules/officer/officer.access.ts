@@ -89,7 +89,7 @@ const rankOf = (column: string) =>
 export const FORMS = `(
   SELECT p.id, p.registration_code AS "registrationId", p.registration_number AS "registrationNumber",
          s.full_name AS "name", s.mobile, s.email,
-         coalesce(oc.name_en, nullif(p.data ->> 'caste_id', '')) AS "category", ce.name AS "centre",
+         coalesce(oc.name_mr, oc.name_en, nullif(p.data ->> 'caste_id', '')) AS "category", ce.name AS "centre",
          coalesce(ot.name_en, nullif(p.data ->> 'technology', '')) AS "technology",
          ${stageName('p.approval_stage')} AS "stage", p.approval_stage AS "dbStage",
          coalesce(p.stage_updated_at, p.updated_at) AS "stageUpdatedAt", p.batch_id AS "batchId",

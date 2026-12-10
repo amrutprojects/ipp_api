@@ -166,7 +166,7 @@ export const officerRepository = {
     const canDecide = canDecideSql(access, p);
     const items = await query<ApplicationListRow>(
       `SELECT ${ROW}, ${canDecide} AS "canDecide" ${condition}
-        ORDER BY ${APPLICATION_SORT[q.sortBy]} ${q.sortOrder}, a.id ${q.sortOrder}
+        ORDER BY ${APPLICATION_SORT[q.sortBy]} ${q.sortOrder}, a."registrationId" ${q.sortOrder}, a.id ${q.sortOrder}
         LIMIT ${p.add(q.limit)} OFFSET ${p.add((q.page - 1) * q.limit)}`,
       p.values,
     );

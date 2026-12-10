@@ -102,7 +102,7 @@ describe('the public landing page', () => {
     expect(res.status).toBe(200);
     expect(res.headers['access-control-allow-origin']).toBe('*');
     expect(res.headers['cache-control']).toBe('public, max-age=60');
-    expect(res.body.data).toEqual({ content: shown(DEFAULT_CONTENT), courses: [], faqs: [], logo: null, updated_at: null });
+    expect(res.body.data).toEqual({ content: shown(DEFAULT_CONTENT), courses: [], faqs: [], logo: null, updated_at: null, registration_open: true });
   });
 
   it('shows only the active courses and FAQs, in order', async () => {

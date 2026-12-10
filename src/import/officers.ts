@@ -9,7 +9,8 @@ import { pool, transaction } from '../db/pool';
  * Also Sarthi's Head Office switch. Sarthi is only read. Run without --yes it changes nothing and prints what it would do.
  * A user whose e-mail IPP already has is left as it is (reported).
  *
- *   SARTHI_DB_HOST, SARTHI_DB_PORT, SARTHI_DB_USER, SARTHI_DB_PASSWORD, SARTHI_DB_NAME, SARTHI_DB_SSL (true/false)
+ *   SARTHI_DB_HOST, SARTHI_DB_PORT, SARTHI_DB_USER, SARTHI_DB_PASSWORD, SARTHI_DB_NAME, SARTHI_DB_SSL (true/false),
+ *   SARTHI_DB_SCHEMA (optional: a copy of Sarthi loaded into a schema of its own)
  *   npm run officers:import            dry run
  *   npm run officers:import -- --yes   writes
  */
@@ -44,6 +45,8 @@ async function main() {
     password: process.env.SARTHI_DB_PASSWORD ?? '',
     database: env('SARTHI_DB_NAME'),
     ssl: process.env.SARTHI_DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+    /* A copy of Sarthi loaded into a schema of its own (rehearsal on a dump): read from there. */
+    options: /^[a-z_][a-z0-9_]*$/.test(process.env.SARTHI_DB_SCHEMA ?? '') ? `-c search_path=${process.env.SARTHI_DB_SCHEMA}` : undefined,
   });
   await sarthi.connect();
   try {
