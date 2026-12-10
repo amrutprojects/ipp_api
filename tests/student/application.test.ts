@@ -385,6 +385,7 @@ describe('PUT /application/steps/:step, complete = true', () => {
       { field: 'body.region_id', message: 'Course District not found or inactive' },
       { field: 'body.centre_id', message: 'Center Name not found or inactive' },
     ]);
+    await pool.query(`DELETE FROM centre_technologies WHERE centre_id = $1`, [main.centre_id]);
     await pool.query(
       `INSERT INTO centre_technologies SELECT $1, id FROM program_options WHERE kind = 'TECHNOLOGY' AND code IN ('T03', 'T05')`,
       [main.centre_id],
@@ -393,8 +394,11 @@ describe('PUT /application/steps/:step, complete = true', () => {
       { field: 'body.technology', message: 'Technology is not offered at the selected centre' },
     ]);
     expect((await step(token, 2, { ...main, technology: 'T05' })).status).toBe(200);
-    /* A centre without a selection offers every active technology. */
+    /* A centre offers only its own technologies: none at all for a centre without any. */
     expect((await step(token, 2, { ...main, centre_id: await makeCentre() })).status).toBe(200);
+    expect(details(await step(token, 2, { ...main, centre_id: await makeCentre({ technologies: [] }) }))).toEqual([
+      { field: 'body.technology', message: 'Technology is not offered at the selected centre' },
+    ]);
   });
 
   it('checks the score by the grading type, and the date', async () => {

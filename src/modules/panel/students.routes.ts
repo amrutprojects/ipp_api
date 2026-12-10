@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import { finalShownAs } from '../../program/final-view';
 import type { Request } from 'express';
 import { Api } from '../../http/api';
 import { one, transaction } from '../../db/pool';
@@ -25,7 +26,7 @@ api.get(
     summary: "Students of the user's centres per stage, follow-up status and approval (never narrowed by filters)",
     returns: '{ total, counts, stages, follow_ups, approvals }',
   },
-  async ({ res }) => ok(res, await summary(panelOf(res).centres)),
+  async ({ res }) => ok(res, await summary(panelOf(res).centres, await finalShownAs(panelOf(res)))),
 );
 
 api.get(
@@ -36,7 +37,7 @@ api.get(
     summary: "The choices of the student list's filters (centres: the user's)",
     returns: '{ districts, categories, centres, stages }',
   },
-  async ({ res }) => ok(res, await filters(panelOf(res).centres)),
+  async ({ res }) => ok(res, await filters(panelOf(res).centres, await finalShownAs(panelOf(res)))),
 );
 
 api.get(

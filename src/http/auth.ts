@@ -2,6 +2,7 @@ import type { RequestHandler, Response } from 'express';
 import { one, pool, type Db } from '../db/pool';
 import { passwordVersion, readSession } from '../lib/tokens';
 import { effectivePermissions, type Permission } from '../program/permissions';
+import { assertStudentLogin } from '../program/registration';
 import { AppError } from './errors';
 
 /* The signed-in student (a verified portal account). */
@@ -55,10 +56,11 @@ const guard =
 
 /*
  * A signed-in student: active and verified. A session from before the password was last changed is refused, so a password
- * reset also signs out every other device.
+ * reset also signs out every other device. While self-registration is closed no student is logged in (401 LOGIN_CLOSED).
  */
 export const requireStudent = guard(async (token, res) => {
   const { id, pv } = readSession('student', token);
+  await assertStudentLogin(401);
   const account = await one<StudentAccount>(
     `SELECT id, first_name, middle_name, last_name, email, mobile, centre_id, verified_at, password_changed_at
      FROM student_accounts WHERE id = $1 AND is_active AND deleted_at IS NULL`,

@@ -115,8 +115,12 @@ const FAQ_QUESTION = { uq_cms_faqs_question: 'This question is already in the li
 export const cmsService = {
   /* ------------------------------------------------------------------------------------------------ the public page */
 
-  /* Everything the landing page shows: the document, the shown courses and FAQs in order, and the logo's address. */
-  async publicPage() {
+  /*
+   * Everything the landing page shows: the document, the shown courses and FAQs in order, and the logo's address. While
+   * self-registration is closed (`registrationOpen` false) students neither sign up nor log in online, so an FAQ whose answer
+   * leads to the portal's register or login page ({register_url}, {login_url}) is left out until it opens again.
+   */
+  async publicPage(registrationOpen = true) {
     const [page, courses, faqs, logo] = await Promise.all([
       pageRow(),
       rows<Omit<CourseRow, 'display_order' | 'is_active' | 'updated_at'>>(
@@ -134,7 +138,9 @@ export const cmsService = {
     return {
       content: { ...content, links },
       courses,
-      faqs: faqs.map((f) => ({ ...f, answer: answerWithLinks(f.answer, links) })),
+      faqs: faqs
+        .filter((f) => registrationOpen || !/\{(register|login)_url\}/.test(f.answer))
+        .map((f) => ({ ...f, answer: answerWithLinks(f.answer, links) })),
       logo: logo ? { path: LOGO_PATH, version: logo.version } : null,
       updated_at: page?.updated_at ?? null,
     };

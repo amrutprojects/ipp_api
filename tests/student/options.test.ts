@@ -161,18 +161,13 @@ describe('GET /options', () => {
   });
 
   it('leaves out what is switched off', async () => {
-    const off = await makeCentre({ active: false, name: 'A closed center' });
-    const beta = await makeCentre({ name: 'beta center', code: 'BETA', district: 'PUN' });
-    const alpha = await makeCentre({ name: 'Alpha center', code: 'ALPHA' });
+    const off = await makeCentre({ active: false, name: 'A closed center', technologies: [] });
+    const beta = await makeCentre({ name: 'beta center', code: 'BETA', district: 'PUN', technologies: [] });
+    const alpha = await makeCentre({ name: 'Alpha center', code: 'ALPHA', technologies: ['T01', 'T03'] });
     await pool.query(`UPDATE program_options SET is_active = false WHERE kind = 'GENDER' AND code = 'Transgender'`);
     await pool.query(`UPDATE program_fields SET is_active = false WHERE key = 'landmark'`);
     await pool.query(`UPDATE program_documents SET is_active = false WHERE code = 'PAN_CARD'`);
     await pool.query(`UPDATE districts SET is_active = false WHERE code = 'AHL'`);
-    await pool.query(
-      `INSERT INTO centre_technologies SELECT $1, o.id FROM program_options o
-       WHERE o.kind = 'TECHNOLOGY' AND o.code IN ('T03', 'T01')`,
-      [alpha],
-    );
     try {
       const o = await options();
       expect(o.centres).toEqual([

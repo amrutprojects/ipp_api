@@ -35,6 +35,7 @@ import {
   type Application,
   type EditChange,
 } from './common';
+import { finalShownAs, shownApproval, shownHistory, shownStage, type FinalShownAs } from '../../program/final-view';
 import { followUpDto } from './follow-ups.service';
 import { countStudents, findStudents } from './students.repository';
 import type { StudentListQuery } from './students.schemas';
@@ -48,7 +49,7 @@ const keysOf = <T extends string>(of: Record<T, string>) => Object.keys(of) as T
  * Students per stage, per current follow-up status (NONE = not followed up yet; every status of the list that is not
  * deleted, and any other one a student has) and per approval; never narrowed by filters.
  */
-export async function summary(centres: Centres) {
+export async function summary(centres: Centres, as: FinalShownAs = 'APPROVED') {
   const counts = zeros<Stage>(keysOf(STAGES));
   const followUps = zeros<FollowUpStatus>(['NONE', ...(await followUpChoices()).map((s) => s.code)]);
   /* AWAITING = submitted, with the Auditor; RETURNED = of those, sent back. */
@@ -58,7 +59,8 @@ export async function summary(centres: Centres) {
     total += r.n;
     counts[r.stage] += r.n;
     followUps[r.follow_up] = (followUps[r.follow_up] ?? 0) + r.n;
-    if (r.approval) approvals[r.approval] += r.n;
+    /* Final approved: counted where this user sees them (program/final-view.ts). */
+    if (r.approval) approvals[shownStage(r.approval, as)] += r.n;
     if (r.approval === 'RETURNED') approvals.AWAITING += r.n;
   }
   const stages = keysOf(STAGES).map((code) => ({ code, label: STAGES[code], count: counts[code] }));
@@ -73,20 +75,25 @@ const followUpChoices = () =>
   );
 
 /* The choices of the list's filters; a caste that is switched off is one too (forms may hold it). */
-export async function filters(centres: Centres) {
+export async function filters(centres: Centres, as: FinalShownAs = 'APPROVED') {
   const [choices, program, followUps] = await Promise.all([filterChoices(centres), loadProgram(), followUpChoices()]);
   return {
     ...choices,
     categories: program.allOf('CASTE').map((o) => ({ id: o.id, name: shownName(o) })),
     /* Also a switched-off one: forms that chose it can still be found. */
     technologies: program.allOf('TECHNOLOGY').map((o) => ({ id: o.id, name: shownName(o) })),
-    stages: keysOf(APPLICATION_STAGES).map((code) => ({ code, label: APPLICATION_STAGES[code] })),
+    stages: keysOf(APPLICATION_STAGES)
+      .filter((code) => as === 'APPROVED' || code !== 'APPROVED')
+      .map((code) => ({ code, label: APPLICATION_STAGES[code] })),
     follow_ups: followUps,
   };
 }
 
 export async function listStudents(q: StudentListQuery, trash: boolean, user: PanelUser) {
-  const { items, total } = await findStudents({ ...q, centres: user.centres }, trash);
+  const as = await finalShownAs(user);
+  /* The "Final verification" filter only for those who see final approval. */
+  const final = as === 'APPROVED' ? q.final : undefined;
+  const { items, total } = await findStudents({ ...q, final, centres: user.centres, finalAs: as }, trash);
   return {
     items: items.map((r) => {
       const documents = { uploaded: r.uploaded, verified: r.verified };
@@ -106,6 +113,7 @@ export async function listStudents(q: StudentListQuery, trash: boolean, user: Pa
         registration_id: r.registration_code,
         registration_number: r.registration_number,
         ...filterDto(r),
+        final_verified: as === 'APPROVED' && r.final_verified,
         centre_id: r.centre_id,
         documents,
         /* The student's own last activity; what the panel changes does not count. */
@@ -127,7 +135,7 @@ export async function listStudents(q: StudentListQuery, trash: boolean, user: Pa
         can_delete: !r.auditor_approved,
         /* Approved and in no batch. */
         can_batch: r.approval_stage === 'BATCH' && !r.batch_id,
-        approval: r.status === 'SUBMITTED' ? approvalDto(r) : null,
+        approval: r.status === 'SUBMITTED' ? shownApproval(approvalDto(r), as) : null,
       };
     }),
     meta: pageMeta(q, total),
@@ -144,7 +152,7 @@ const edits = (applicationId: string) =>
   );
 
 /* Where a form's approval is, its history, what was changed on it, and whether all its documents are verified. */
-async function approvalOf(p: Application) {
+async function approvalOf(p: Application, as: FinalShownAs) {
   const [row, history, changes] = await Promise.all([
     one<ApprovalRow & { documents_verified_at: Date | null; documents_verified_by_name: string | null }>(
       `SELECT ${APPROVAL_COLUMNS}, p.documents_verified_at, dv.name AS documents_verified_by_name
@@ -160,8 +168,8 @@ async function approvalOf(p: Application) {
       at: row?.documents_verified_at ?? null,
       by: row?.documents_verified_by_name ?? null,
     },
-    approval: row && p.status === 'SUBMITTED' ? approvalDto(row) : null,
-    history,
+    approval: row && p.status === 'SUBMITTED' ? shownApproval(approvalDto(row), as) : null,
+    history: shownHistory(history, as),
     edits: changes,
   };
 }
@@ -172,7 +180,7 @@ async function approvalOf(p: Application) {
  */
 export async function student(accountId: string, user: PanelUser) {
   const account = await studentAccount(accountId);
-  const [program, p] = await Promise.all([loadProgram(), applicationOf(accountId)]);
+  const [program, p, as] = await Promise.all([loadProgram(), applicationOf(accountId), finalShownAs(user)]);
   const form = formOf(p, program);
   const masked = aadhaarMasked(p);
   if (program.field('email')?.isActive) form.email ||= account.email;
@@ -180,7 +188,7 @@ export async function student(accountId: string, user: PanelUser) {
     referenceNames(program, form),
     p ? storedFiles(program, p.id) : [],
     p ? documentChecks(p.id) : () => ({ verified: false, at: null, by: null }),
-    p ? approvalOf(p) : { documents_verified: { verified: false, at: null, by: null }, approval: null, history: [], edits: [] },
+    p ? approvalOf(p, as) : { documents_verified: { verified: false, at: null, by: null }, approval: null, history: [], edits: [] },
     p ? openReturn(pool, p.id) : null,
     p ? activeRejection(p.id) : null,
     /* Who cleared the history and when: only for those who may clear it. */

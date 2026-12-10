@@ -44,6 +44,16 @@ export const PERMISSION_MODULES = [
       { key: 'return', label: 'Reject (send back to the candidate)' },
     ],
   },
+  /*
+   * Seeing that a student is final approved (program/final-view.ts): the stage, filter, count, history step and the bell.
+   * Without it, a final approved student shows as still with the last officer. Batches start and end the same either way.
+   */
+  {
+    key: 'final_approved',
+    label: 'Final approved candidates',
+    centreWise: true,
+    actions: [{ key: 'view', label: 'View' }],
+  },
   {
     key: 'followups',
     label: 'Follow-ups',

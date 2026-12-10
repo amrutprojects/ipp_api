@@ -23,7 +23,7 @@ beforeEach(async () => {
   divisionOfficer = await makePanelUser({ permissions: ['officer.view', 'officer.division'] }, { name: 'DO One' });
   coep = await makePanelUser({ permissions: ['officer.view', 'officer.coep'] }, { name: 'COEP One' });
   headOfficer = await makePanelUser({ permissions: ['officer.view', 'officer.head_office'] }, { name: 'HO One' });
-  auditor = await makePanelUser({ permissions: ['batches.view'] }, { name: 'Centre Auditor', centres: [centre] });
+  auditor = await makePanelUser({ permissions: ['batches.view', 'final_approved.view'] }, { name: 'Centre Auditor', centres: [centre] });
   await pool.query(`INSERT INTO panel_user_districts (user_id, district_id) VALUES ($1, $2)`, [divisionOfficer.id, await districtId()]);
 });
 afterAll(closeDatabase);

@@ -81,7 +81,7 @@ export class Program {
     readonly fields: ProgramField[],
     private readonly allOptions: ProgramOption[],
     private readonly allDocuments: ProgramDocument[],
-    /* The technologies chosen per district (active choices only). */
+    /* The technologies chosen per centre (active ones only). */
     private readonly centreCodes: Map<string, string[]>,
   ) {
     this.byKey = new Map(fields.map((f) => [f.key, f]));
@@ -132,15 +132,14 @@ export class Program {
   }
 
   /*
-   * The technologies offered to a student of a centre: the ones the centre chose (centre_technologies), else every active one
-   * (also when none of the chosen ones is active any more).
+   * The technologies offered to a student of a centre: the active ones chosen for the centre (centre_technologies). Centre-wise:
+   * a centre with none, or no centre, offers none.
    */
   technologies(centreId: string | null | undefined): ProgramOption[] {
-    const all = this.options('TECHNOLOGY');
-    const chosen = centreId ? this.centreCodes.get(centreId) : undefined;
-    return chosen?.length ? all.filter((o) => chosen.includes(o.code)) : all;
+    const chosen = (centreId && this.centreCodes.get(centreId)) || [];
+    return this.options('TECHNOLOGY').filter((o) => chosen.includes(o.code));
   }
-  /* Centres with a choice of technologies: their codes, in order. */
+  /* Centres that offer technologies: their codes, in order (a centre left out offers none). */
   centreTechnologies(): Record<string, string[]> {
     const order = this.options('TECHNOLOGY').map((o) => o.code);
     return Object.fromEntries([...this.centreCodes].map(([id, codes]) => [id, order.filter((c) => codes.includes(c))]));

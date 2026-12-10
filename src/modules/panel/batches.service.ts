@@ -180,14 +180,19 @@ async function checkCentre(db: Db, id: string): Promise<{ id: string; district_i
   return centre;
 }
 
-/* The ID of an active technology, locked while the batch is saved. */
-async function technologyId(db: Db, id: string): Promise<string> {
-  const option = await one<{ id: string }>(
-    `SELECT id FROM program_options WHERE kind = 'TECHNOLOGY' AND id = $1 AND is_active AND deleted_at IS NULL FOR SHARE`,
-    [id],
+/*
+ * The ID of an active technology, locked while the batch is saved. Technologies are centre-wise: with `centreId`, it must be
+ * one the centre offers (a batch keeps its technology while neither changes).
+ */
+async function technologyId(db: Db, id: string, centreId: string | null): Promise<string> {
+  const option = await one<{ id: string; offered: boolean }>(
+    `SELECT id, EXISTS (SELECT 1 FROM centre_technologies t WHERE t.option_id = o.id AND t.centre_id = $2::uuid) AS offered
+     FROM program_options o WHERE kind = 'TECHNOLOGY' AND id = $1 AND is_active AND deleted_at IS NULL FOR SHARE`,
+    [id, centreId],
     db,
   );
   if (!option) throw invalid('technology', 'Please select a technology.');
+  if (centreId && !option.offered) throw invalid('technology', "The batch's centre does not offer this technology.");
   return option.id;
 }
 
@@ -216,7 +221,7 @@ export async function createBatch(req: Request, user: PanelUser, body: CreateBat
       const selected = body.ids.length;
       if (!inCentres(user.centres, body.centre_id.toLowerCase())) throw invalid('centre_id', 'Centre not found');
       const centre = await checkCentre(db, body.centre_id);
-      const technology = await technologyId(db, body.technology);
+      const technology = await technologyId(db, body.technology, body.centre_id.toLowerCase());
       /* Locked before they are checked: no edit, verification or other batch comes in between. */
       const candidates = await lockCandidates(body.ids, db);
       const required = (await loadProgram(db)).requires('district_id');
@@ -311,7 +316,8 @@ export async function updateBatch(req: Request, user: PanelUser, id: string, bod
       }
       const selectedTechnology = body.technology ?? before.technology_id;
       if (!selectedTechnology) throw invalid('technology', 'Please select a technology.');
-      after.technology_id = await technologyId(db, selectedTechnology);
+      const changed = selectedTechnology !== before.technology_id || after.centre_id !== before.centre_id;
+      after.technology_id = await technologyId(db, selectedTechnology, changed ? after.centre_id : null);
 
       const fields = (Object.keys(after) as (keyof typeof after)[]).filter((k) => after[k] !== before[k]);
       if (!fields.length) return batch(id, db);

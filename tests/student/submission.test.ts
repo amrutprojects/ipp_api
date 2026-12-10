@@ -249,6 +249,7 @@ describe('POST /application/submit', () => {
     await pool.query(`UPDATE centres SET is_active = false WHERE id = $1`, [r.main.centre_id]);
     expect(details(await submit(r.token))).toEqual([{ field: 'body.centre_id', message: 'Center Name not found or inactive' }]);
     await pool.query(`UPDATE centres SET is_active = true WHERE id = $1`, [r.main.centre_id]);
+    await pool.query(`DELETE FROM centre_technologies WHERE centre_id = $1`, [r.main.centre_id]);
     await pool.query(
       `INSERT INTO centre_technologies SELECT $1, id FROM program_options WHERE kind = 'TECHNOLOGY' AND code = 'T03'`,
       [r.main.centre_id],
@@ -256,8 +257,8 @@ describe('POST /application/submit', () => {
     expect(details(await submit(r.token))).toEqual([
       { field: 'body.technology', message: 'Technology is not offered at the selected centre' },
     ]);
-    /* None of the centre's choices is active any more: the same as none chosen. */
-    await pool.query(`UPDATE program_options SET is_active = false WHERE kind = 'TECHNOLOGY' AND code = 'T03'`);
+    /* The centre offers the form's technology again. */
+    await pool.query(`INSERT INTO centre_technologies SELECT $1, id FROM program_options WHERE kind = 'TECHNOLOGY' AND deleted_at IS NULL ON CONFLICT DO NOTHING`, [r.main.centre_id]);
     await request('delete', '/application/documents/PAN_CARD', r.token);
     expect(details(await submit(r.token))).toEqual([{ field: 'files.PAN_CARD', message: 'PAN Card is required' }]);
     await upload(r.token, [['PAN_CARD', FILES.jpg, 'pan.jpg']]);

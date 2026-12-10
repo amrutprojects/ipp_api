@@ -6,11 +6,13 @@ import { DOCUMENT_COUNTS } from '../../program/document-checks';
 import { OPEN_RETURN } from '../../program/returns';
 import { FILTER_COLUMNS, FILTER_JOINS, filterSql, type FilterRow } from '../../program/filters';
 import { centreSql, type Centres } from '../../program/scope';
+import type { FinalShownAs } from '../../program/final-view';
 import { statusName } from './follow-ups.service';
 import type { StudentListQuery } from './students.schemas';
 
 /* The list's query with the panel user's centres (program/scope.ts). */
-export type ScopedListQuery = StudentListQuery & { centres?: Centres };
+/* finalAs: what a final approved form is shown as to the user (program/final-view.ts); a filter by it finds those too. */
+export type ScopedListQuery = StudentListQuery & { centres?: Centres; finalAs?: FinalShownAs };
 
 /* The SQL of the student list and its counts, over student_accounts `a` and its application `p` (may be missing). */
 
@@ -45,10 +47,12 @@ export const AUDITOR_APPROVED = `coalesce(p.approval_stage IS NOT NULL OR p.appr
 /* A follow-up status is the one of the latest follow-up. */
 const FOLLOW_UP = `(SELECT f.status FROM follow_ups f WHERE f.account_id = a.id ORDER BY f.seq DESC LIMIT 1)`;
 
-function approvalSql(filter: ApprovalFilter, add: (v: unknown) => string): string {
+function approvalSql(filter: ApprovalFilter, add: (v: unknown) => string, finalAs: FinalShownAs = 'APPROVED'): string {
   if (filter === 'AWAITING') return ` AND ${AWAITING}`;
   if (filter === 'RETURNED') return ` AND ${AWAITING} AND ${SENT_BACK}`;
   if (filter === 'WITH_CANDIDATE') return ` AND ${WITH_CANDIDATE}`;
+  if (finalAs !== 'APPROVED' && filter === 'APPROVED') return ' AND false';
+  if (finalAs !== 'APPROVED' && filter === finalAs) return ` AND p.approval_stage IN (${add(filter)}, 'APPROVED')`;
   return ` AND p.approval_stage = ${add(filter)}`;
 }
 
@@ -59,9 +63,9 @@ function conditions(q: ScopedListQuery, params: unknown[]): string {
   let where = filterSql(q, params);
   const at = q.application_stage;
   if (at && isStage(at)) where += ` AND ${STAGE} = ${add(at)}`;
-  else if (at) where += approvalSql(at === 'AUDITOR' ? 'AWAITING' : at, add);
+  else if (at) where += approvalSql(at === 'AUDITOR' ? 'AWAITING' : at, add, q.finalAs);
   if (q.stage) where += ` AND ${STAGE} = ${add(q.stage)}`;
-  if (q.approval) where += approvalSql(q.approval, add);
+  if (q.approval) where += approvalSql(q.approval, add, q.finalAs);
   if (q.follow_up === 'NONE') where += ` AND NOT EXISTS (SELECT 1 FROM follow_ups f WHERE f.account_id = a.id)`;
   else if (q.follow_up) where += ` AND ${FOLLOW_UP} = ${add(q.follow_up)}`;
   return where;

@@ -244,13 +244,21 @@ describe('POST /manage/masters/:kind', () => {
     refused(await post(admin, list('CGPA_SCALE'), { name_en: '7' }), 409, '"7" is already in this list.');
   });
 
-  it('a technology gets the next T number, and a deleted one is never given again', async () => {
-    const added = await add('TECHNOLOGY', { name_en: 'Drone Technology' });
-    expect(added).toMatchObject({ value: 'T13', code: 'T13', order: 130 });
+  it('a technology (added to a centre) gets the next T number, and a deleted one is never given again', async () => {
+    const centre = await makeCentre({ technologies: [] });
+    const addTo = async (name_en: string) => {
+      const { code } = (await post(admin, `/technologies/centres/${centre}/technologies`, { name_en })).body.data as { code: string };
+      return (await one<{ id: string; code: string; display_order: number }>(
+        `SELECT id, code, display_order FROM program_options WHERE kind = 'TECHNOLOGY' AND code = $1`,
+        [code],
+      ))!;
+    };
+    const added = await addTo('Drone Technology');
+    expect(added).toMatchObject({ code: 'T13', display_order: 130 });
     await del(admin, `${list('TECHNOLOGY')}/${added.id}`);
-    expect((await add('TECHNOLOGY', { name_en: 'Drone Technology' })).code).toBe('T14');
+    expect((await addTo('Drone Technology')).code).toBe('T14');
     await pool.query(`UPDATE program_options SET code = 'T99' WHERE kind = 'TECHNOLOGY' AND code = 'T14'`);
-    expect((await add('TECHNOLOGY', { name_en: 'Robotics' })).code).toBe('T100');
+    expect((await addTo('Robotics')).code).toBe('T100');
   });
 
   it('of two of the same name at the same time one is added; two technologies get two codes', async () => {
@@ -262,10 +270,10 @@ describe('POST /manage/masters/:kind', () => {
       expect.stringMatching(/^"same" is already in this list\.$/i) as string,
     );
     oneOf(201, await two('CASTE', { name_en: 'Same' }, { name_en: 'Same' }), 409, '"Same" is already in this list.');
-    const both = await two('TECHNOLOGY', { name_en: 'Robotics' }, { name_en: 'Drones' });
+    const centre = `/technologies/centres/${await makeCentre({ technologies: [] })}/technologies`;
+    const both = await Promise.all([post(admin, centre, { name_en: 'Robotics' }), post(admin, centre, { name_en: 'Drones' })]);
     expect(both.map((r) => r.status)).toEqual([201, 201]);
     expect(both.map((r) => r.body.data.code).sort()).toEqual(['T13', 'T14']);
-    expect(both.map((r) => r.body.data.order).sort()).toEqual([130, 140]);
   });
 });
 

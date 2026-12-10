@@ -99,8 +99,8 @@ const ENDPOINTS: Row[] = [
   ['put', '/manage/officer/head-office', 'super', null],
   ['get', '/manage/officer/officers', 'super', null],
   ['put', '/manage/officer/officers/:userId/districts', 'super', null],
-  ['get', '/manage/notifications', 'panel', 'batches.view'],
-  ['post', '/manage/notifications/read', 'panel', 'batches.view'],
+  ['get', '/manage/notifications', 'panel', 'final_approved.view'],
+  ['post', '/manage/notifications/read', 'panel', 'final_approved.view'],
   /* Forms filled at the centre, and the students' own sign-up. */
   ['post', '/manage/applicants/new', 'panel', 'students.create'],
   ['get', '/manage/applicants/:id/draft', 'panel', 'students.create'],

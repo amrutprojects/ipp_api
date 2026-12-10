@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { uuid } from '../../lib/text';
+import { names } from './common.schemas';
 
 export const centreParams = z.object({ centreId: uuid() });
 
+/* The technologies a centre offers; none = it offers none. */
 export const centreTechnologiesBody = z
   .object({
     codes: z
@@ -15,3 +17,7 @@ export const centreTechnologiesBody = z
   })
   .strict();
 export type CentreTechnologiesBody = z.infer<typeof centreTechnologiesBody>;
+
+/* A technology added to a centre: its name (and Marathi name). */
+export const newCentreTechnologyBody = z.object(names).strict();
+export type NewCentreTechnologyBody = z.infer<typeof newCentreTechnologyBody>;

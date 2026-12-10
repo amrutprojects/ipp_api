@@ -31,8 +31,12 @@ landingApi.get(
   async ({ res }) => {
     anyOrigin(res);
     res.setHeader('Cache-Control', 'public, max-age=60');
-    /* registration_open: false = students register at their centre, and the page shows no "Register" button. */
-    ok(res, { ...(await cmsService.publicPage()), registration_open: await registrationOpen() });
+    /*
+     * registration_open: false = students register at their centre and do not log in: the page shows no "Register" and no
+     * "Login" button, and no FAQ that leads to those pages.
+     */
+    const open = await registrationOpen();
+    ok(res, { ...(await cmsService.publicPage(open)), registration_open: open });
   },
 );
 

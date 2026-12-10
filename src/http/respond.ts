@@ -11,7 +11,7 @@ export interface PageMeta {
 }
 
 /* Every answer has the same shape: { success, status, message, data, meta? }, or with `error` on a failure. */
-export function ok<T>(res: Response, data: T, message = 'Data retrieved successfully', meta?: PageMeta): void {
+export function ok<T>(res: Response, data: T, message = 'Data retrieved successfully', meta?: PageMeta | Record<string, unknown>): void {
   res.status(200).json({ success: true, status: 200, message, data, ...(meta ? { meta } : {}) });
 }
 

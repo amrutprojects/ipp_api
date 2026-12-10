@@ -1,4 +1,4 @@
-import { registrationOpen } from '../../program/registration';
+import { assertStudentLogin, registrationOpen } from '../../program/registration';
 import type { Request } from 'express';
 import { DatabaseError } from 'pg';
 import { config } from '../../config';
@@ -288,6 +288,7 @@ export const accountsService = {
    * with it; a wrong one counts as a wrong attempt. Right → the account is verified and the student signed in.
    */
   async verifyOtp(req: Request, email: string, otp: string, password: string) {
+    await assertStudentLogin();
     const account = await one<Account>(
       `UPDATE student_accounts SET otp_attempts = otp_attempts + 1
        WHERE email = $1 AND deleted_at IS NULL AND verified_at IS NULL AND otp_hash IS NOT NULL
@@ -324,6 +325,7 @@ export const accountsService = {
    * if one may be sent, and 403 EMAIL_NOT_VERIFIED.
    */
   async login(email: string, password: string) {
+    await assertStudentLogin();
     const open = `coalesce(failed_window_start > clock_timestamp() - ${LOGIN_WINDOW}, false)`;
     const account = await one<Account>(
       `UPDATE student_accounts SET failed_logins = CASE WHEN ${open} THEN failed_logins + 1 ELSE 1 END,
@@ -364,6 +366,7 @@ export const accountsService = {
    * RESET_WAIT_SECONDS and RESET_MAX_PER_HOUR an hour. The link's address is PORTAL_URL, never the request's.
    */
   async forgotPassword(req: Request, email: string): Promise<void> {
+    await assertStudentLogin();
     const token = newResetToken();
     const hash = hashResetToken(token);
     const tooSoon = (message: string) => AppError.tooMany(message, 'RESET_TOO_SOON');
@@ -413,6 +416,7 @@ export const accountsService = {
 
   /* Whether a link can still be used (the page asks before showing the form), and for which e-mail. */
   async checkResetLink(token: string) {
+    await assertStudentLogin();
     return { email: (await accountOfLink(token)).email };
   },
 
@@ -422,6 +426,7 @@ export const accountsService = {
    * e-mail.
    */
   async resetPassword(req: Request, token: string, password: string) {
+    await assertStudentLogin();
     const account = await accountOfLink(token);
     const passwordHash = await hashPassword(password);
     await transaction(async (db) => {

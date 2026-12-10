@@ -1,7 +1,17 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { one } from '../../src/db/pool';
 import { closeDatabase, resetDatabase } from '../helpers/db';
-import { FILES, formValues, makeCentre, makePanelUser, newAadhaar, request, type TestPanelUser } from '../helpers/factory';
+import {
+  FILES,
+  formValues,
+  makeAccount,
+  makeCentre,
+  makePanelUser,
+  newAadhaar,
+  PASSWORD,
+  request,
+  type TestPanelUser,
+} from '../helpers/factory';
 import { get, post, put } from './helpers';
 
 /* The centre fills a student's form (students.create), and the students' own sign-up can be closed. */
@@ -81,5 +91,22 @@ describe('closing the students’ own sign-up', () => {
       confirm_password: 'Student123',
     });
     expect([res.status, res.body.error.code]).toEqual([403, 'REGISTRATION_CLOSED']);
+  });
+
+  it('students do not log in either while it is closed: no login, no forgotten password, no session from before', async () => {
+    const s = await makeAccount();
+    const login = () => request('post', '/auth/login').send({ email: s.email, password: PASSWORD });
+    const session = () => request('get', '/application', s.token);
+    const before = (await session()).status;
+    expect((await login()).status).toBe(200);
+    await put('/manage/settings/registration', admin.token, { open: false });
+    const refused = (res: { status: number; body: { error?: { code: string } } }) => [res.status, res.body.error?.code];
+    expect(refused(await login())).toEqual([403, 'LOGIN_CLOSED']);
+    expect(refused(await session())).toEqual([401, 'LOGIN_CLOSED']);
+    expect(refused(await request('post', '/auth/forgot-password').send({ email: s.email }))).toEqual([403, 'LOGIN_CLOSED']);
+    /* Open again: as before. */
+    await put('/manage/settings/registration', admin.token, { open: true });
+    expect((await login()).status).toBe(200);
+    expect((await session()).status).toBe(before);
   });
 });

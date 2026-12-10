@@ -1,19 +1,20 @@
 import { one, pool, rows, transaction, type Db } from '../../db/pool';
 import { AppError } from '../../http/errors';
 import { centreSql, type Centres } from '../../program/scope';
-import { record, type By } from './common.service';
-import type { CentreTechnologiesBody } from './technologies.schemas';
+import { orConflict, record, type By } from './common.service';
+import { insertTechnology, lockTechnologies } from './options.service';
+import type { CentreTechnologiesBody, NewCentreTechnologyBody } from './technologies.schemas';
 
 /*
- * The technologies offered to the students of a centre. None selected, or none of the selected ones active any more: every
- * active technology (`all`). `codes` also has the selected ones that are switched off.
+ * Technologies are centre-wise: a centre offers the active technologies chosen for it (centre_technologies), and a student of
+ * the centre chooses from these only; a centre with none offers none. `codes` = the chosen ones that are not deleted, also
+ * those that are switched off (not offered while off).
  */
 interface CentreTechnologies {
   centre_id: string;
   centre: string;
   centre_code: string;
   district: string;
-  all: boolean;
   codes: string[];
 }
 
@@ -21,7 +22,6 @@ function centres(db: Db, scope: Centres, centreId: string | null) {
   const params: unknown[] = [centreId];
   return rows<CentreTechnologies>(
     `SELECT c.id AS centre_id, c.name AS centre, c.code AS centre_code, d.name AS district,
-            NOT coalesce(bool_or(o.is_active), false) AS all,
             coalesce(array_agg(o.code::text ORDER BY o.display_order, o.code) FILTER (WHERE o.id IS NOT NULL), '{}') AS codes
      FROM centres c
      JOIN districts d ON d.id = c.district_id
@@ -34,22 +34,55 @@ function centres(db: Db, scope: Centres, centreId: string | null) {
   );
 }
 
-export const technologiesService = {
-  /* The user's centres, A to Z. */
-  list: (scope: Centres) => centres(pool, scope, null),
+/*
+ * The technologies a user may give a centre: every one (not deleted) for a user of every centre; otherwise those one of their
+ * centres has, so an auditor never takes a technology of another centre (a new one they add themselves). null = every one.
+ */
+async function choices(db: Db, scope: Centres): Promise<string[] | null> {
+  if (scope === null) return null;
+  const params: unknown[] = [];
+  const found = await rows<{ code: string }>(
+    `SELECT DISTINCT o.code, o.display_order FROM centre_technologies t
+     JOIN program_options o ON o.id = t.option_id AND o.kind = 'TECHNOLOGY' AND o.deleted_at IS NULL
+     WHERE true${centreSql(scope, 't.centre_id', params)} ORDER BY o.display_order, o.code`,
+    params,
+    db,
+  );
+  return found.map((r) => r.code);
+}
 
-  /* Replaces the technologies a centre offers (also an inactive centre); none = all. The route checked it is the user's. */
-  save(who: By, centreId: string, body: CentreTechnologiesBody) {
+const lockCentre = async (db: Db, centreId: string) => {
+  if (!(await one('SELECT 1 FROM centres WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [centreId], db)))
+    throw AppError.notFound('Centre not found');
+};
+
+const duplicateText = (name: string) => `"${name}" is already in the Technology master.`;
+
+export const technologiesService = {
+  /* The user's centres, A to Z, and the technologies they may give them (null = every one). */
+  async list(scope: Centres) {
+    return { items: await centres(pool, scope, null), choices: await choices(pool, scope) };
+  },
+
+  /*
+   * Replaces the technologies a centre offers (also an inactive centre); none = it offers none. A user of some centres only
+   * gives technologies their centres have. The route checked the centre is the user's.
+   */
+  save(who: By, scope: Centres, centreId: string, body: CentreTechnologiesBody) {
     return transaction(async (db) => {
-      const centre = await one('SELECT 1 FROM centres WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [centreId], db);
-      if (!centre) throw AppError.notFound('Centre not found');
-      const options = await rows<{ id: string }>(
-        `SELECT id FROM program_options WHERE kind = 'TECHNOLOGY' AND deleted_at IS NULL AND upper(code) = ANY($1::text[])`,
+      await lockCentre(db, centreId);
+      const options = await rows<{ id: string; code: string }>(
+        `SELECT id, code FROM program_options WHERE kind = 'TECHNOLOGY' AND deleted_at IS NULL AND upper(code) = ANY($1::text[])`,
         [body.codes],
         db,
       );
       if (options.length !== body.codes.length)
         throw AppError.validation([{ field: 'body.codes', message: 'Choose technologies of the Technology master only' }]);
+      const allowed = await choices(db, scope);
+      if (allowed && options.some((o) => !allowed.includes(o.code)))
+        throw AppError.validation([
+          { field: 'body.codes', message: 'Choose technologies your centres offer, or add a new one with Add technology' },
+        ]);
       await db.query('DELETE FROM centre_technologies WHERE centre_id = $1', [centreId]);
       await db.query('INSERT INTO centre_technologies (centre_id, option_id) SELECT $1, x FROM unnest($2::uuid[]) AS x', [
         centreId,
@@ -58,5 +91,33 @@ export const technologiesService = {
       await record(db, who, 'edp.master.centre_technologies', 'centre', centreId, { count: options.length });
       return (await centres(db, null, centreId))[0]!;
     });
+  },
+
+  /*
+   * Adds a technology to a centre: a new one of the Technology master (the next code, T13, …), or the one that already has
+   * this name, which the centre then offers too. One that is switched off, or that the centre offers already, is refused.
+   * The route checked the centre is the user's.
+   */
+  add(who: By, centreId: string, body: NewCentreTechnologyBody) {
+    return orConflict({ uq_program_options_name: duplicateText(body.name_en), uq_program_options_code: duplicateText(body.name_en) }, () =>
+      transaction(async (db) => {
+        await lockCentre(db, centreId);
+        await lockTechnologies(db);
+        const same = await one<{ id: string; code: string; name_en: string; is_active: boolean; offered: boolean }>(
+          `SELECT o.id, o.code, o.name_en, o.is_active,
+                  EXISTS (SELECT 1 FROM centre_technologies t WHERE t.centre_id = $2 AND t.option_id = o.id) AS offered
+           FROM program_options o WHERE o.kind = 'TECHNOLOGY' AND o.deleted_at IS NULL AND lower(o.name_en) = lower($1)`,
+          [body.name_en, centreId],
+          db,
+        );
+        if (same?.offered) throw AppError.conflict(`This centre already offers "${same.name_en}".`);
+        if (same && !same.is_active)
+          throw AppError.conflict(`"${same.name_en}" is switched off in the Technology master. The Super Admin can switch it on.`);
+        const option = same ?? (await insertTechnology(db, { name_en: body.name_en, name_mr: body.name_mr, is_active: true }));
+        await db.query('INSERT INTO centre_technologies (centre_id, option_id) VALUES ($1, $2)', [centreId, option.id]);
+        await record(db, who, 'edp.master.centre_technology_add', 'centre', centreId, { code: option.code, new: !same });
+        return { centre: (await centres(db, null, centreId))[0]!, code: option.code, new: !same };
+      }),
+    );
   },
 };

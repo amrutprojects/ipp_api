@@ -168,7 +168,7 @@ api.put(
 
 api.get(
   '/manage/notifications',
-  { auth: 'panel', can: 'batches.view', summary: 'What the centre is told: forms of its batches finally approved', returns: 'Notification[] with meta { unread }', query: notificationsQuery },
+  { auth: 'panel', can: 'final_approved.view', summary: 'What the centre is told: forms of its batches finally approved', returns: 'Notification[] with meta { unread }', query: notificationsQuery },
   async ({ res, query }) => {
     const { items, meta } = await notifications(panelOf(res), query);
     ok(res, items, undefined, meta);
@@ -177,6 +177,6 @@ api.get(
 
 api.post(
   '/manage/notifications/read',
-  { auth: 'panel', can: 'batches.view', summary: 'Marks notifications read (no ids = all)', returns: '{ unread }', body: readBody },
+  { auth: 'panel', can: 'final_approved.view', summary: 'Marks notifications read (no ids = all)', returns: '{ unread }', body: readBody },
   async ({ res, body }) => ok(res, await markRead(panelOf(res), body.ids ?? null)),
 );

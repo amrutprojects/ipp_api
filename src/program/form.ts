@@ -86,7 +86,9 @@ export async function checkForm(
     if (stays && program.option(kind, v)) return null;
     if (!program.options(kind).some((o) => optionValue(o) === v))
       return isLinkedKind(kind) ? `${label} not found or inactive` : `Select a valid ${label}`;
-    if (key === 'technology' && !program.technologies(value('centre_id')).some((o) => o.code === v))
+    /* Against the technologies of the centre; a centre that is itself wrong has its own error. */
+    const centreKnown = !!refs.centre || unchanged('centre_id', value('centre_id'));
+    if (key === 'technology' && centreKnown && !program.technologies(value('centre_id')).some((o) => o.code === v))
       return `${label} is not offered at the selected centre`;
     return null;
   };

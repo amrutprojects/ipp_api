@@ -26,6 +26,7 @@ const ENDPOINTS = [
   ['delete', '/manage/masters/:kind/:id', 'admin', 'masters.edit'],
   ['get', '/manage/technologies/centres', 'panel', 'technologies.view'],
   ['put', '/manage/technologies/centres/:centreId', 'admin', 'technologies.edit'],
+  ['post', '/manage/technologies/centres/:centreId/technologies', 'admin', 'technologies.edit'],
   ['get', '/manage/documents', 'panel', null],
   ['post', '/manage/documents', 'admin', 'masters.edit'],
   ['patch', '/manage/documents/:id', 'admin', 'masters.edit'],
@@ -157,8 +158,10 @@ describe('who may call what', () => {
       ];
       const message = words.find(([w]) => path.includes(w))![1];
       /* What the endpoint accepts, so only the id is wrong. */
-      const body = path.includes('technologies')
-        ? { codes: [] }
+      const body = path.endsWith('/technologies')
+        ? { name_en: 'X' }
+        : path.includes('technologies')
+          ? { codes: [] }
         : path.endsWith('status')
           ? { isActive: true }
           : path.includes('masters') || path.includes('documents')

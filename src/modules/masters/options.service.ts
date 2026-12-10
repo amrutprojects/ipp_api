@@ -21,6 +21,7 @@ import type { NewOptionBody, OptionListQuery, UpdateOptionBody } from './options
  * off or deleted is no longer offered; forms that hold it still show its name. A rename never changes what a form stores.
  */
 const FIXED_LIST = 'This list is fixed: its entries can be renamed and switched on or off, not added or deleted.';
+const TECHNOLOGY_OF_A_CENTRE = 'A technology is added to a centre: Masters → Technologies, choose the centre, then Add technology.';
 const duplicateText = (name: string) => `"${name}" is already in this list.`;
 const duplicate = (name: string) => AppError.conflict(duplicateText(name));
 const duplicates = (name: string) => ({
@@ -198,6 +199,13 @@ async function insertOption(db: Db, kind: string, body: NewOptionBody): Promise<
   return getOption(db, kind, row!.id);
 }
 
+/*
+ * Technologies are added to a centre (technologies.service.ts), never on their own: the lock of the list, and a new one at its
+ * end, in the caller's transaction.
+ */
+export const lockTechnologies = (db: Db) => lockKind(db, 'TECHNOLOGY');
+export const insertTechnology = (db: Db, body: NewOptionBody) => insertOption(db, 'TECHNOLOGY', body);
+
 /* Adds the choices the list of a field with choices of its own does not have yet. */
 export async function addChoices(db: Db, fieldKey: string, choices: NewOptionBody[]): Promise<void> {
   const kind = fieldOptionKind(fieldKey);
@@ -217,7 +225,8 @@ export const optionsService = {
         name: LIST_NAMES[kind] ?? program.label(fieldKeyOf(kind)),
         count: all.length,
         active: all.filter((o) => o.isActive).length,
-        can_add: !fixed,
+        /* A technology is added to a centre: Masters → Technologies. */
+        can_add: !fixed && kind !== 'TECHNOLOGY',
         can_delete: !fixed,
         stored_as: isLinkedKind(kind) ? ('master' as const) : ('code' as const),
       };
@@ -248,6 +257,7 @@ export const optionsService = {
       transaction(async (db) => {
         await assertKind(db, kind);
         if (FIXED_KINDS.includes(kind)) throw AppError.conflict(FIXED_LIST);
+        if (kind === 'TECHNOLOGY') throw AppError.conflict(TECHNOLOGY_OF_A_CENTRE);
         if (kind === 'CGPA_SCALE' && !/^([1-9]\d?|100)$/.test(body.name_en))
           throw AppError.validation([{ field: 'body.name_en', message: 'Enter the scale as a whole number from 1 to 100' }]);
         await lockKind(db, kind);

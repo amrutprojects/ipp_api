@@ -1,10 +1,21 @@
 import { one, pool, type Db } from '../db/pool';
+import { AppError } from '../http/errors';
 
 /*
  * Whether students sign up themselves on the portal (settings.self_registration; no row = open, as it always was). Closed =
- * the centre fills the form for them (panel: New student); students who signed up before still sign in and finish their form.
+ * the centre fills the form for them (panel: New student), and students do not log in to the portal either: no login, no
+ * forgotten password, and a session from before is refused (LOGIN_CLOSED).
  */
 export const REGISTRATION_KEY = 'self_registration';
+
+/* The answer to a student who logs in, or is logged in, while self-registration is closed. */
+export const LOGIN_CLOSED = 'LOGIN_CLOSED';
+const LOGIN_CLOSED_TEXT = 'Students no longer log in online: your centre fills in your form. Please contact your centre.';
+
+/* Refuses while self-registration is closed: 403, or 401 for a session (the portal then signs the student out). */
+export async function assertStudentLogin(status: 401 | 403 = 403, db: Db = pool): Promise<void> {
+  if (!(await registrationOpen(db))) throw new AppError(status, LOGIN_CLOSED_TEXT, LOGIN_CLOSED);
+}
 
 export async function registrationOpen(db: Db = pool): Promise<boolean> {
   const row = await one<{ value: { open?: unknown } }>(`SELECT value FROM settings WHERE key = $1`, [REGISTRATION_KEY], db);

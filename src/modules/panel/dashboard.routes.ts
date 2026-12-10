@@ -1,5 +1,5 @@
 import { Api } from '../../http/api';
-import { panelOf } from '../../http/auth';
+import { can, panelOf } from '../../http/auth';
 import { centreSql, type Centres } from '../../program/scope';
 import { rows } from '../../db/pool';
 import { ok } from '../../http/respond';
@@ -94,5 +94,10 @@ dashboardApi.get(
     returns:
       '{ districts, categories, technologies, centres: { id, name, count }[] (id null = not filled in), documents, final: { VERIFIED, NOT_VERIFIED } }',
   },
-  async ({ res }) => ok(res, await dashboardFigures(panelOf(res).centres)),
+  async ({ res }) => {
+    const user = panelOf(res);
+    const figures = await dashboardFigures(user.centres);
+    /* final: null = the user does not see final approval (program/final-view.ts). */
+    ok(res, can(user, 'final_approved.view') ? figures : { ...figures, final: null });
+  },
 );

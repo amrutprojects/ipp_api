@@ -219,6 +219,7 @@ describe('checkForm', () => {
   it('offers the technologies of the centre', async () => {
     const centre = form.centre_id!;
     const other = await makeCentre();
+    await sql(`DELETE FROM centre_technologies WHERE centre_id = $1`, [centre]);
     await sql(`INSERT INTO centre_technologies VALUES ($1, $2)`, [centre, await optionId('TECHNOLOGY', 'T02')]);
     expect(await problems({ technology: 'T01' })).toEqual({ technology: 'Technology is not offered at the selected centre' });
     expect(await problems({ technology: 'T02' })).toEqual({});
@@ -230,11 +231,11 @@ describe('checkForm', () => {
     expect(await problems({ centre_id: centre }, { stored: { ...form, centre_id: other } })).toEqual({
       technology: 'Technology is not offered at the selected centre',
     });
-    /* None of the chosen ones is active any more: every active one is offered. */
+    /* None of the chosen ones is active any more: the centre offers none. */
     await sql(`UPDATE program_options SET is_active = false WHERE kind = 'TECHNOLOGY' AND code = 'T02'`);
-    expect(await problems({ technology: 'T01' })).toEqual({});
+    expect(await problems({ technology: 'T01' })).toEqual({ technology: 'Technology is not offered at the selected centre' });
     await sql(`UPDATE program_options SET is_active = true WHERE kind = 'TECHNOLOGY' AND code = 'T02'`);
-    await sql(`DELETE FROM centre_technologies`);
+    await sql(`INSERT INTO centre_technologies SELECT $1, id FROM program_options WHERE kind = 'TECHNOLOGY' AND deleted_at IS NULL ON CONFLICT DO NOTHING`, [centre]);
   });
 
   it('wants another alternate e-mail; the alternate (WhatsApp) number may be the mobile number', async () => {

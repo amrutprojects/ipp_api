@@ -78,10 +78,18 @@ Then, as Super Admin, open **Approvals → Officers**. "Districts without an off
    Admin). Only a centre login fills in students' forms and receives the "approved" notifications of its batches.
    - Manage → Roles → Add role, e.g. "Centre Auditor", with at least: `dashboard.view`, `students.view`,
      `students.create` (New student), `students.edit`, `documents.view`, `documents.verify`, `approval.approve`,
-     `approval.return`, `batches.view` (also the notifications), `batches.create`, `batches.edit` ("Edit and add
-     students": a batch made with fewer students than the batch size starts only once "Add candidates" completes it).
+     `approval.return`, `batches.view`, `batches.create`, `batches.edit` ("Edit and add students": a batch made with
+     fewer students than the batch size starts only once "Add candidates" completes it), `technologies.view` and
+     `technologies.edit` ("Technologies of a centre": the centre's own technologies, and Add technology).
      Without `followups.view` the centre sees no follow-ups; `batches.run` (start and end a batch) stays with the
      Super Admin unless the centres should start their own batches.
+   - **Final approved candidates: View** (`final_approved.view`) decides whether this login sees the final approval:
+     the "Final approved" stage, filter and counts, the last step of the history, and the bell. Without it a final
+     approved student shows as still "With Head Office" (or "With Super Admin" while Head Office approval is off).
+     Migration 0022 gives it to every role there is; a role made afterwards has it only if ticked.
+   - **Technologies are centre-wise** (migration 0021): every technology of the live database is SMG-01's. Another centre
+     offers none until it is given some (Masters → Technologies, choose the centre); its students cannot be given a
+     technology, nor its batches one, until then.
    - Manage → Users → Add user with that role and centre SMG-01.
 2. **Landing texts.** Manage → CMS: the saved texts still speak of registering online. Change them to registering at the
    centre:
@@ -92,7 +100,9 @@ Then, as Super Admin, open **Approvals → Officers**. "Districts without an off
    - the documents section ("You will upload them through the official registration portal");
    - the FAQ "Where can I register?", whose answer is "Register on the official portal: {register_url}".
 
-   The "Register Now" buttons need no change: they are hidden while self-registration is off.
+   The "Register Now" and "Login" buttons need no change: they are hidden while self-registration is off, and students
+   cannot log in then (the portal's login page says to contact the centre). The FAQs whose answer has {register_url} or
+   {login_url} ("Where can I register?", "How can I access my account?") are left off the page until it opens again.
 
 ## Check (as each role)
 

@@ -1,3 +1,4 @@
+import { finalShownAs, type FinalShownAs } from '../../program/final-view';
 import { env } from '../../config/env';
 import { rows, transaction, type Db } from '../../db/pool';
 import { can, type PanelUser } from '../../http/auth';
@@ -219,6 +220,18 @@ async function snapshot(db: Db, q: ScopedListQuery, admin: boolean) {
   };
 }
 type Snapshot = Awaited<ReturnType<typeof snapshot>>;
+
+/* The snapshot as a user without "Final approved candidates: View" sees it: no final approval in it. */
+function shownSnapshot(data: Snapshot, as: FinalShownAs): Snapshot {
+  if (as === 'APPROVED') return data;
+  return {
+    ...data,
+    students: data.students.map((s) =>
+      s.approval_stage === 'APPROVED' ? { ...s, approval_stage: as, final_verified: false } : s,
+    ),
+    events: new Map([...data.events].map(([id, list]) => [id, list.filter((e) => e.to_stage !== 'APPROVED')])),
+  };
+}
 
 /* -------------------------------------------------------------------------------------------------------------- stages */
 
@@ -511,10 +524,13 @@ export const TOO_MANY_ROWS = 'There are more rows than one Excel sheet can hold.
 export async function applicantsExport(q: StudentListQuery, user: PanelUser): Promise<{ fileName: string; data: Buffer }> {
   /* Batch changes and history clears: only for those who may make them. */
   const admin = can(user, 'batch_changes.manage');
+  /* The final approval only for those who see it (program/final-view.ts): else as still with the last officer. */
+  const as = await finalShownAs(user);
   const data = await transaction(async (db) => {
     /* One snapshot of every record; refused by the database if anything were written. */
     await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
-    return snapshot(db, { ...q, centres: user.centres }, admin);
+    const final = as === 'APPROVED' ? q.final : undefined;
+    return shownSnapshot(await snapshot(db, { ...q, final, centres: user.centres, finalAs: as }, admin), as);
   });
   const sheets = workbook(data, admin);
   if (sheets.some((s) => s.rows.length > SHEET_MAX_ROWS)) throw AppError.conflict(TOO_MANY_ROWS, 'EXPORT_TOO_LARGE');

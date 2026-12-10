@@ -212,6 +212,17 @@ describe('the registration and login pages', () => {
     expect((await get(viewer, '/cms/faqs')).body.data[0].answer).toBe('Register at {register_url}, then log in at {login_url}.');
   });
 
+  it('while self-registration is closed, leave out the answers that lead to the register or login page', async () => {
+    await faq('Where?', { answer: 'Register at {register_url}.' });
+    await faq('Account?', { answer: 'Log in at {login_url}.' });
+    await faq('Fees?', { answer: 'None.' });
+    await pool.query(`INSERT INTO settings (key, value) VALUES ('self_registration', '{"open": false}') ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
+    const closed = (await landing()).body.data;
+    expect([closed.registration_open, closed.faqs.map((f: { question: string }) => f.question)]).toEqual([false, ['Fees?']]);
+    await pool.query(`UPDATE settings SET value = '{"open": true}' WHERE key = 'self_registration'`);
+    expect((await landing()).body.data.faqs.map((f: { question: string }) => f.question)).toEqual(['Where?', 'Account?', 'Fees?']);
+  });
+
   it('migration 0014 gives the two starting answers the tokens, leaving an edited answer alone', async () => {
     await pool.query(
       `INSERT INTO cms_faqs (question, answer, answer_kind, display_order) VALUES

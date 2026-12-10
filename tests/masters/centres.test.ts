@@ -389,6 +389,8 @@ describe('PATCH /manage/centres/:id', () => {
 describe('PATCH /manage/centres/:id/status', () => {
   it('activates and deactivates; only an active center is accepted from a student', async () => {
     const { id } = await add();
+    /* A new centre offers no technology until it is given some. */
+    await pool.query(`INSERT INTO centre_technologies SELECT $1, id FROM program_options WHERE kind = 'TECHNOLOGY' AND deleted_at IS NULL`, [id]);
     await makeApplication('SUBMITTED', { centre: id });
     const values = await formValues(id);
     const errors = async () => (await checkForm(await loadProgram(), values, { step: 2 })).errors;

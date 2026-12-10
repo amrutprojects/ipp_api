@@ -1,6 +1,7 @@
 import { Readable } from 'node:stream';
 import { Api } from '../../http/api';
 import { panelOf } from '../../http/auth';
+import { finalShownAs, shownBatch } from '../../program/final-view';
 import { created, ok } from '../../http/respond';
 import { XLSX_MIME } from '../../lib/xlsx';
 import { batchExport } from './batch-export.service';
@@ -11,6 +12,9 @@ import { disposition, send } from './files.service';
 export const batchesApi = new Api('Panel: batches');
 const api = batchesApi;
 const NOT_FOUND = 'Batch not found';
+/* A batch as the user sees it: the final approval only with "Final approved candidates: View" (program/final-view.ts). */
+type Shown = Parameters<typeof shownBatch>[0];
+const shown = async <B extends Shown>(res: Parameters<typeof panelOf>[0], b: B): Promise<B> => shownBatch(b, await finalShownAs(panelOf(res)));
 
 api.get(
   '/manage/batches',
@@ -22,7 +26,8 @@ api.get(
   },
   async ({ res, query }) => {
     const { items, meta } = await listBatches(query, panelOf(res));
-    ok(res, items, undefined, meta);
+    const as = await finalShownAs(panelOf(res));
+    ok(res, items.map((b) => shownBatch(b, as)), undefined, meta);
   },
 );
 
@@ -37,13 +42,13 @@ api.post(
     status: 201,
   },
   async ({ req, res, body }) =>
-    created(res, await createBatch(req, panelOf(res), body), 'Batch created and sent to the Divisional Officer'),
+    created(res, await shown(res, await createBatch(req, panelOf(res), body)), 'Batch created and sent to the Divisional Officer'),
 );
 
 api.get(
   '/manage/batches/:id',
   { auth: 'panel', can: 'batches.view', scope: { batch: 'id' }, summary: 'One batch with its students', returns: 'BatchDetail', params: batchParams, notFound: NOT_FOUND },
-  async ({ res, params }) => ok(res, await batch(params.id)),
+  async ({ res, params }) => ok(res, await shown(res, await batch(params.id))),
 );
 
 api.get(
@@ -73,7 +78,7 @@ api.patch(
     notFound: NOT_FOUND,
     body: updateBatchBody,
   },
-  async ({ req, res, params, body }) => ok(res, await updateBatch(req, panelOf(res), params.id, body), 'Batch saved'),
+  async ({ req, res, params, body }) => ok(res, await shown(res, await updateBatch(req, panelOf(res), params.id, body)), 'Batch saved'),
 );
 
 api.post(
@@ -88,7 +93,7 @@ api.post(
     body: addMembersBody,
   },
   async ({ req, res, params, body }) =>
-    ok(res, await addMembers(req, panelOf(res), params.id, body.ids), 'Candidates added and sent to the Divisional Officer'),
+    ok(res, await shown(res, await addMembers(req, panelOf(res), params.id, body.ids)), 'Candidates added and sent to the Divisional Officer'),
 );
 
 api.post(
@@ -103,7 +108,7 @@ api.post(
     notFound: NOT_FOUND,
     body: batchRunBody,
   },
-  async ({ req, res, params, body }) => ok(res, await startBatch(req, panelOf(res), params.id, body), 'Batch started'),
+  async ({ req, res, params, body }) => ok(res, await shown(res, await startBatch(req, panelOf(res), params.id, body)), 'Batch started'),
 );
 
 api.post(
@@ -118,5 +123,5 @@ api.post(
     notFound: NOT_FOUND,
     body: batchRunBody,
   },
-  async ({ req, res, params, body }) => ok(res, await endBatch(req, panelOf(res), params.id, body), 'Batch ended'),
+  async ({ req, res, params, body }) => ok(res, await shown(res, await endBatch(req, panelOf(res), params.id, body)), 'Batch ended'),
 );

@@ -194,15 +194,11 @@ describe('PUT /manage/applicants/:id/form', () => {
   it('accepts a value no longer offered while it stays, and offers the technologies of the new centre', async () => {
     const s = await makeApplication('SUBMITTED', { centre, values: { technology: 'T03' } });
     const id = s.student.id;
-    const other = await makeCentre({ name: 'Pune Center', district: 'PUN' });
+    const other = await makeCentre({ name: 'Pune Center', district: 'PUN', technologies: ['T05'] });
     await pool.query(`UPDATE program_options SET is_active = false WHERE kind = 'GENDER' AND code = 'Female'`);
     await pool.query(
       `UPDATE program_options SET is_active = false, deleted_at = now() WHERE kind = 'TECHNOLOGY' AND code = 'T03'`,
     );
-    await pool.query(`INSERT INTO centre_technologies (centre_id, option_id) VALUES ($1, $2)`, [
-      other,
-      await optionId('TECHNOLOGY', 'T05'),
-    ]);
     expect((await edit(id, { landmark: 'Near the school', gender: 'Female', technology: 'T03' })).status).toBe(200);
     const texts = new Map(((await view(id)).view_fields as { key: string; text: string }[]).map((f) => [f.key, f.text]));
     expect(texts.get('technology')).toBe('Web Design & Development');

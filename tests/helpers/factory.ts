@@ -37,13 +37,22 @@ export const optionId = async (kind: string, code: string): Promise<string> =>
 export const districtId = async (code = 'NAS'): Promise<string> =>
   (await one<{ id: string }>(`SELECT id FROM districts WHERE code = $1 AND deleted_at IS NULL`, [code]))!.id;
 
+/*
+ * A centre. Technologies are centre-wise (a centre with none offers none), so a test centre offers every technology of the
+ * master that is not deleted, unless `technologies` lists the codes (none: []).
+ */
 export async function makeCentre(
-  over: { name?: string; code?: string; district?: string; active?: boolean } = {},
+  over: { name?: string; code?: string; district?: string; active?: boolean; technologies?: string[] } = {},
 ): Promise<string> {
   const i = next();
   const row = await one<{ id: string }>(
     `INSERT INTO centres (district_id, name, code, is_active) VALUES ($1, $2, $3, $4) RETURNING id`,
     [await districtId(over.district), over.name ?? `Test Center ${i}`, over.code ?? `TC${i}`, over.active ?? true],
+  );
+  await one(
+    `INSERT INTO centre_technologies (centre_id, option_id)
+     SELECT $1, id FROM program_options WHERE kind = 'TECHNOLOGY' AND deleted_at IS NULL AND ($2::text[] IS NULL OR code = ANY($2::text[]))`,
+    [row!.id, over.technologies ?? null],
   );
   return row!.id;
 }
