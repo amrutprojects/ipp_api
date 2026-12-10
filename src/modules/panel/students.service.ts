@@ -14,6 +14,7 @@ import {
 } from '../../program/approval';
 import {
   APPLICATION_STAGES,
+  HIDDEN_STAGES,
   APPROVAL_FILTERS,
   FOLLOW_UP_KIND,
   STAGES,
@@ -63,7 +64,9 @@ export async function summary(centres: Centres, as: FinalShownAs = 'APPROVED') {
     if (r.approval) approvals[shownStage(r.approval, as)] += r.n;
     if (r.approval === 'RETURNED') approvals.AWAITING += r.n;
   }
-  const stages = keysOf(STAGES).map((code) => ({ code, label: STAGES[code], count: counts[code] }));
+  const stages = keysOf(STAGES)
+    .filter((code) => !HIDDEN_STAGES.includes(code))
+    .map((code) => ({ code, label: STAGES[code], count: counts[code] }));
   return { total, counts, stages, follow_ups: followUps, approvals };
 }
 
@@ -87,7 +90,7 @@ export async function filters(centres: Centres, as: FinalShownAs = 'APPROVED') {
     /* Also a switched-off one: forms that chose it can still be found. */
     technologies: techs.map((o) => ({ id: o.id, name: repeated(o) ? `${shownName(o)} (${o.code})` : shownName(o) })),
     stages: keysOf(APPLICATION_STAGES)
-      .filter((code) => as === 'APPROVED' || code !== 'APPROVED')
+      .filter((code) => (as === 'APPROVED' || code !== 'APPROVED') && !HIDDEN_STAGES.includes(code))
       .map((code) => ({ code, label: APPLICATION_STAGES[code] })),
     follow_ups: followUps,
   };

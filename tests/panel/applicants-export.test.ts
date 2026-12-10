@@ -269,7 +269,7 @@ describe('Export to Excel of the student list (GET /manage/applicants/export.xls
       'OTP Verified Date': '-',
       'Step 1 Completion Status': 'Not completed',
       'Form Submission Status': 'Not submitted',
-      'Current Application Stage': 'Signed up online – form not started',
+      'Current Application Stage': 'Form not started',
       'Current Verification Stage': '-',
       'Final Verification Status': 'Not verified',
       'Documents Uploaded': '0',
@@ -279,7 +279,7 @@ describe('Export to Excel of the student list (GET /manage/applicants/export.xls
     /* No form yet: the name and mobile number of the account. */
     expect(at(w.otp)['Mobile Number']).toBe(w.otp.mobile);
     expect(at(w.otp)['Account Created Date']).toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
-    expect(at(w.draft.student)).toMatchObject({ 'First Name': 'Draft', 'Current Application Stage': 'Signed up online – form not started' });
+    expect(at(w.draft.student)).toMatchObject({ 'First Name': 'Draft', 'Current Application Stage': 'Form not started' });
     expect(at(w.basic.student)).toMatchObject({
       'Step 1 Completion Status': 'Completed',
       'Step 2 Completion Status': 'Not completed',

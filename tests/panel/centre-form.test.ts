@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { one } from '../../src/db/pool';
+import { NEW_STUDENT_BY_CENTRE } from '../../src/modules/panel/centre-form.routes';
 import { closeDatabase, resetDatabase } from '../helpers/db';
 import {
   FILES,
@@ -101,8 +102,14 @@ describe('a new student at the centre', () => {
     expect(p).toEqual({ status: 'SUBMITTED', centre });
   });
 
+  it('the Super Admin does not add a student (403)', async () => {
+    const res = await post('/manage/applicants/new', admin.token, { ...student, centre_id: centre });
+    expect([res.status, res.body.message]).toEqual([403, NEW_STUDENT_BY_CENTRE]);
+  });
+
   it('a student of another centre is 404', async () => {
-    const { id } = (await post('/manage/applicants/new', admin.token, { ...student, centre_id: other })).body.data;
+    const elsewhere = await makePanelUser({ permissions: ['students.view', 'students.create'] }, { centres: [other] });
+    const { id } = (await post('/manage/applicants/new', elsewhere.token, { ...student, centre_id: other })).body.data;
     expect((await get(`/manage/applicants/${id}/draft`, auditor.token)).status).toBe(404);
   });
 });

@@ -83,10 +83,9 @@ describe('counts, filters and the list', () => {
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual({
       total: 10,
-      /* The online sign-up whose OTP was never verified counts as "form not started" too: the panel shows no OTP. */
+      /* The old online sign-ups count in the total, with no tile of their own. */
       counts: { VERIFIED: 2, CENTRE_ADDED: 0, BASIC_DONE: 1, MAIN_DONE: 1, SUBMITTED: 6 },
       stages: [
-        { code: 'VERIFIED', label: 'Signed up online – form not started', count: 2 },
         { code: 'CENTRE_ADDED', label: 'Added at the centre – form not started', count: 0 },
         { code: 'BASIC_DONE', label: 'Step 1 filled (Basic Details)', count: 1 },
         { code: 'MAIN_DONE', label: 'Step 2 filled (Main Form)', count: 1 },
@@ -140,7 +139,6 @@ describe('counts, filters and the list', () => {
       { id: puneCentre, name: 'Pune Center' },
     ]);
     expect(data.stages).toEqual([
-      { code: 'VERIFIED', label: 'Signed up online – form not started' },
       { code: 'CENTRE_ADDED', label: 'Added at the centre – form not started' },
       { code: 'BASIC_DONE', label: 'Step 1 filled' },
       { code: 'MAIN_DONE', label: 'Step 2 filled' },
@@ -257,7 +255,7 @@ describe('counts, filters and the list', () => {
       centre: null,
       centre_id: null,
     });
-    expect(rows.get(verified.id)).toMatchObject({ stage: 'VERIFIED', stage_label: 'Signed up online – form not started' });
+    expect(rows.get(verified.id)).toMatchObject({ stage: 'VERIFIED', stage_label: 'Form not started' });
     expect(rows.get(basic.student.id)).toMatchObject({ stage: 'BASIC_DONE', main_completed_at: null, district: 'Nashik' });
     expect(rows.get(main.student.id)).toMatchObject({ stage: 'MAIN_DONE', stage_label: 'Step 2 filled (Main Form)' });
 

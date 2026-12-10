@@ -44,6 +44,7 @@ const draftParams = z.object({ id: uuid('Student').transform((v) => v.toLowerCas
 const stepDraftParams = draftParams.merge(stepParams);
 const docDraftParams = draftParams.merge(docTypeParams);
 const CAN = { auth: 'panel', can: 'students.create', notFound: STUDENT_NOT_FOUND } as const;
+export const NEW_STUDENT_BY_CENTRE = "A new student is added by their centre's login.";
 
 /* The account the panel fills, of the user's centres, while its form is a draft (else 404 / 409). */
 async function draftAccount(user: PanelUser, id: string): Promise<StudentAccount> {
@@ -64,6 +65,8 @@ api.post(
   { ...CAN, status: 201, summary: 'Makes the account of a student who registers at the centre', returns: '{ id, centre_id }', body: newStudentBody },
   async ({ req, res, body }) => {
     const user = panelOf(res);
+    /* A student is added by the login of their centre, never by the Super Admin. */
+    if (user.isSuper) throw AppError.forbidden(NEW_STUDENT_BY_CENTRE);
     let centre = body.centre_id?.toLowerCase() ?? null;
     if (!centre) {
       if (user.centres?.length !== 1) throw AppError.validation([{ field: 'body.centre_id', message: 'Select the centre' }]);

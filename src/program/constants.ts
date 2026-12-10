@@ -84,11 +84,12 @@ export type Step = 1 | 2;
 /* -------------------------------------------------------------------------------------------------- how far a student got */
 
 /*
- * VERIFIED: accounts made online by the students, with no form yet, OTP verified or not (the centre's list of students to
- * call in, now that students no longer sign up online); CENTRE_ADDED: made by the centre (New student), form not started yet.
+ * VERIFIED: accounts made online by the students before self-registration closed, with no form yet (OTP verified or not):
+ * neither a tile nor a filter of its own any more (HIDDEN_STAGES), only the label of those students; CENTRE_ADDED: made by
+ * the centre (New student), form not started yet.
  */
 export const STAGES = {
-  VERIFIED: 'Signed up online – form not started',
+  VERIFIED: 'Form not started',
   CENTRE_ADDED: 'Added at the centre – form not started',
   BASIC_DONE: 'Step 1 filled (Basic Details)',
   MAIN_DONE: 'Step 2 filled (Main Form)',
@@ -146,7 +147,7 @@ export const APPROVAL_FILTERS = ['AWAITING', 'RETURNED', 'WITH_CANDIDATE', ...AP
 export type ApprovalFilter = (typeof APPROVAL_FILTERS)[number];
 /* The "Stage of application" filter: how far the form got, then whom it is with. */
 export const APPLICATION_STAGES = {
-  VERIFIED: 'Signed up online – form not started',
+  VERIFIED: 'Form not started',
   CENTRE_ADDED: 'Added at the centre – form not started',
   BASIC_DONE: 'Step 1 filled',
   MAIN_DONE: 'Step 2 filled',
@@ -156,6 +157,8 @@ export const APPLICATION_STAGES = {
   ...STAGE_STATUS,
 } as const;
 export type ApplicationStage = keyof typeof APPLICATION_STAGES;
+/* Stages counted in the total but with no tile and no filter option: the old online sign-ups. */
+export const HIDDEN_STAGES: readonly string[] = ['VERIFIED'];
 
 /* --------------------------------------------------------------------------------------------------------------- batches */
 
