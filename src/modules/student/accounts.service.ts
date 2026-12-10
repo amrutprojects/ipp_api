@@ -1,3 +1,4 @@
+import { registrationOpen } from '../../program/registration';
 import type { Request } from 'express';
 import { DatabaseError } from 'pg';
 import { config } from '../../config';
@@ -216,6 +217,8 @@ export const accountsService = {
    * e-mail cannot end up with a verified account carrying their own password.
    */
   async register(req: Request, body: SignupBody): Promise<OtpTiming> {
+    if (!(await registrationOpen()))
+      throw new AppError(403, 'Registration is done at your centre. Please visit your centre to register.', 'REGISTRATION_CLOSED');
     if ((await byEmail(body.email))?.verified_at) throw accountExists();
     const centre = await one<{ id: string }>(
       `SELECT id FROM centres WHERE id = $1 AND is_active AND deleted_at IS NULL`,

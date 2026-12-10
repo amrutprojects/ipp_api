@@ -88,6 +88,29 @@ const ENDPOINTS: Row[] = [
   ['get', '/manage/link', 'panel', 'link.view'],
   ['post', '/manage/link/retry', 'panel', ['link.manage', 'batches.edit']],
   ['post', '/manage/link/test', 'panel', 'link.manage'],
+  /* The officers' approval chain (docs/OFFICER_APPROVALS.md). */
+  ...(['/summary', '/dashboard', '/applications', '/applications/:id', '/applications/:id/documents/:code', '/batches', '/batches/:id', '/districts', '/centres', '/chain', '/head-office'].map(
+    (p): Row => ['get', `/manage/officer${p}`, 'panel', ['officer.view', 'officer.division', 'officer.coep', 'officer.head_office']],
+  )),
+  ...(['/approve', '/batches/:id/approve', '/applications/:id/approve', '/applications/:id/reject'].map(
+    (p): Row => ['post', `/manage/officer${p}`, 'panel', ['officer.division', 'officer.coep', 'officer.head_office']],
+  )),
+  ['put', '/manage/officer/chain', 'super', null],
+  ['put', '/manage/officer/head-office', 'super', null],
+  ['get', '/manage/officer/officers', 'super', null],
+  ['put', '/manage/officer/officers/:userId/districts', 'super', null],
+  ['get', '/manage/notifications', 'panel', 'batches.view'],
+  ['post', '/manage/notifications/read', 'panel', 'batches.view'],
+  /* Forms filled at the centre, and the students' own sign-up. */
+  ['post', '/manage/applicants/new', 'panel', 'students.create'],
+  ['get', '/manage/applicants/:id/draft', 'panel', 'students.create'],
+  ['put', '/manage/applicants/:id/draft/steps/:step', 'panel', 'students.create'],
+  ['post', '/manage/applicants/:id/draft/documents', 'panel', 'students.create'],
+  ['delete', '/manage/applicants/:id/draft/documents/:docType', 'panel', 'students.create'],
+  ['get', '/manage/applicants/:id/draft/documents/:docType/file', 'panel', 'students.create'],
+  ['post', '/manage/applicants/:id/draft/submit', 'panel', 'students.create'],
+  ['get', '/manage/settings/registration', 'panel', null],
+  ['put', '/manage/settings/registration', 'super', null],
 ];
 const declared = () => panelApis.flatMap((a) => a.endpoints);
 const address = (path: string, ids: { id?: string; centreId?: string } = {}) =>
@@ -112,10 +135,10 @@ beforeAll(async () => {
 afterAll(closeDatabase);
 
 describe('who may call the panel', () => {
-  it('has the 65 endpoints of the panel, each with its guard, permissions and scope', () => {
+  it('has the 95 endpoints of the panel, each with its guard, permissions and scope', () => {
     const shown = (list: Row[]) => list.map((e) => JSON.stringify(e.slice(0, 4).concat(e[4] ? [e[4]] : []))).sort();
     expect(shown(declared().map((e) => [e.method, e.path, e.auth, e.can ?? null, e.scope] as Row))).toEqual(shown(ENDPOINTS));
-    expect(ENDPOINTS).toHaveLength(65);
+    expect(ENDPOINTS).toHaveLength(95);
   });
 
   it.each(ENDPOINTS.filter(([, , auth]) => auth !== 'public'))('%s %s needs a panel session', async (method, path) => {

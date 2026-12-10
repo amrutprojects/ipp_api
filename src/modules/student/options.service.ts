@@ -1,3 +1,4 @@
+import { registrationOpen } from '../../program/registration';
 import { rows } from '../../db/pool';
 import { fileRule } from '../../lib/file-type';
 import { byType } from '../../program/built-in';
@@ -37,7 +38,7 @@ const coded = (o: ProgramOption) => ({ code: o.code, name: o.nameEn, name_mr: o.
  * and in centre_settings each centre's own (a student's are the ones of the centre their form names).
  */
 export async function options() {
-  const [program, districts, centres, settings] = await Promise.all([
+  const [program, districts, centres, settings, registration_open] = await Promise.all([
     loadProgram(),
     rows<{ id: string; name: string; code: string }>(
       `SELECT id, name, code FROM districts WHERE is_active ORDER BY lower(name), id`,
@@ -47,6 +48,7 @@ export async function options() {
        WHERE c.is_active ORDER BY lower(c.name), c.id`,
     ),
     studentSettings(),
+    registrationOpen(),
   ]);
   const { support, welcome, help } = settings.defaults;
   const list = (kind: string) => program.options(kind);
@@ -77,6 +79,8 @@ export async function options() {
     welcome,
     help,
     centre_settings: settings.centres,
+    /* false = students do not sign up themselves: the centre fills their form. */
+    registration_open,
     /* The same choices one list at a time, as the portal's type of this answer has them. */
     regions: list('REGION').map(ref),
     castes: list('CASTE').map(ref),

@@ -127,7 +127,7 @@ async function batchOf(db: Db, id: string): Promise<LinkMessage['batch'] | null>
   };
 }
 
-interface ApplicationData {
+export interface ApplicationData {
   id: string;
   data: Record<string, unknown>;
   aadhaar_last4: string | null;
@@ -149,7 +149,7 @@ function scoreText(text: string, form: Form): string {
   return form.grading_type === 'CGPA' && form.cgpa_scale ? `${text} / ${form.cgpa_scale}` : text;
 }
 
-async function applicationOf(
+export async function applicationOf(
   db: Db,
   program: Program,
   p: ApplicationData,
@@ -250,6 +250,22 @@ async function applicationsOf(db: Db, m: OutboxRow): Promise<LinkApplication[]> 
   const out: LinkApplication[] = [];
   for (const p of list) out.push(await applicationOf(db, program, p, ACTION[m.kind], m.kind === 'TRANSFER' ? m.from_batch_id : null));
   return out;
+}
+
+/* One form of a batch as a message tells of it (fields, documents, the Auditor's corrections), for the officers' screens. */
+export async function formOfBatch(db: Db, id: string): Promise<LinkApplication | null> {
+  const p = await one<ApplicationData>(
+    `SELECT p.id, p.data, p.aadhaar_last4, p.registration_code, p.registration_number, p.submitted_at, p.approved_at,
+            u.name AS approved_by, a.full_name, a.email, a.mobile,
+            (SELECT e.reason FROM approval_events e
+             WHERE e.application_id = p.id AND e.action = 'APPROVE' AND e.from_stage = 'AUDITOR' AND e.cleared_at IS NULL
+             ORDER BY e.seq DESC LIMIT 1) AS approval_reason
+     FROM applications p JOIN student_accounts a ON a.id = p.account_id LEFT JOIN panel_users u ON u.id = p.approved_by
+     WHERE p.id = $1 AND p.batch_id IS NOT NULL AND p.status = 'SUBMITTED' AND p.deleted_at IS NULL AND a.deleted_at IS NULL`,
+    [id],
+    db,
+  );
+  return p && applicationOf(db, await loadProgram(db), p, 'UPDATE');
 }
 
 /* null = there is nothing to say any more (the batch was deleted). */

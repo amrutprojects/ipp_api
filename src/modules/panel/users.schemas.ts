@@ -57,11 +57,16 @@ const fields = {
   all_centres: z.boolean({ invalid_type_error: 'all_centres must be true or false' }),
   centre_ids: centreIds,
   permissions: overrides,
+  /* A Divisional Officer's districts (officer.division): they decide the forms of these districts' batches. */
+  district_ids: z
+    .array(uuid('District'), { invalid_type_error: 'Districts must be a list' })
+    .max(200, 'At most 200 districts')
+    .transform((a) => [...new Set(a.map((id) => id.toLowerCase()))]),
 };
 
 export const newUserBody = z
   .object({ ...fields, password, mobile: fields.mobile.optional(), all_centres: fields.all_centres.default(false) })
-  .partial({ centre_ids: true, permissions: true })
+  .partial({ centre_ids: true, permissions: true, district_ids: true })
   .strict();
 export type NewUserBody = z.infer<typeof newUserBody>;
 

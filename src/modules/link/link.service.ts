@@ -4,6 +4,7 @@ import { one, transaction } from '../../db/pool';
 import { AppError } from '../../http/errors';
 import { logger } from '../../lib/logger';
 import { recordOfficerMove } from '../../program/approval';
+import { notifyFinalApproved } from '../../program/chain';
 import type { ApprovalStage, StagePoint } from '../../program/constants';
 import { audit } from '../../services/audit';
 import { storage } from '../../services/storage';
@@ -92,6 +93,8 @@ async function decide(req: Request, d: Decision): Promise<DecisionResult> {
         by: d.by,
         at: new Date(d.at),
       });
+      /* Final approval: the centre's Auditor is told (the bell of the panel). */
+      if (to === 'APPROVED') await notifyFinalApproved(db, [p.id], d.by.role);
       await audit.inTx(db, req, {
         action: 'edp.application.decision',
         resource: 'application',

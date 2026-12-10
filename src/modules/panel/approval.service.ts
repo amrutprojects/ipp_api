@@ -1,3 +1,4 @@
+import { entryStage, holdChain, type OfficerStage } from '../../program/chain';
 import { centreSql } from '../../program/scope';
 import type { Request } from 'express';
 import type { PoolClient } from 'pg';
@@ -67,11 +68,13 @@ async function approveForms(
         },
       ]);
   }
-  const moved = await rows<{ id: string; stage: 'BATCH' | 'DIVISION' }>(
+  /* A form of a batch (sent back by an officer) goes to the first officers' level that is on (program/chain.ts). */
+  const entry = entryStage(await holdChain(db));
+  const moved = await rows<{ id: string; stage: 'BATCH' | OfficerStage }>(
     `UPDATE applications SET approved_at = now(), approved_by = $1, stage_updated_at = now(),
-       approval_stage = CASE WHEN batch_id IS NULL THEN 'BATCH' ELSE 'DIVISION' END
+       approval_stage = CASE WHEN batch_id IS NULL THEN 'BATCH' ELSE $3 END
      WHERE id = ANY($2::uuid[]) RETURNING id, approval_stage AS stage`,
-    [user.id, ready],
+    [user.id, ready, entry],
     db,
   );
   for (const p of moved)
@@ -80,7 +83,7 @@ async function approveForms(
   await enqueueApplications(
     db,
     'RESUBMIT',
-    moved.filter((p) => p.stage === 'DIVISION').map((p) => p.id),
+    moved.filter((p) => p.stage !== 'BATCH').map((p) => p.id),
   );
   return { approved: moved.map((r) => r.id), waiting: counted.filter((r) => !allVerified(r)) };
 }

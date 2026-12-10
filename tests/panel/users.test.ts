@@ -196,6 +196,7 @@ describe('panel users', () => {
       role: { id: viewerRole, name: 'Viewer', is_super: false },
       all_centres: false,
       centres: [{ id: centre, name: 'Nashik Centre', code: 'NC1' }],
+      districts: [],
       permissions: [{ permission: 'students.edit', allowed: true }],
       is_active: true,
       last_login_at: null,

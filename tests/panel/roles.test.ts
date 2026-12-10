@@ -33,6 +33,7 @@ describe('GET /manage/permissions', () => {
       centre_wise: true,
       actions: [
         { key: 'students.view', action: 'view', label: 'View' },
+        { key: 'students.create', action: 'create', label: 'Fill a new form (at the centre)' },
         { key: 'students.export', action: 'export', label: 'Export' },
         { key: 'students.edit', action: 'edit', label: 'Edit form and documents' },
         { key: 'students.delete', action: 'delete', label: 'Delete and restore' },

@@ -20,6 +20,7 @@ export const PERMISSION_MODULES = [
     centreWise: true,
     actions: [
       { key: 'view', label: 'View' },
+      { key: 'create', label: 'Fill a new form (at the centre)' },
       { key: 'export', label: 'Export' },
       { key: 'edit', label: 'Edit form and documents' },
       { key: 'delete', label: 'Delete and restore' },
@@ -125,6 +126,22 @@ export const PERMISSION_MODULES = [
     ],
   },
   { key: 'activity', label: 'Activity log', centreWise: false, actions: [{ key: 'view', label: 'View' }] },
+  /*
+   * The officers' approval chain (docs/OFFICER_APPROVALS.md), as it was in Sarthi: see the officers' screens, and decide at a
+   * level. By district (a Divisional Officer's districts), not by centre. The Super Admin decides only the final approval while
+   * Head Office approval is off, whatever their permissions.
+   */
+  {
+    key: 'officer',
+    label: 'Officer approval',
+    centreWise: false,
+    actions: [
+      { key: 'view', label: 'View (read-only)' },
+      { key: 'division', label: 'Decide as Divisional Officer' },
+      { key: 'coep', label: 'Decide as COEP' },
+      { key: 'head_office', label: 'Decide as Head Office' },
+    ],
+  },
 ] as const satisfies readonly PermissionModule[];
 
 type Module = (typeof PERMISSION_MODULES)[number];

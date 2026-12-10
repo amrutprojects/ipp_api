@@ -1,0 +1,97 @@
+# Runbook: officers' approval in IPP (go-live)
+
+This release moves the officers' approval chain (Divisional Officer, COEP, Head Office / Super Admin) from Sarthi into IPP. It
+also adds the approval-chain switches, the Auditor's notification bell, and forms filled at the centre. See
+`docs/OFFICER_APPROVALS.md` for the contract.
+
+**What happens to the live data.** Migrations `0018` and `0019` only add things:
+- new tables: `panel_user_districts`, `panel_notifications`, `panel_notification_reads`;
+- two settings rows: `officer_chain` and `self_registration`. Both start with today's behaviour: every level is on and
+  students can still register.
+- three roles: Divisional Officer, COEP, Head Officer;
+- `students.create` for the roles that already have `students.edit`.
+
+No existing column changes, and no existing row is changed or deleted. Every form keeps its stage and its whole history,
+including the decisions officers made in Sarthi.
+
+## Before (do these first, in this order)
+
+1. **Freeze Sarthi decisions.** Tell the officers to stop deciding in Sarthi from the agreed time.
+2. **Empty both queues:**
+   - In Sarthi: IPP link → outbox, with no PENDING or FAILED decisions left. Every decision Sarthi made must have reached
+     IPP.
+   - In IPP: `SELECT status, count(*) FROM link_outbox GROUP BY 1;` should show no PENDING rows.
+3. **Back up the live IPP database:**
+   ```
+   pg_dump -Fc -f ipp_before_officers_$(date +%Y%m%d_%H%M).dump <live db>
+   ```
+   Keep the file until the release has been accepted.
+4. **Record the stage counts** so you can compare after:
+   ```sql
+   SELECT coalesce(approval_stage, 'AUDITOR') AS stage, count(*) FROM applications
+   WHERE batch_id IS NOT NULL AND deleted_at IS NULL GROUP BY 1 ORDER BY 1;
+   SELECT count(*) FROM approval_events;
+   ```
+
+## Deploy (API and portal together)
+
+1. Deploy `ipp_api` from branch `feature/officer-approvals`.
+2. Set `SARTHI_LINK_ENABLED=false` in the API's environment. While it is `true`, IPP refuses officer decisions with
+   409 `DECIDED_IN_SARTHI`, because Sarthi still owns them.
+3. Run `npm run db:migrate`. It should report `0018_officer_approvals.sql` and `0019_centre_registration.sql`.
+4. Deploy `ipp_front` from branch `feature/officer-approvals`, at the same time as the API.
+
+## Bring the officers over
+
+Choose one of the two options.
+
+**A. Import from Sarthi.** Sarthi is only read. Officers keep their passwords, because both systems use bcrypt.
+1. Set `SARTHI_DB_HOST`, `SARTHI_DB_PORT`, `SARTHI_DB_USER`, `SARTHI_DB_PASSWORD`, `SARTHI_DB_NAME` and `SARTHI_DB_SSL`. A
+   read-only user is enough.
+2. Do a dry run, which changes nothing:
+   ```
+   npm run officers:import
+   ```
+   Read the list it prints:
+   - `SKIPPED` means the e-mail already exists in IPP.
+   - `NOT FOUND` means a district could not be matched by code or name.
+3. Write it:
+   ```
+   npm run officers:import -- --yes
+   ```
+   - Officers of more than one level get one combined role, for example "Divisional Officer + COEP".
+   - Everyone gets every centre.
+   - The Head Office switch is copied from Sarthi.
+
+**B. By hand.** Manage → Users → Add user: pick the role and, for a Divisional Officer, the districts.
+
+Then, as Super Admin, open **Approvals → Officers**. "Districts without an officer" should be empty.
+
+## Check (as each role)
+
+- **Super Admin:**
+  - the Approvals dashboard figures match Sarthi's dashboard;
+  - the stage counts match step 4 of "Before";
+  - `approval_events` has as many rows as before.
+- **Divisional Officer:** sees only their districts' forms and can approve one. Undo by rejecting it back if needed. The
+  history shows both.
+- **COEP / Head Officer:** sees forms only from their own level onwards.
+- **Centre Auditor:** the bell shows once a form of their batch gets the final approval.
+- **Centre Auditor with `students.create`:** Students → "+ New student" fills a form end to end.
+
+## Optional switches (Super Admin)
+
+- **Approvals → Officers → Approval chain:** switch the Divisional Officer, COEP or Head Office level off. Forms waiting at
+  that level move to the next level, recorded as MOVE events in the history. The Auditor and the final level cannot be
+  skipped.
+- **Settings → Student self-registration:** off means students register only at the centre. Students already registered
+  can still sign in.
+
+## Rollback
+
+- **Code:** redeploy the previous API and portal builds, and set `SARTHI_LINK_ENABLED` back to `true`. Sarthi takes over
+  again.
+- **Data:** the new tables and settings can stay; the old code never reads them.
+- **Decisions already taken in IPP:** they are in `applications` and `approval_events`, but Sarthi does not know about them.
+  They have to be repeated in Sarthi by hand, or restore the backup from "Before" step 3. Restoring loses
+  everything done after the backup, so decide before any decision is taken in IPP.

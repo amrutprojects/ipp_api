@@ -1,3 +1,4 @@
+import { entryStage, holdChain } from '../../program/chain';
 import type { Request } from 'express';
 import { DatabaseError } from 'pg';
 import { one, pool, rows, transaction, type Db } from '../../db/pool';
@@ -255,12 +256,13 @@ export async function createBatch(req: Request, user: PanelUser, body: CreateBat
         ],
         db,
       ))!;
+      /* To the first officers' level that is on (program/chain.ts): the Divisional Officer unless that level is off. */
+      const entry = entryStage(await holdChain(db));
       await db.query(
-        `UPDATE applications SET batch_id = $1, approval_stage = 'DIVISION', stage_updated_at = now() WHERE id = ANY($2::uuid[])`,
-        [made.id, waiting.map((c) => c.id)],
+        `UPDATE applications SET batch_id = $1, approval_stage = $3, stage_updated_at = now() WHERE id = ANY($2::uuid[])`,
+        [made.id, waiting.map((c) => c.id), entry],
       );
-      for (const c of waiting)
-        await recordMove(db, { applicationId: c.id, action: 'APPROVE', from: 'BATCH', to: 'DIVISION', by: user });
+      for (const c of waiting) await recordMove(db, { applicationId: c.id, action: 'APPROVE', from: 'BATCH', to: entry, by: user });
       await enqueueBatch(db, 'BATCH', made.id);
       await audit.inTx(db, req, {
         action: 'edp.batch.create',
@@ -376,11 +378,12 @@ export async function addMembers(req: Request, user: PanelUser, id: string, ids:
     if (unverified)
       throw AppError.conflict(`${people(unverified)} of the selected cannot be added: every document must be verified first.`);
     const added = waiting.map((c) => c.id);
+    const entry = entryStage(await holdChain(db));
     await db.query(
-      `UPDATE applications SET batch_id = $1, approval_stage = 'DIVISION', stage_updated_at = now() WHERE id = ANY($2::uuid[])`,
-      [id, added],
+      `UPDATE applications SET batch_id = $1, approval_stage = $3, stage_updated_at = now() WHERE id = ANY($2::uuid[])`,
+      [id, added, entry],
     );
-    for (const c of added) await recordMove(db, { applicationId: c, action: 'APPROVE', from: 'BATCH', to: 'DIVISION', by: user });
+    for (const c of added) await recordMove(db, { applicationId: c, action: 'APPROVE', from: 'BATCH', to: entry, by: user });
     await enqueueApplications(db, 'SUBMIT', added);
     await audit.inTx(db, req, {
       action: 'edp.batch.add_members',

@@ -1,3 +1,4 @@
+import { replaceDistricts } from '../officer/officer.service';
 import type { Request } from 'express';
 import { DatabaseError } from 'pg';
 import { one, pool, rows, transaction, type Db } from '../../db/pool';
@@ -27,6 +28,7 @@ interface UserRow {
   is_super: boolean;
   all_centres: boolean;
   centres: { id: string; name: string; code: string | null }[];
+  districts: { id: string; name: string }[];
   permissions: { permission: string; allowed: boolean }[];
   is_active: boolean;
   last_login_at: Date | null;
@@ -39,6 +41,9 @@ const USER_SELECT = `
          coalesce((SELECT json_agg(json_build_object('id', c.id, 'name', c.name, 'code', c.code) ORDER BY lower(c.name))
                    FROM panel_user_centres uc JOIN centres c ON c.id = uc.centre_id
                    WHERE uc.user_id = u.id AND c.deleted_at IS NULL), '[]') AS centres,
+         coalesce((SELECT json_agg(json_build_object('id', d.id, 'name', d.name) ORDER BY lower(d.name))
+                   FROM panel_user_districts ud JOIN districts d ON d.id = ud.district_id
+                   WHERE ud.user_id = u.id), '[]') AS districts,
          coalesce((SELECT json_agg(json_build_object('permission', o.permission, 'allowed', o.allowed) ORDER BY o.permission)
                    FROM user_permissions o WHERE o.user_id = u.id), '[]') AS permissions,
          u.is_active, u.last_login_at, u.created_at, u.updated_at
@@ -55,6 +60,8 @@ const userDto = (u: UserRow) => ({
   /* The Super Admin has every centre. */
   all_centres: u.is_super || u.all_centres,
   centres: u.centres,
+  /* A Divisional Officer's districts (docs/OFFICER_APPROVALS.md). */
+  districts: u.districts,
   permissions: u.permissions,
   is_active: u.is_active,
   last_login_at: u.last_login_at,
@@ -232,6 +239,7 @@ export async function addUser(req: Request, by: PanelUser, body: NewUserBody) {
       ))!;
       if (!body.all_centres && !role.is_super) await saveCentres(db, user.id, centres);
       await savePermissions(db, user.id, body.permissions ?? []);
+      if (body.district_ids?.length) await replaceDistricts(db, user.id, body.district_ids, []);
       await audit.inTx(db, req, {
         action: 'edp.user.create',
         resource: 'panel_user',
@@ -295,6 +303,7 @@ export async function updateUser(req: Request, by: PanelUser, id: string, body: 
       );
       if (body.centre_ids || body.all_centres !== undefined) await saveCentres(db, id, all || role.is_super ? [] : centres);
       if (body.permissions) await savePermissions(db, id, body.permissions);
+      if (body.district_ids) await replaceDistricts(db, id, body.district_ids);
       await audit.inTx(db, req, {
         action: 'edp.user.update',
         resource: 'panel_user',

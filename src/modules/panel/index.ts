@@ -8,6 +8,8 @@ import { filesApi } from './files.routes';
 import { followUpsApi } from './follow-ups.routes';
 import { historyApi } from './history.routes';
 import { linkPanelApi } from './link.routes';
+import { officerApi } from '../officer';
+import { centreFormApi } from './centre-form.routes';
 import { returnsApi } from './returns.routes';
 import { rolesApi } from './roles.routes';
 import { settingsApi } from './settings.routes';
@@ -33,4 +35,6 @@ export const panelApis: Api[] = [
   batchesApi,
   settingsApi,
   linkPanelApi,
+  officerApi,
+  centreFormApi,
 ];
