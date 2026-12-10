@@ -136,7 +136,8 @@ describe('PUT /manage/technologies/centres/:centreId', () => {
   it('decides what a student of the centre may choose', async () => {
     const errors = async (centre: string, technologyCode: string) =>
       (await checkForm(await loadProgram(), await formValues(centre, { technology: technologyCode }), { step: 2 })).errors;
-    const { code } = (await add(pune, { name_en: 'Drone Technology' })).body.data as { code: string };
+    const login = await makePanelUser({ permissions: ['technologies.edit'] }, { centres: [pune] });
+    const { code } = (await add(pune, { name_en: 'Drone Technology' }, login)).body.data as { code: string };
     await set(pune, ['T03', code]);
     const notOffered = [{ field: 'body.technology', message: 'Technology is not offered at the selected centre' }];
     expect(await errors(pune, 'T05')).toEqual(notOffered);
@@ -167,8 +168,12 @@ describe('PUT /manage/technologies/centres/:centreId', () => {
 });
 
 describe('POST /manage/technologies/centres/:centreId/technologies', () => {
+  /* A centre's own login (its auditor): only they add technologies. */
+  const loginOf = (centre: string) =>
+    makePanelUser({ permissions: ['technologies.view', 'technologies.edit'] }, { centres: [centre] });
+
   it('adds a new technology of the master to the centre, with the next T number', async () => {
-    const res = await add(pune, { name_en: '  Drone Technology ', name_mr: 'ड्रोन तंत्रज्ञान' });
+    const res = await add(pune, { name_en: '  Drone Technology ', name_mr: 'ड्रोन तंत्रज्ञान' }, await loginOf(pune));
     expect(res.status).toBe(201);
     expect(res.body.message).toBe('Added');
     const { code } = res.body.data as { code: string };
@@ -181,28 +186,66 @@ describe('POST /manage/technologies/centres/:centreId/technologies', () => {
     expect(await audits('edp.master.centre_technology_add')).toMatchObject([{ resource_id: pune, details: { code, new: true } }]);
   });
 
-  it('gives the centre the one of that name, if there is one; refuses one it offers or one switched off', async () => {
-    const { code } = (await add(pune, { name_en: 'Drone Technology' })).body.data as { code: string };
-    const again = await add(nashik, { name_en: 'drone technology' });
-    expect(again.body.data).toMatchObject({ code, new: false, centre: { centre_id: nashik, codes: [code] } });
-    refused(await add(nashik, { name_en: 'Drone Technology' }), 409, 'This centre already offers "Drone Technology".');
-    await patch(admin, await technology('T04'), { is_active: false });
-    const name = (await loadProgram()).allOf('TECHNOLOGY').find((o) => o.code === 'T04')!.nameEn;
-    refused(await add(pune, { name_en: name }), 409, `"${name}" is switched off in the Technology master. The Super Admin can switch it on.`);
-    expect(issues(await add(pune, {}))).toEqual({ 'body.name_en': 'Name is required' });
+  it('another centre may have one of the same name, its own; one centre never two of the same name', async () => {
+    const [atPune, atNashik] = [await loginOf(pune), await loginOf(nashik)];
+    const first = (await add(pune, { name_en: 'Drone Technology' }, atPune)).body.data.code as string;
+    const second = await add(nashik, { name_en: 'drone technology' }, atNashik);
+    expect(second.status).toBe(201);
+    const code = second.body.data.code as string;
+    expect(code).not.toBe(first);
+    expect([(await rowOf(pune))!.codes, (await rowOf(nashik))!.codes]).toEqual([[first], [code]]);
+    /* Each centre's own: switching off Nashik's leaves Pune's offered. */
+    await patch(admin, await technology(code), { is_active: false });
+    expect((await loadProgram()).technologies(pune).map((o) => o.code)).toEqual([first]);
+    expect((await loadProgram()).technologies(nashik)).toEqual([]);
+
+    refused(
+      await add(pune, { name_en: 'DRONE TECHNOLOGY' }, atPune),
+      409,
+      'Pune Centre already has a technology named "Drone Technology".',
+    );
+    /* Also when the centre's one is switched off. */
+    refused(
+      await add(nashik, { name_en: 'Drone Technology' }, atNashik),
+      409,
+      'Nashik Centre already has a technology named "drone technology".',
+    );
+    expect(issues(await add(pune, {}, atPune))).toEqual({ 'body.name_en': 'Name is required' });
   });
 
-  it("adds to the user's centres only, with technologies.edit; never from the master list on its own", async () => {
-    const auditor = await makePanelUser({ permissions: ['technologies.view', 'technologies.edit'] }, { centres: [nashik] });
+  it("only a centre's own login adds, to its own centres; never the Super Admin, nor from the master list on its own", async () => {
+    const auditor = await loginOf(nashik);
     expect((await add(nashik, { name_en: 'Robotics' }, auditor)).status).toBe(201);
     refused(await add(pune, { name_en: 'Robotics' }, auditor), 404, 'Centre not found');
     const viewer = await makePanelUser({ permissions: ['technologies.view'] }, { centres: [nashik] });
     expect((await add(nashik, { name_en: 'IoT' }, viewer)).status).toBe(403);
-    refused(await add(NOBODY, { name_en: 'IoT' }), 404, 'Centre not found');
+    refused(await add(pune, { name_en: 'IoT' }, admin), 403, "Technologies are added by the centres' own logins.");
     refused(
       await post(admin, '/masters/TECHNOLOGY', { name_en: 'IoT' }),
       409,
-      'A technology is added to a centre: Masters → Technologies, choose the centre, then Add technology.',
+      "A technology is added by its centre's login: Masters → Technologies, Add technology.",
     );
+  });
+});
+
+describe('a centre never has two technologies of the same name', () => {
+  it('when its list is saved, or when one of its technologies is renamed; two centres may', async () => {
+    const [atPune, atNashik] = [
+      await makePanelUser({ permissions: ['technologies.view', 'technologies.edit'] }, { centres: [pune] }),
+      await makePanelUser({ permissions: ['technologies.view', 'technologies.edit'] }, { centres: [nashik] }),
+    ];
+    const a = (await add(pune, { name_en: 'Drone Technology' }, atPune)).body.data.code as string;
+    const b = (await add(nashik, { name_en: 'Drone Technology' }, atNashik)).body.data.code as string;
+    expect(issues(await set(pune, [a, b]))).toEqual({
+      'body.codes': 'A centre cannot have two technologies named "Drone Technology": choose one of them',
+    });
+    const c = (await add(pune, { name_en: 'Robotics' }, atPune)).body.data.code as string;
+    refused(
+      await patch(admin, await technology(c), { name_en: 'drone technology' }),
+      409,
+      'Pune Centre already has a technology named "drone technology".',
+    );
+    /* Nashik has no Robotics: its Drone Technology may be renamed to it. */
+    expect((await patch(admin, await technology(b), { name_en: 'Robotics' })).status).toBe(200);
   });
 });

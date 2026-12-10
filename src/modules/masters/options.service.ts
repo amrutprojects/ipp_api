@@ -21,7 +21,7 @@ import type { NewOptionBody, OptionListQuery, UpdateOptionBody } from './options
  * off or deleted is no longer offered; forms that hold it still show its name. A rename never changes what a form stores.
  */
 const FIXED_LIST = 'This list is fixed: its entries can be renamed and switched on or off, not added or deleted.';
-const TECHNOLOGY_OF_A_CENTRE = 'A technology is added to a centre: Masters → Technologies, choose the centre, then Add technology.';
+const TECHNOLOGY_OF_A_CENTRE = "A technology is added by its centre's login: Masters → Technologies, Add technology.";
 const duplicateText = (name: string) => `"${name}" is already in this list.`;
 const duplicate = (name: string) => AppError.conflict(duplicateText(name));
 const duplicates = (name: string) => ({
@@ -168,7 +168,8 @@ const END = `(SELECT least(coalesce(max(display_order), 0) + 10, ${ORDER_MAX}) F
 
 /* A new choice at the end of its list (or at `order`). The kind's lock is held by the caller. */
 async function insertOption(db: Db, kind: string, body: NewOptionBody): Promise<OptionRow> {
-  if (await hasName(db, kind, body.name_en)) throw duplicate(body.name_en);
+  /* A technology's name is unique in its centre only (technologies.service.ts checks it). */
+  if (kind !== 'TECHNOLOGY' && (await hasName(db, kind, body.name_en))) throw duplicate(body.name_en);
   const given = body.name_mr ?? null;
   if (isLinkedKind(kind)) {
     const name = kind === 'CASTE' ? (given ?? body.name_en) : body.name_en;
@@ -197,6 +198,23 @@ async function insertOption(db: Db, kind: string, body: NewOptionBody): Promise<
     db,
   );
   return getOption(db, kind, row!.id);
+}
+
+/*
+ * A technology renamed to `name`: refused if a centre that has it has another technology of that name (a centre never has two of
+ * the same name; two centres may).
+ */
+async function assertNameFreeInCentres(db: Db, id: string, name: string): Promise<void> {
+  const clash = await one<{ centre: string }>(
+    `SELECT c.name AS centre FROM centre_technologies mine
+     JOIN centre_technologies other ON other.centre_id = mine.centre_id AND other.option_id <> mine.option_id
+     JOIN program_options o ON o.id = other.option_id AND o.deleted_at IS NULL AND lower(o.name_en) = lower($2)
+     JOIN centres c ON c.id = mine.centre_id
+     WHERE mine.option_id = $1 LIMIT 1`,
+    [id, name],
+    db,
+  );
+  if (clash) throw AppError.conflict(`${clash.centre} already has a technology named "${name}".`);
 }
 
 /*
@@ -274,6 +292,7 @@ export const optionsService = {
         await assertKind(db, kind);
         await lockKind(db, kind);
         const before = await getOption(db, kind, id);
+        if (kind === 'TECHNOLOGY' && body.name_en) await assertNameFreeInCentres(db, id, body.name_en);
         await db.query(
           `UPDATE program_options SET name_en = $2, name_mr = $3, display_order = $4, is_active = $5 WHERE id = $1`,
           [

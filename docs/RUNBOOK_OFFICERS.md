@@ -87,9 +87,11 @@ Then, as Super Admin, open **Approvals → Officers**. "Districts without an off
      the "Final approved" stage, filter and counts, the last step of the history, and the bell. Without it a final
      approved student shows as still "With Head Office" (or "With Super Admin" while Head Office approval is off).
      Migration 0022 gives it to every role there is; a role made afterwards has it only if ticked.
-   - **Technologies are centre-wise** (migration 0021): every technology of the live database is SMG-01's. Another centre
-     offers none until it is given some (Masters → Technologies, choose the centre); its students cannot be given a
-     technology, nor its batches one, until then.
+   - **Technologies are centre-wise** (migrations 0021, 0024): every technology of the live database is SMG-01's. Each
+     centre's own login adds its technologies (Masters → Technologies → Add technology); the Super Admin adds none, but
+     ticks a centre's list, renames and switches technologies off. Two centres may each have a technology of the same name
+     (each with its own code); one centre never has two of the same name. Another centre offers none until its login adds
+     some; its students cannot be given a technology, nor its batches one, until then.
    - Manage → Users → Add user with that role and centre SMG-01.
 2. **Landing texts.** Manage → CMS: the saved texts still speak of registering online. Change them to registering at the
    centre:

@@ -56,7 +56,9 @@ const lockCentre = async (db: Db, centreId: string) => {
     throw AppError.notFound('Centre not found');
 };
 
-const duplicateText = (name: string) => `"${name}" is already in the Technology master.`;
+/* A centre never has two technologies of the same name (any capitals); two centres may (each its own technology). */
+const sameNameText = (centre: string, name: string) => `${centre} already has a technology named "${name}".`;
+const SUPER_DOES_NOT_ADD = "Technologies are added by the centres' own logins.";
 
 export const technologiesService = {
   /* The user's centres, A to Z, and the technologies they may give them (null = every one). */
@@ -83,6 +85,16 @@ export const technologiesService = {
         throw AppError.validation([
           { field: 'body.codes', message: 'Choose technologies your centres offer, or add a new one with Add technology' },
         ]);
+      const twice = await one<{ name_en: string }>(
+        `SELECT min(name_en) AS name_en FROM program_options WHERE upper(code) = ANY($1::text[]) AND kind = 'TECHNOLOGY'
+         GROUP BY lower(name_en) HAVING count(*) > 1 LIMIT 1`,
+        [body.codes],
+        db,
+      );
+      if (twice)
+        throw AppError.validation([
+          { field: 'body.codes', message: `A centre cannot have two technologies named "${twice.name_en}": choose one of them` },
+        ]);
       await db.query('DELETE FROM centre_technologies WHERE centre_id = $1', [centreId]);
       await db.query('INSERT INTO centre_technologies (centre_id, option_id) SELECT $1, x FROM unnest($2::uuid[]) AS x', [
         centreId,
@@ -94,29 +106,29 @@ export const technologiesService = {
   },
 
   /*
-   * Adds a technology to a centre: a new one of the Technology master (the next code, T13, …), or the one that already has
-   * this name, which the centre then offers too. One that is switched off, or that the centre offers already, is refused.
-   * The route checked the centre is the user's.
+   * Adds a technology to a centre: always a new one of the Technology master (the next code, T13, …) that is the centre's own,
+   * also when another centre has one of that name. Refused when this centre already has one of that name (any capitals, also
+   * one switched off). The route checked the centre is the user's, and that the user is not the Super Admin.
    */
-  add(who: By, centreId: string, body: NewCentreTechnologyBody) {
-    return orConflict({ uq_program_options_name: duplicateText(body.name_en), uq_program_options_code: duplicateText(body.name_en) }, () =>
+  add(who: By, centreId: string, body: NewCentreTechnologyBody, superAdmin = false) {
+    return orConflict({ uq_program_options_code: sameNameText('This centre', body.name_en) }, () =>
       transaction(async (db) => {
         await lockCentre(db, centreId);
+        if (superAdmin) throw AppError.forbidden(SUPER_DOES_NOT_ADD);
         await lockTechnologies(db);
-        const same = await one<{ id: string; code: string; name_en: string; is_active: boolean; offered: boolean }>(
-          `SELECT o.id, o.code, o.name_en, o.is_active,
-                  EXISTS (SELECT 1 FROM centre_technologies t WHERE t.centre_id = $2 AND t.option_id = o.id) AS offered
-           FROM program_options o WHERE o.kind = 'TECHNOLOGY' AND o.deleted_at IS NULL AND lower(o.name_en) = lower($1)`,
+        const same = await one<{ name_en: string; centre: string }>(
+          `SELECT o.name_en, c.name AS centre FROM centre_technologies t
+           JOIN program_options o ON o.id = t.option_id AND o.kind = 'TECHNOLOGY' AND o.deleted_at IS NULL
+           JOIN centres c ON c.id = t.centre_id
+           WHERE t.centre_id = $2 AND lower(o.name_en) = lower($1) LIMIT 1`,
           [body.name_en, centreId],
           db,
         );
-        if (same?.offered) throw AppError.conflict(`This centre already offers "${same.name_en}".`);
-        if (same && !same.is_active)
-          throw AppError.conflict(`"${same.name_en}" is switched off in the Technology master. The Super Admin can switch it on.`);
-        const option = same ?? (await insertTechnology(db, { name_en: body.name_en, name_mr: body.name_mr, is_active: true }));
+        if (same) throw AppError.conflict(sameNameText(same.centre, same.name_en));
+        const option = await insertTechnology(db, { name_en: body.name_en, name_mr: body.name_mr, is_active: true });
         await db.query('INSERT INTO centre_technologies (centre_id, option_id) VALUES ($1, $2)', [centreId, option.id]);
-        await record(db, who, 'edp.master.centre_technology_add', 'centre', centreId, { code: option.code, new: !same });
-        return { centre: (await centres(db, null, centreId))[0]!, code: option.code, new: !same };
+        await record(db, who, 'edp.master.centre_technology_add', 'centre', centreId, { code: option.code, new: true });
+        return { centre: (await centres(db, null, centreId))[0]!, code: option.code, new: true };
       }),
     );
   },

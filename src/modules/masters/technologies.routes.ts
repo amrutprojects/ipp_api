@@ -50,12 +50,17 @@ technologiesApi.post(
     auth: 'panel',
     can: 'technologies.edit',
     scope: { centre: 'centreId' },
-    summary: 'Adds a technology to a centre: a new one of the Technology master, or the one of that name, which the centre then offers',
+    summary:
+      "Adds a technology to a centre: always a new one, the centre's own (403 for the Super Admin; 409 when the centre has one of that name)",
     returns: `{ centre: ${CENTRE}, code, new }`,
     params: centreParams,
     notFound: NOT_FOUND,
     body: newCentreTechnologyBody,
     status: 201,
   },
-  async (c) => created(c.res, await technologiesService.add(by(c), c.params.centreId, c.body), 'Added'),
+  async (c) => {
+    /* A centre's own login adds its technologies; the Super Admin sees, ticks and renames them, and switches them off. */
+    const superAdmin = panelOf(c.res).isSuper;
+    created(c.res, await technologiesService.add(by(c), c.params.centreId, c.body, superAdmin), 'Added');
+  },
 );

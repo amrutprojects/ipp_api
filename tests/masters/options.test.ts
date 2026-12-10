@@ -246,8 +246,10 @@ describe('POST /manage/masters/:kind', () => {
 
   it('a technology (added to a centre) gets the next T number, and a deleted one is never given again', async () => {
     const centre = await makeCentre({ technologies: [] });
+    /* Added by the centre's own login (never the Super Admin). */
+    const login = await makePanelUser({ permissions: ['technologies.edit'] }, { centres: [centre] });
     const addTo = async (name_en: string) => {
-      const { code } = (await post(admin, `/technologies/centres/${centre}/technologies`, { name_en })).body.data as { code: string };
+      const { code } = (await post(login, `/technologies/centres/${centre}/technologies`, { name_en })).body.data as { code: string };
       return (await one<{ id: string; code: string; display_order: number }>(
         `SELECT id, code, display_order FROM program_options WHERE kind = 'TECHNOLOGY' AND code = $1`,
         [code],
@@ -270,8 +272,10 @@ describe('POST /manage/masters/:kind', () => {
       expect.stringMatching(/^"same" is already in this list\.$/i) as string,
     );
     oneOf(201, await two('CASTE', { name_en: 'Same' }, { name_en: 'Same' }), 409, '"Same" is already in this list.');
-    const centre = `/technologies/centres/${await makeCentre({ technologies: [] })}/technologies`;
-    const both = await Promise.all([post(admin, centre, { name_en: 'Robotics' }), post(admin, centre, { name_en: 'Drones' })]);
+    const centreId = await makeCentre({ technologies: [] });
+    const centre = `/technologies/centres/${centreId}/technologies`;
+    const login = await makePanelUser({ permissions: ['technologies.edit'] }, { centres: [centreId] });
+    const both = await Promise.all([post(login, centre, { name_en: 'Robotics' }), post(login, centre, { name_en: 'Drones' })]);
     expect(both.map((r) => r.status)).toEqual([201, 201]);
     expect(both.map((r) => r.body.data.code).sort()).toEqual(['T13', 'T14']);
   });

@@ -29,9 +29,9 @@ export function issues(res: Response): Record<string, string> {
   return out;
 }
 
-export function refused(res: Response, status: 400 | 404 | 409, message: string): void {
+export function refused(res: Response, status: 400 | 403 | 404 | 409, message: string): void {
   expect({ status: res.status, message: res.body.message, data: res.body.data }).toEqual({ status, message, data: null });
-  expect(res.body.error.code).toBe({ 400: 'BAD_REQUEST', 404: 'NOT_FOUND', 409: 'CONFLICT' }[status]);
+  expect(res.body.error.code).toBe({ 400: 'BAD_REQUEST', 403: 'FORBIDDEN', 404: 'NOT_FOUND', 409: 'CONFLICT' }[status]);
 }
 
 /* Of two requests at the same time one is done; the other one is answered with the message. */

@@ -77,11 +77,15 @@ const followUpChoices = () =>
 /* The choices of the list's filters; a caste that is switched off is one too (forms may hold it). */
 export async function filters(centres: Centres, as: FinalShownAs = 'APPROVED') {
   const [choices, program, followUps] = await Promise.all([filterChoices(centres), loadProgram(), followUpChoices()]);
+  /* Two centres may each have a technology of the same name: then its code tells them apart ("… (T14)"). */
+  const techs = program.allOf('TECHNOLOGY');
+  const named = (o: (typeof techs)[number]) => shownName(o).toLowerCase();
+  const repeated = (o: (typeof techs)[number]) => techs.filter((t) => named(t) === named(o)).length > 1;
   return {
     ...choices,
     categories: program.allOf('CASTE').map((o) => ({ id: o.id, name: shownName(o) })),
     /* Also a switched-off one: forms that chose it can still be found. */
-    technologies: program.allOf('TECHNOLOGY').map((o) => ({ id: o.id, name: shownName(o) })),
+    technologies: techs.map((o) => ({ id: o.id, name: repeated(o) ? `${shownName(o)} (${o.code})` : shownName(o) })),
     stages: keysOf(APPLICATION_STAGES)
       .filter((code) => as === 'APPROVED' || code !== 'APPROVED')
       .map((code) => ({ code, label: APPLICATION_STAGES[code] })),
