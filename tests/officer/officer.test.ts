@@ -155,6 +155,72 @@ describe('the approval chain', () => {
   });
 });
 
+describe('what the centre sees as final approved', () => {
+  /* The centre's bell and its batch: unread notifications, and the batch's final approved count and readiness. */
+  const centreSees = async () => {
+    const bell = await get('/manage/notifications', auditor.token);
+    const b = (await get(`/manage/batches/${batch}`, auditor.token)).body.data;
+    return {
+      unread: bell.body.meta.unread,
+      by: bell.body.data[0]?.body ?? null,
+      finalApproved: b.stages.APPROVED,
+      ready: b.run.ready,
+    };
+  };
+  const nothingFinal = { unread: 0, by: null, finalApproved: 0, ready: false };
+
+  it('Head Office on: only the Head Office’s approval is final; the Divisional Officer’s and COEP’s are not, and the Super Admin cannot give it', async () => {
+    const id = await inBatch();
+    await post(`${BASE}/applications/${id}/approve`, divisionOfficer.token, {});
+    expect(await centreSees()).toEqual(nothingFinal);
+    await post(`${BASE}/applications/${id}/approve`, coep.token, {});
+    expect(await stageOf(id)).toBe('HEAD_OFFICE');
+    expect(await centreSees()).toEqual(nothingFinal);
+
+    /* The Super Admin decides only at their own level, which is off while the Head Office is on. */
+    expect((await post(`${BASE}/applications/${id}/approve`, admin.token, {})).status).toBe(409);
+    expect(await stageOf(id)).toBe('HEAD_OFFICE');
+    expect(await centreSees()).toEqual(nothingFinal);
+
+    await post(`${BASE}/applications/${id}/approve`, headOfficer.token, {});
+    expect(await centreSees()).toEqual({
+      unread: 1,
+      by: expect.stringContaining('finally approved by Head Office'),
+      finalApproved: 1,
+      ready: true,
+    });
+  });
+
+  it('Head Office off: only the Super Admin’s approval is final; COEP’s goes to the Super Admin and the Head Officer cannot decide', async () => {
+    await put(`${BASE}/chain`, admin.token, { headOffice: false });
+    const id = await inBatch();
+    await post(`${BASE}/applications/${id}/approve`, divisionOfficer.token, {});
+    await post(`${BASE}/applications/${id}/approve`, coep.token, {});
+    expect(await stageOf(id)).toBe('ADMIN');
+    expect(await centreSees()).toEqual(nothingFinal);
+
+    expect((await post(`${BASE}/applications/${id}/approve`, headOfficer.token, {})).status).toBe(409);
+    expect(await centreSees()).toEqual(nothingFinal);
+
+    await post(`${BASE}/applications/${id}/approve`, admin.token, {});
+    expect(await centreSees()).toEqual({
+      unread: 1,
+      by: expect.stringContaining('finally approved by Super Admin'),
+      finalApproved: 1,
+      ready: true,
+    });
+  });
+
+  it('switching levels off never makes a form final: the Head Office’s forms go to the Super Admin', async () => {
+    const id = await inBatch();
+    await post(`${BASE}/applications/${id}/approve`, divisionOfficer.token, {});
+    await post(`${BASE}/applications/${id}/approve`, coep.token, {});
+    await put(`${BASE}/chain`, admin.token, { division: false, coep: false, headOffice: false });
+    expect(await stageOf(id)).toBe('ADMIN');
+    expect(await centreSees()).toEqual(nothingFinal);
+  });
+});
+
 describe('officers and their districts', () => {
   it('lists the Divisional Officers and replaces their districts', async () => {
     const list = await get(`${BASE}/officers`, admin.token);

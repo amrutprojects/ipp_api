@@ -78,7 +78,10 @@ Then, as Super Admin, open **Approvals → Officers**. "Districts without an off
    Admin). Only a centre login fills in students' forms and receives the "approved" notifications of its batches.
    - Manage → Roles → Add role, e.g. "Centre Auditor", with at least: `dashboard.view`, `students.view`,
      `students.create` (New student), `students.edit`, `documents.view`, `documents.verify`, `approval.approve`,
-     `approval.return`, `batches.view` (also the notifications), `batches.create`.
+     `approval.return`, `batches.view` (also the notifications), `batches.create`, `batches.edit` ("Edit and add
+     students": a batch made with fewer students than the batch size starts only once "Add candidates" completes it).
+     Without `followups.view` the centre sees no follow-ups; `batches.run` (start and end a batch) stays with the
+     Super Admin unless the centres should start their own batches.
    - Manage → Users → Add user with that role and centre SMG-01.
 2. **Landing texts.** Manage → CMS: the saved texts still speak of registering online. Change them to registering at the
    centre:
