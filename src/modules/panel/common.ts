@@ -16,6 +16,8 @@ import type { Actor } from '../../services/audit';
 export const STUDENT_NOT_FOUND = 'Student not found';
 export const NO_FILE = 'No file has been uploaded for this document';
 export const FINALLY_APPROVED = 'This form is finally approved and can no longer be changed.';
+export const WITH_OFFICERS =
+  'This form is with the officers (Divisional Officer, COEP, Head Office): it can be changed only once it is rejected back to the Auditor.';
 
 export const actor = (user: PanelUser): Actor => ({ kind: 'PANEL', id: user.id });
 export const people = (n: number) => `${n} student${n === 1 ? '' : 's'}`;
@@ -136,8 +138,16 @@ export const folderOf = (p: Application | null, form: Form, account: Pick<Accoun
 
 /* ---------------------------------------------------------------------------------------------------------- corrections */
 
-/* The Auditor may correct a submitted form until its final approval … */
-export const canEdit = (p: Application | null) => p?.status === 'SUBMITTED' && p.approval_stage !== 'APPROVED';
+/*
+ * With an officer: sent in a batch to the Divisional Officer, COEP, Head Office (or the Super Admin's final step), not yet
+ * finally approved. A rejection by the Divisional Officer brings it back to the Auditor (no stage); one by COEP or Head Office
+ * only to the officer before, so it stays with the officers.
+ */
+export const withOfficers = (p: Application | null) =>
+  !!p?.approval_stage && p.approval_stage !== 'BATCH' && p.approval_stage !== 'APPROVED';
+/* The Auditor may correct a submitted form while it is with them (or waiting for a batch): never with the officers or after final approval … */
+export const canEdit = (p: Application | null) =>
+  p?.status === 'SUBMITTED' && p.approval_stage !== 'APPROVED' && !withOfficers(p);
 /* … except the sign-in, and the district of a student in a batch (a batch is of one district). */
 export const lockedFields = (p: Application | null) => ['email', ...(p?.batch_id ? ['district_id'] : [])];
 

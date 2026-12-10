@@ -4,7 +4,7 @@ import type { PanelUser } from '../../http/auth';
 import { AppError } from '../../http/errors';
 import { FOLLOW_UP_KIND, type FollowUpStatus } from '../../program/constants';
 import { audit } from '../../services/audit';
-import { actor, studentAccount } from './common';
+import { actor, applicationOf, studentAccount } from './common';
 import { CHOOSE_STATUS, type FollowUpBody } from './follow-ups.schemas';
 
 /*
@@ -56,10 +56,14 @@ export async function followUps(accountId: string, db: Db = pool) {
   return list.map(followUpDto);
 }
 
-/* Records a follow-up with a status that is switched on; answers the whole history. */
+export const FINAL_NO_FOLLOW_UP = 'This student is finally approved: no follow-up is added any more.';
+
+/* Records a follow-up with a status that is switched on (not for a finally approved student); answers the whole history. */
 export async function addFollowUp(req: Request, user: PanelUser, accountId: string, body: FollowUpBody) {
   return transaction(async (db) => {
     await studentAccount(accountId, db);
+    if ((await applicationOf(accountId, db))?.approval_stage === 'APPROVED')
+      throw AppError.conflict(FINAL_NO_FOLLOW_UP, 'FINALLY_APPROVED');
     if (!(await followUpStatuses(db)).some((s) => s.code === body.status))
       throw AppError.validation([{ field: 'body.status', message: CHOOSE_STATUS }]);
     const saved = (await one<{ seq: number }>(

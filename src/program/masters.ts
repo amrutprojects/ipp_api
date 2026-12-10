@@ -132,7 +132,7 @@ export class Program {
   }
 
   /*
-   * The technologies offered to a student of a centre: the active ones chosen for the centre (centre_technologies). Centre-wise:
+   * The technologies offered to a student of a centre: the active ones ticked for the centre (centre_technologies). Centre-wise:
    * a centre with none, or no centre, offers none.
    */
   technologies(centreId: string | null | undefined): ProgramOption[] {
@@ -192,7 +192,8 @@ export async function loadProgram(db: Db = pool): Promise<Program> {
   const chosen = () =>
     rows<{ centre_id: string; code: string }>(
       `SELECT t.centre_id, o.code FROM centre_technologies t
-       JOIN program_options o ON o.id = t.option_id AND o.is_active AND o.kind = 'TECHNOLOGY'`,
+       JOIN program_options o ON o.id = t.option_id AND o.is_active AND o.kind = 'TECHNOLOGY'
+       WHERE t.is_active`,
       [],
       db,
     );

@@ -16,7 +16,7 @@ import {
 } from '../../program/document-checks';
 import { audit } from '../../services/audit';
 import { OPEN_RETURN, openReturn, WITH_CANDIDATE } from '../../program/returns';
-import { actor, applicationOf, FINALLY_APPROVED, lockedApplication, NO_FILE, studentAccount } from './common';
+import { actor, applicationOf, FINALLY_APPROVED, lockedApplication, NO_FILE, studentAccount, WITH_OFFICERS, withOfficers } from './common';
 
 /* The Auditor's approval of submitted forms, and the check of each of their documents. */
 
@@ -134,6 +134,7 @@ export async function verifyDocument(req: Request, user: PanelUser, accountId: s
     const p = await lockedApplication(accountId, db);
     if (p?.status !== 'SUBMITTED') throw AppError.conflict("Only a submitted form's documents can be verified.");
     if (p.approval_stage === 'APPROVED') throw AppError.conflict(FINALLY_APPROVED);
+    if (withOfficers(p)) throw AppError.conflict(WITH_OFFICERS, 'WITH_OFFICERS');
     const file = await rows(`SELECT 1 FROM application_files WHERE application_id = $1 AND document_code = $2`, [p.id, code], db);
     if (!file.length) throw AppError.notFound(NO_FILE);
     const { rowCount } = verified

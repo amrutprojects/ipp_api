@@ -12,6 +12,7 @@ import {
   makePanelUser,
   type TestPanelUser,
 } from '../helpers/factory';
+import { WITH_OFFICERS } from '../../src/modules/panel/common';
 import { applicationRow, audits, detailsOf, eventsOf, get, post, setStage, UNKNOWN_ID } from './helpers';
 
 let admin: TestPanelUser;
@@ -111,16 +112,17 @@ describe('the check of each document', () => {
     });
   });
 
-  it('is possible at every stage from the submission to the final approval', async () => {
+  it('is possible while the form is with the Auditor; not with the officers or after the final approval', async () => {
     const batch = await makeBatch({ centre, by: admin });
-    for (const state of ['SUBMITTED', 'VERIFIED_DOCS', 'BATCH', 'DIVISION', 'RETURNED'] as const) {
+    for (const state of ['SUBMITTED', 'VERIFIED_DOCS', 'BATCH', 'RETURNED'] as const) {
       const s = await makeApplication(state, { centre, by: admin, batch });
       expect([state, (await verify(s.student.id, 'PHOTO', state === 'SUBMITTED')).status]).toEqual([state, 200]);
     }
     const later = await makeApplication('DIVISION', { centre, by: admin, batch });
-    for (const stage of ['COEP', 'HEAD_OFFICE', 'ADMIN']) {
-      await setStage(later.student.id, stage);
-      expect([stage, (await verify(later.student.id, 'PHOTO', stage !== 'COEP')).status]).toEqual([stage, 200]);
+    for (const stage of ['DIVISION', 'COEP', 'HEAD_OFFICE', 'ADMIN']) {
+      if (stage !== 'DIVISION') await setStage(later.student.id, stage);
+      const res = await verify(later.student.id, 'PHOTO', false);
+      expect([stage, res.status, res.body.message]).toEqual([stage, 409, WITH_OFFICERS]);
       /* The stage stays as it is. */
       expect((await applicationRow(later.student.id)).approval_stage).toBe(stage);
     }

@@ -15,6 +15,7 @@ import {
   type TestApplication,
   type TestPanelUser,
 } from '../helpers/factory';
+import { FINAL_NO_FOLLOW_UP } from '../../src/modules/panel/follow-ups.service';
 import { applicationRow, audits, detailsOf, fieldsOf, get, patch, post, put, setStage, UNKNOWN_ID } from './helpers';
 
 afterAll(closeDatabase);
@@ -739,12 +740,13 @@ describe('GET /manage/applicants/:id', () => {
     expect(await ids(viewer.token, '')).toEqual([]);
   });
 
-  it('says at which stage it can be changed', async () => {
+  it('says at which stage it can be changed: with the Auditor, not with the officers', async () => {
     const batch = await makeBatch({ centre, by: admin });
     for (const [state, can, locked] of [
       ['SUBMITTED', true, ['email']],
       ['BATCH', true, ['email']],
-      ['DIVISION', true, ['email', 'district_id']],
+      ['DIVISION', false, ['email', 'district_id']],
+      ['RETURNED', true, ['email', 'district_id']],
       ['APPROVED', false, ['email', 'district_id']],
     ] as const) {
       const s = await makeApplication(state, { centre, by: admin, batch });
@@ -754,7 +756,7 @@ describe('GET /manage/applicants/:id', () => {
     const coep = await makeApplication('DIVISION', { centre, by: admin, batch });
     await setStage(coep.student.id, 'COEP');
     expect((await view(coep.student.id, admin.token)).body.data).toMatchObject({
-      can_edit: true,
+      can_edit: false,
       approval: { stage: 'COEP', stage_label: 'With COEP' },
     });
   });
@@ -769,6 +771,17 @@ describe('follow-ups', () => {
     student = await makeAccount({ verified: false });
   });
   const url = (id = student.id) => `/manage/applicants/${id}/follow-ups`;
+
+  it('are not added once the student is finally approved; the earlier ones stay', async () => {
+    const centre = await makeCentre();
+    const batch = await makeBatch({ centre, by: admin });
+    const s = await makeApplication('DIVISION', { centre, by: admin, batch });
+    expect((await post(url(s.student.id), admin.token, { status: 'CALLED' })).status).toBe(201);
+    await setStage(s.student.id, 'APPROVED');
+    const refused = await post(url(s.student.id), admin.token, { status: 'SECOND_CALL' });
+    expect([refused.status, refused.body.message]).toEqual([409, FINAL_NO_FOLLOW_UP]);
+    expect((await get(url(s.student.id), admin.token)).body.data.map((f: { status: string }) => f.status)).toEqual(['CALLED']);
+  });
 
   it('are kept, newest first, and the newest is the current one', async () => {
     const first = await post(url(), admin.token, { status: 'CALLED', note: '  Did not pick up; call again tomorrow  ' });

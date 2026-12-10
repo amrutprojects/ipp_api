@@ -240,13 +240,15 @@ describe('the program from start to end', () => {
       other_centre: 0,
     });
     expect((await request('get', '/manage/summary', admin.token)).body.data.approvals).toMatchObject({ BATCH: 0, DIVISION: 2 });
-    /* In a batch: the district stays, and so does the center it is at. */
+    /* In a batch: the form is with the officers, and the center it is at stays. */
     const districts = (await request('get', '/manage/districts', admin.token)).body.data as { id: string; name: string }[];
     const pune = districts.find((d) => d.name === 'Pune')!.id;
     const moved = await request('put', `/manage/applicants/${students[0]!.id}/form`, admin.token).send({
       data: { district_id: pune },
     });
-    expect(moved.body.error.details[0].message).toBe('District cannot be changed: the student is in a batch');
+    /* With the Divisional Officer: the form is not changed at all. */
+    expect(moved.status).toBe(409);
+    expect(moved.body.error.code).toBe('WITH_OFFICERS');
     expect((await request('delete', `/manage/centres/${centre}`, admin.token)).body.message).toMatch(
       /^This center cannot be deleted while .*batch/,
     );

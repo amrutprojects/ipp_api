@@ -17,6 +17,7 @@ import {
   request,
   type TestPanelUser,
 } from '../helpers/factory';
+import { WITH_OFFICERS } from '../../src/modules/panel/common';
 import { applicationRow, audits, detailsOf, fieldsOf, get, post, put, setStage, UNKNOWN_ID } from './helpers';
 
 let admin: TestPanelUser;
@@ -326,13 +327,14 @@ describe('PUT /manage/applicants/:id/form', () => {
     expect(await one(`SELECT * FROM student_accounts WHERE id = $1`, [id])).toEqual(before);
   });
 
-  it('is possible at every stage until the final approval; in a batch the district is fixed', async () => {
+  it('is possible while the form is with the Auditor; never with the officers or after the final approval; in a batch the district is fixed', async () => {
     const batch = await makeBatch({ centre, by: admin });
     const o = { centre, by: admin, batch };
     const pune = await districtId('PUN');
     const waiting = await makeApplication('BATCH', o);
     expect((await edit(waiting.student.id, { district_id: pune })).status).toBe(200);
-    for (const state of ['DIVISION', 'RETURNED'] as const) {
+    /* Rejected by the Divisional Officer: back with the Auditor, in its batch. */
+    for (const state of ['RETURNED'] as const) {
       const s = await makeApplication(state, o);
       expect(detailsOf(await edit(s.student.id, { district_id: pune }))).toEqual([
         { field: 'body.district_id', message: 'District cannot be changed: the student is in a batch' },
@@ -340,16 +342,17 @@ describe('PUT /manage/applicants/:id/form', () => {
       /* The same district is no change; everything else can be corrected. */
       expect((await edit(s.student.id, { district_id: await districtId(), landmark: 'Near the temple' })).status).toBe(200);
     }
-    const coep = await makeApplication('DIVISION', o);
-    await setStage(coep.student.id, 'COEP');
-    const res = await edit(coep.student.id, { qualification_board: 'Fergusson College' });
-    expect(res.body.data).toMatchObject({ approval: { stage: 'COEP' }, can_edit: true });
-    expect((await audits('edp.application.edit')).at(-1)!.details).toMatchObject({ stage: 'COEP' });
 
     const refused = async (id: string) => {
       const r = await edit(id, { landmark: 'x' });
       return [r.status, r.body.message];
     };
+    /* With any officer: the Divisional Officer, COEP, Head Office or the Super Admin's final step. */
+    for (const stage of ['DIVISION', 'COEP', 'HEAD_OFFICE', 'ADMIN'] as const) {
+      const s = await makeApplication('DIVISION', o);
+      if (stage !== 'DIVISION') await setStage(s.student.id, stage);
+      expect([stage, ...(await refused(s.student.id))]).toEqual([stage, 409, WITH_OFFICERS]);
+    }
     expect(await refused((await makeApplication('APPROVED', o)).student.id)).toEqual([
       409,
       'This form is finally approved and can no longer be changed.',
@@ -404,9 +407,12 @@ describe('POST /manage/applicants/:id/documents', () => {
       [applicationId, code],
     ))!;
 
-  it('replaces a document, which has to be verified again, and adds one', async () => {
+  it('replaces a document, which has to be verified again, and adds one; not while the form is with the officers', async () => {
     const batch = await makeBatch({ centre, by: admin });
-    const s = await makeApplication('DIVISION', {
+    const sent = await makeApplication('DIVISION', { centre, by: admin, batch });
+    const refusedUpload = await upload(sent.student.id, [['PHOTO', FILES.pdf, 'photo.pdf']]);
+    expect([refusedUpload.status, refusedUpload.body.message]).toEqual([409, WITH_OFFICERS]);
+    const s = await makeApplication('BATCH', {
       centre,
       by: admin,
       batch,
@@ -433,7 +439,7 @@ describe('POST /manage/applicants/:id/documents', () => {
     expect(d.documents[1]).toMatchObject({ verified: { verified: true }, file: { uploaded_at: '2026-01-01T00:00:00.000Z' } });
     expect(d.documents_verified).toEqual({ verified: false, at: null, by: null });
     expect(d.edits[0].changes).toEqual([{ key: 'PHOTO', label: 'Photo', from: 'photo.pdf', to: 'photo-new.pdf' }]);
-    expect(d.approval.stage).toBe('DIVISION');
+    expect(d.approval.stage).toBe('BATCH');
 
     /* Never over the old file, which is gone once the new one is saved. */
     const now = await fileRow(s.applicationId, 'PHOTO');
@@ -460,7 +466,7 @@ describe('POST /manage/applicants/:id/documents', () => {
       actor_id: admin.id,
       details: {
         applicationId: s.applicationId,
-        stage: 'DIVISION',
+        stage: 'BATCH',
         documents: [{ document: 'PHOTO', size: data.length, sha256: now.sha256 }],
       },
     });

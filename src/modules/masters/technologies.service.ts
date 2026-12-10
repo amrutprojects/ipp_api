@@ -6,9 +6,10 @@ import { insertTechnology, lockTechnologies } from './options.service';
 import type { CentreTechnologiesBody, NewCentreTechnologyBody } from './technologies.schemas';
 
 /*
- * Technologies are centre-wise: a centre offers the active technologies chosen for it (centre_technologies), and a student of
- * the centre chooses from these only; a centre with none offers none. `codes` = the chosen ones that are not deleted, also
- * those that are switched off (not offered while off).
+ * Technologies are centre-wise: a centre offers the active technologies ticked for it (centre_technologies.is_active), and a
+ * student of the centre chooses from these only; a centre with none ticked offers none. Unticking keeps the technology the
+ * centre's (unticked), so it stays in the centre's list. `codes` = the ticked ones that are not deleted, also those switched
+ * off in the master (not offered while off); `own_codes` = every one the centre has, ticked or not.
  */
 interface CentreTechnologies {
   centre_id: string;
@@ -16,13 +17,15 @@ interface CentreTechnologies {
   centre_code: string;
   district: string;
   codes: string[];
+  own_codes: string[];
 }
 
 function centres(db: Db, scope: Centres, centreId: string | null) {
   const params: unknown[] = [centreId];
   return rows<CentreTechnologies>(
     `SELECT c.id AS centre_id, c.name AS centre, c.code AS centre_code, d.name AS district,
-            coalesce(array_agg(o.code::text ORDER BY o.display_order, o.code) FILTER (WHERE o.id IS NOT NULL), '{}') AS codes
+            coalesce(array_agg(o.code::text ORDER BY o.display_order, o.code) FILTER (WHERE o.id IS NOT NULL AND t.is_active), '{}') AS codes,
+            coalesce(array_agg(o.code::text ORDER BY o.display_order, o.code) FILTER (WHERE o.id IS NOT NULL), '{}') AS own_codes
      FROM centres c
      JOIN districts d ON d.id = c.district_id
      LEFT JOIN centre_technologies t ON t.centre_id = c.id
@@ -66,8 +69,9 @@ export const technologiesService = {
   },
 
   /*
-   * Replaces the technologies a centre offers (also an inactive centre); none = it offers none. A user of some centres only
-   * gives technologies their centres have. The route checked the centre is the user's.
+   * Sets which technologies a centre offers (also an inactive centre): the given ones ticked, the centre's others unticked (kept,
+   * not removed); none = it offers none. A user of some centres only gives technologies their centres have. The route checked
+   * the centre is the user's.
    */
   save(who: By, scope: Centres, centreId: string, body: CentreTechnologiesBody) {
     return transaction(async (db) => {
@@ -94,11 +98,13 @@ export const technologiesService = {
         throw AppError.validation([
           { field: 'body.codes', message: `A centre cannot have two technologies named "${twice.name_en}": choose one of them` },
         ]);
-      await db.query('DELETE FROM centre_technologies WHERE centre_id = $1', [centreId]);
-      await db.query('INSERT INTO centre_technologies (centre_id, option_id) SELECT $1, x FROM unnest($2::uuid[]) AS x', [
-        centreId,
-        options.map((o) => o.id),
-      ]);
+      const ids = options.map((o) => o.id);
+      await db.query('UPDATE centre_technologies SET is_active = (option_id = ANY($2::uuid[])) WHERE centre_id = $1', [centreId, ids]);
+      await db.query(
+        `INSERT INTO centre_technologies (centre_id, option_id, is_active) SELECT $1, x, true FROM unnest($2::uuid[]) AS x
+         ON CONFLICT (centre_id, option_id) DO UPDATE SET is_active = true`,
+        [centreId, ids],
+      );
       await record(db, who, 'edp.master.centre_technologies', 'centre', centreId, { count: options.length });
       return (await centres(db, null, centreId))[0]!;
     });

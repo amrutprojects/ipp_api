@@ -143,6 +143,8 @@ export async function batch(id: string, db: Db = pool) {
   return {
     ...dto!,
     runs,
+    /* The name, centre, dates, delivery mode and technology can no longer be changed (an officer has approved). */
+    details_locked: await detailsLocked(db, id),
     members: members.map((m) => {
       const approval = approvalDto(m);
       return {
@@ -181,7 +183,7 @@ async function checkCentre(db: Db, id: string): Promise<{ id: string; district_i
  */
 async function technologyId(db: Db, id: string, centreId: string | null): Promise<string> {
   const option = await one<{ id: string; offered: boolean }>(
-    `SELECT id, EXISTS (SELECT 1 FROM centre_technologies t WHERE t.option_id = o.id AND t.centre_id = $2::uuid) AS offered
+    `SELECT id, EXISTS (SELECT 1 FROM centre_technologies t WHERE t.option_id = o.id AND t.centre_id = $2::uuid AND t.is_active) AS offered
      FROM program_options o WHERE kind = 'TECHNOLOGY' AND id = $1 AND is_active AND deleted_at IS NULL FOR SHARE`,
     [id, centreId],
     db,
@@ -276,12 +278,24 @@ export async function createBatch(req: Request, user: PanelUser, body: CreateBat
   return made;
 }
 
-/* Changes the batch details, never its students; a technology must still be active. */
+export const DETAILS_LOCKED = 'An officer has approved students of this batch: its details can no longer be changed. It can still be started.';
+
+/* Approved by an officer: a student of the batch past the Divisional Officer (COEP, Head Office, the final step, approved). */
+export const detailsLocked = async (db: Db, batchId: string): Promise<boolean> =>
+  !!(await one(
+    `SELECT 1 FROM applications WHERE batch_id = $1 AND deleted_at IS NULL
+       AND approval_stage IN ('COEP', 'HEAD_OFFICE', 'ADMIN', 'APPROVED') LIMIT 1`,
+    [batchId],
+    db,
+  ));
+
+/* Changes the batch details, never its students; a technology must still be active. Not once an officer has approved. */
 export async function updateBatch(req: Request, user: PanelUser, id: string, body: UpdateBatchBody) {
   const saved = await orNameTaken(() =>
     transaction(async (db) => {
       const before = (await lockBatch(id, db)) && (await findBatch(id, db));
       if (!before) throw AppError.notFound('Batch not found');
+      if (await detailsLocked(db, id)) throw AppError.conflict(DETAILS_LOCKED, 'DETAILS_LOCKED');
       const after = {
         name: body.name ?? before.name,
         centre_id: body.centre_id?.toLowerCase() ?? before.centre_id,

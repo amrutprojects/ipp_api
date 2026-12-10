@@ -25,6 +25,7 @@ import {
   applicationOf,
   canEdit,
   FINALLY_APPROVED,
+  WITH_OFFICERS,
   formOf,
   lockedApplication,
   lockedFields,
@@ -46,7 +47,8 @@ const auditActor = (editor: Editor) => (editor.kind === 'PANEL' ? actor(editor.u
 
 async function assertCorrectable(p: Application | null, editor: Editor, db: Db = pool): Promise<Application> {
   if (p?.status !== 'SUBMITTED') throw AppError.conflict('Only a submitted form can be changed here.');
-  if (!canEdit(p)) throw AppError.conflict(FINALLY_APPROVED);
+  if (p.approval_stage === 'APPROVED') throw AppError.conflict(FINALLY_APPROVED);
+  if (!canEdit(p)) throw AppError.conflict(WITH_OFFICERS, 'WITH_OFFICERS');
   const returned = await openReturn(db, p.id);
   if (editor.kind === 'PANEL' && returned) throw AppError.conflict(WITH_CANDIDATE, 'WITH_CANDIDATE');
   if (editor.kind === 'CANDIDATE' && !returned) throw AppError.conflict(NOT_RETURNED, 'NOT_RETURNED');

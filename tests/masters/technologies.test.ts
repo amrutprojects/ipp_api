@@ -35,8 +35,8 @@ describe('GET /manage/technologies/centres', () => {
   it('lists the centres that are not deleted, A to Z, with what each offers (nothing = none)', async () => {
     const all = await centres();
     expect(all).toEqual([
-      { centre_id: nashik, centre: 'Nashik Centre', centre_code: 'NASC', district: 'Nashik', codes: [] },
-      { centre_id: pune, centre: 'Pune Centre', centre_code: 'PUNC', district: 'Pune', codes: [] },
+      { centre_id: nashik, centre: 'Nashik Centre', centre_code: 'NASC', district: 'Nashik', codes: [], own_codes: [] },
+      { centre_id: pune, centre: 'Pune Centre', centre_code: 'PUNC', district: 'Pune', codes: [], own_codes: [] },
     ]);
     /* A switched-off centre is still listed; a deleted one is not. */
     await patch(admin, `/centres/${pune}`, { is_active: false });
@@ -60,7 +60,7 @@ describe('GET /manage/technologies/centres', () => {
 });
 
 describe('PUT /manage/technologies/centres/:centreId', () => {
-  it('replaces the selection, in the order of the list', async () => {
+  it('ticks the selection, in the order of the list; an unticked one stays the centre\'s, unticked', async () => {
     const res = await put(admin, `/technologies/centres/${pune}`, { codes: ['t07', ' T03 '] });
     expect(res.status).toBe(200);
     expect(res.body.message).toBe('Saved');
@@ -70,11 +70,15 @@ describe('PUT /manage/technologies/centres/:centreId', () => {
       centre_code: 'PUNC',
       district: 'Pune',
       codes: ['T03', 'T07'],
+      own_codes: ['T03', 'T07'],
     });
     expect(await rowOf(pune)).toEqual(res.body.data);
     expect((await loadProgram()).centreTechnologies()).toEqual({ [pune]: ['T03', 'T07'] });
-    expect((await set(pune, ['T05'])).body.data.codes).toEqual(['T05']);
-    expect((await set(pune, [])).body.data).toMatchObject({ centre_id: pune, codes: [] });
+    expect((await set(pune, ['T05'])).body.data).toMatchObject({ codes: ['T05'], own_codes: ['T03', 'T05', 'T07'] });
+    expect((await loadProgram()).technologies(pune).map((o) => o.code)).toEqual(['T05']);
+    /* Ticked again: offered again. */
+    expect((await set(pune, ['T03', 'T05'])).body.data).toMatchObject({ codes: ['T03', 'T05'], own_codes: ['T03', 'T05', 'T07'] });
+    expect((await set(pune, [])).body.data).toMatchObject({ centre_id: pune, codes: [], own_codes: ['T03', 'T05', 'T07'] });
     expect((await loadProgram()).centreTechnologies()).toEqual({});
     expect((await loadProgram()).technologies(pune)).toEqual([]);
     /* Also of a centre that is switched off. */
@@ -109,6 +113,9 @@ describe('PUT /manage/technologies/centres/:centreId', () => {
   it("changes only the user's centres (another is not found), with technologies.edit", async () => {
     const editor = await makePanelUser({ permissions: ['technologies.view', 'technologies.edit'] }, { centres: [nashik] });
     await set(nashik, ['T01', 'T03']);
+    expect((await set(nashik, ['T01'], editor)).status).toBe(200);
+    /* Unticked, it is still theirs: they tick it again. */
+    expect((await set(nashik, ['T01', 'T03'], editor)).body.data.codes).toEqual(['T01', 'T03']);
     expect((await set(nashik, ['T01'], editor)).status).toBe(200);
     refused(await set(pune, ['T01'], editor), 404, 'Centre not found');
     expect((await rowOf(pune))!.codes).toEqual([]);

@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { one, pool, rows } from '../../src/db/pool';
 import { closeDatabase, resetDatabase } from '../helpers/db';
+import { DETAILS_LOCKED } from '../../src/modules/panel/batches.service';
 import {
   districtId,
   makeAccount,
@@ -88,7 +89,7 @@ describe('POST /manage/batches', () => {
     expect(res.status).toBe(201);
     expect(res.body.message).toBe('Batch created and sent to the Divisional Officer');
     const d = res.body.data;
-    expect(Object.keys(d).sort()).toEqual([...BATCH_KEYS, 'members', 'runs'].sort());
+    expect(Object.keys(d).sort()).toEqual([...BATCH_KEYS, 'members', 'runs', 'details_locked'].sort());
     expect(d).toMatchObject({
       id: expect.any(String),
       code: 'IPP-B-0001',
@@ -533,10 +534,11 @@ describe('POST /manage/batches', () => {
         put(`/manage/applicants/${s.student.id}/form`, admin.token, { data: { district_id: pune } }),
       ]);
       expect(made.status).toBe(201);
-      expect([200, 422]).toContain(edited.status);
+      /* Batched first: the form is with the Divisional Officer and is not changed (409). */
+      expect([200, 409]).toContain(edited.status);
       const p = await applicationRow(s.student.id);
       expect(p.district_id).toBe(made.body.data.district.id);
-      /* Edited first: the batch is of the new district. Batched first: the district is fixed. */
+      /* Edited first: the batch is of the new district. Batched first: the district stays. */
       expect(made.body.data.district.name).toBe(edited.status === 200 ? 'Pune' : 'Nashik');
     }
   });
@@ -549,7 +551,8 @@ describe('POST /manage/batches', () => {
         create(idsOf([s])),
         post(`/manage/applicants/${s.student.id}/documents/PHOTO/verify`, admin.token, { verified: false }),
       ]);
-      expect(undone.status).toBe(200);
+      /* Batched first: with the Divisional Officer, the check is not taken back (409). */
+      expect([200, 409]).toContain(undone.status);
       if (made.status === 201) expect(await applicationRow(s.student.id)).toMatchObject({ approval_stage: 'DIVISION' });
       else {
         expect(refusal(made)).toEqual([409, '1 student of the selected cannot be added: every document must be verified first.']);
@@ -653,7 +656,7 @@ describe('PATCH /manage/batches/:id', () => {
     await makeApplication('DIVISION', { centre, by: admin, batch: id });
   });
 
-  it('changes the name, dates, mode and technology, at any stage; the students are fixed', async () => {
+  it('changes the name, dates, mode and technology while with the Divisional Officer; the students are fixed', async () => {
     const second = await makePanelUser('ADMIN', { name: 'Second Auditor' });
     const res = await change(
       id,
@@ -690,15 +693,25 @@ describe('PATCH /manage/batches/:id', () => {
       actor_id: second.id,
       details: { fields: ['name', 'start_date', 'end_date', 'delivery_mode', 'technology_id'] },
     });
-    /* Also after the final approval. */
-    await pool.query(`UPDATE applications SET approval_stage = 'APPROVED'`);
-    expect((await change(id, { name: 'Pune Batch B' })).status).toBe(200);
+    expect(res.body.data.details_locked).toBe(false);
     expect(detailsOf(await change(id, { add_ids: [UNKNOWN_ID] }))[0]).toEqual({
       field: 'body.add_ids',
       message: 'Unknown field',
     });
     for (const key of ['ids', 'size', 'code', 'district_id'])
       expect(fieldsOf(await change(id, { name: 'X1', [key]: '1' }))).toEqual([`body.${key}`]);
+  });
+
+  it('is locked once an officer has approved a student of it (COEP and on); it can still be started', async () => {
+    for (const stage of ['COEP', 'HEAD_OFFICE', 'ADMIN', 'APPROVED']) {
+      await pool.query('UPDATE applications SET approval_stage = $2 WHERE batch_id = $1', [id, stage]);
+      const refused = await change(id, { name: 'Pune Batch B' });
+      expect([stage, refused.status, refused.body.error.code, refused.body.message]).toEqual([stage, 409, 'DETAILS_LOCKED', DETAILS_LOCKED]);
+      expect((await get(`/manage/batches/${id}`, admin.token)).body.data).toMatchObject({ name: 'Pune Batch 1', details_locked: true });
+    }
+    /* Rejected back to the Divisional Officer: open again. */
+    await pool.query("UPDATE applications SET approval_stage = 'DIVISION' WHERE batch_id = $1", [id]);
+    expect((await change(id, { name: 'Pune Batch B' })).status).toBe(200);
   });
 
   it('moves to another of the user’s centres only without students of another centre (OTHER_CENTRE)', async () => {
