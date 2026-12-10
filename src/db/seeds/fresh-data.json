@@ -2641,6 +2641,14 @@
     },
     {
       "role_id": "f90400da-9f31-4c9a-9b82-9b68c4c54d7d",
+      "permission": "batches.edit"
+    },
+    {
+      "role_id": "f90400da-9f31-4c9a-9b82-9b68c4c54d7d",
+      "permission": "batches.size"
+    },
+    {
+      "role_id": "f90400da-9f31-4c9a-9b82-9b68c4c54d7d",
       "permission": "dashboard.view"
     },
     {

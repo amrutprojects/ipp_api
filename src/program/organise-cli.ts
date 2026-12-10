@@ -3,8 +3,9 @@ import { pool } from '../db/pool';
 import { organiseAll } from './folders';
 
 /*
- * Moves the documents stored before the students' folders existed (applications/<id>/…, candidates/<ID>_<name>/…) into each
- * student's folder, "candidates/Asha Patil 9876501234/". Without --yes it only counts.
+ * Moves every document that is not in its place (stored before: applications/<id>/…, candidates/<ID>_<name>/…,
+ * candidates/<name>/…; or its student's centre changed) into its centre's and student's folder,
+ * "candidates/SMG-01/Asha Patil 9876501234/". Without --yes it only counts.
  *   npm run storage:organise            counts what would move
  *   npm run storage:organise -- --yes   moves
  */
@@ -14,7 +15,7 @@ async function main(args: string[]): Promise<void> {
   const { applications, files } = await organiseAll(apply);
   console.log(
     apply
-      ? `Moved ${files} document(s) of ${applications} student(s) into their folders.`
+      ? `Moved ${files} document(s) of ${applications} student(s) into their centres' and students' folders.`
       : `${applications} student(s) with ${files} document(s) outside their folders. Run again with --yes to move them.`,
   );
 }

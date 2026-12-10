@@ -22,7 +22,7 @@ api.get(
   '/manage/settings/batch-sizes',
   {
     auth: 'panel',
-    can: ['batches.create', 'batches.edit', 'settings.view'],
+    can: ['batches.create', 'batches.edit', 'batches.size', 'settings.view'],
     summary: "The size of a new batch at each of the user's centres",
     returns: '{ centres: { centre_id, name, size }[], district_required }',
   },
@@ -33,6 +33,7 @@ api.get(
   '/manage/centres/:centreId/settings/batch',
   {
     ...read,
+    can: ['settings.view', 'batches.size'],
     summary: "How many students a new batch of the centre has",
     returns: '{ size, updated_at, updated_by, district_required } (updated_at null = never saved: the default)',
   },
@@ -42,6 +43,8 @@ api.put(
   '/manage/centres/:centreId/settings/batch',
   {
     ...edit,
+    /* "Batches: Set the batch size" changes this setting alone, at the user's centres. */
+    can: ['settings.edit', 'batches.size'],
     summary: "Sets how many students a new batch of the centre has (existing batches keep theirs)",
     returns: 'as GET',
     body: batchSizeBody,

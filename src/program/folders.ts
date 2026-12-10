@@ -6,10 +6,12 @@ import { storage } from '../services/storage';
 import { discardFiles } from './uploads';
 
 /*
- * Each student's documents live in one folder of their own, named after them: candidates/Asha Patil 9876501234/ (first name,
- * last name and mobile number). The draft's uploads, the submitted documents and the Auditor's replacements all go there; when
- * the name or the mobile number is corrected, the files move to the folder of the new name. The name of a student's folder is
- * kept on the application (storage_folder): two students of the same name and number get "… (2)", "… (3)".
+ * Each centre has a folder named by its code, and each of its students a folder in it, named after them:
+ * candidates/SMG-01/Asha Patil 9876501234/ (first name, last name and mobile number). The draft's uploads, the submitted
+ * documents and the Auditor's replacements all go there; when the name, the mobile number or the centre changes, the files move
+ * to the new folder. A student without a centre: candidates/No centre/…. The name of a student's folder is kept on the
+ * application (storage_folder): two students of the same name and number get "… (2)", "… (3)", whatever their centres.
+ * A "place" is "<centre folder>/<student folder>".
  */
 
 const FOLDER_MAX = 150;
@@ -80,8 +82,47 @@ export async function assignFolder(db: Db, applicationId: string, base: string):
   }
 }
 
-/* Where a file of this folder is stored. */
-export const keyIn = (folder: string, fileName: string) => storage.studentKey(folder, fileName);
+export const NO_CENTRE = 'No centre';
+
+/* "SMG-01" stays "SMG-01": letters, digits, spaces and . ' _ - only; never empty, "." or "..". */
+export function centreSegment(code: string | null | undefined): string {
+  const clean = (code ?? '')
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{M}\p{N} .'_-]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60)
+    .replace(/^[.\s'-]+|[.\s]+$/g, '');
+  return clean || NO_CENTRE;
+}
+
+/* The folder of an application's centre: the account's centre (the one whose users see the student), else the form's. */
+export async function centreFolder(db: Db | undefined, applicationId: string): Promise<string> {
+  const c = await one<{ code: string | null }>(
+    `SELECT c.code FROM applications p JOIN student_accounts a ON a.id = p.account_id
+       LEFT JOIN centres c ON c.id = coalesce(
+         a.centre_id,
+         CASE WHEN p.data ->> 'centre_id' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+              THEN (p.data ->> 'centre_id')::uuid END)
+      WHERE p.id = $1`,
+    [applicationId],
+    db,
+  );
+  return centreSegment(c?.code);
+}
+
+/* Where an application's files belong now ("SMG-01/Asha Patil 9876501234"); null while it has no folder yet. */
+export async function placeOf(applicationId: string, db?: Db): Promise<string | null> {
+  const app = await one<{ storage_folder: string | null }>(
+    `SELECT storage_folder FROM applications WHERE id = $1`,
+    [applicationId],
+    db,
+  );
+  return app?.storage_folder ? `${await centreFolder(db, applicationId)}/${app.storage_folder}` : null;
+}
+
+/* Where a file of this place is stored. */
+export const keyIn = (place: string, fileName: string) => storage.studentKey(place, fileName);
 
 /*
  * Moves the files of an application that are not in its folder (stored before, or before the name was corrected) into it. The
@@ -89,11 +130,8 @@ export const keyIn = (folder: string, fileName: string) => storage.studentKey(fo
  * files nothing points to any more are deleted afterwards. When anything fails the files stay where they were, still in use.
  */
 export async function relocateFiles(applicationId: string): Promise<number> {
-  const app = await one<{ storage_folder: string | null }>(`SELECT storage_folder FROM applications WHERE id = $1`, [
-    applicationId,
-  ]);
-  if (!app?.storage_folder) return 0;
-  const folder = app.storage_folder;
+  const folder = await placeOf(applicationId);
+  if (!folder) return 0;
   const inFolder = keyIn(folder, 'x').slice(0, -1);
   const files = (
     await rows<{ id: string; storage_key: string }>(`SELECT id, storage_key FROM application_files WHERE application_id = $1`, [
@@ -137,7 +175,10 @@ export async function relocateFiles(applicationId: string): Promise<number> {
   return moved.length;
 }
 
-/* The folder an application's documents belong in now, named after the student as the form (else the account) says. */
+/*
+ * The place an application's documents belong in now: its centre's folder, and in it the student's, named as the form (else
+ * the account) says: "SMG-01/Asha Patil 9876501234".
+ */
 export async function folderFor(
   db: Db,
   applicationId: string,
@@ -149,23 +190,38 @@ export async function folderFor(
     who.last_name || account.last_name,
     who.mobile || account.mobile,
   );
-  return assignFolder(db, applicationId, base);
+  return `${await centreFolder(db, applicationId)}/${await assignFolder(db, applicationId, base)}`;
 }
 
-/* Every application with documents outside its folder: their folder is chosen and the files moved (npm run storage:organise). */
+/*
+ * Every application with documents outside its place (no folder yet, stored before the centre folders, or its centre changed):
+ * its folder is chosen and the files moved (npm run storage:organise).
+ */
 export async function organiseAll(apply: boolean): Promise<{ applications: number; files: number }> {
-  const list = await rows<{ id: string; data: Record<string, unknown>; first_name: string; last_name: string; mobile: string }>(
+  const all = await rows<{ id: string; data: Record<string, unknown>; first_name: string; last_name: string; mobile: string }>(
     `SELECT p.id, p.data, a.first_name, a.last_name, a.mobile FROM applications p JOIN student_accounts a ON a.id = p.account_id
-     WHERE EXISTS (SELECT 1 FROM application_files f WHERE f.application_id = p.id
-                   AND (p.storage_folder IS NULL OR f.storage_key NOT LIKE 'candidates/' || replace(replace(p.storage_folder, '%', '\\%'), '_', '\\_') || '/%'))
+     WHERE EXISTS (SELECT 1 FROM application_files f WHERE f.application_id = p.id)
      ORDER BY p.created_at, p.id`,
   );
+  const list: typeof all = [];
+  const outside = new Map<string, number>();
+  for (const p of all) {
+    const place = await placeOf(p.id);
+    const inPlace = place ? keyIn(place, 'x').slice(0, -1) : null;
+    const keys = await rows<{ storage_key: string }>(`SELECT storage_key FROM application_files WHERE application_id = $1`, [
+      p.id,
+    ]);
+    const n = keys.filter((k) => !inPlace || !k.storage_key.startsWith(inPlace)).length;
+    if (n) {
+      list.push(p);
+      outside.set(p.id, n);
+    }
+  }
   let files = 0;
   for (const p of list) {
     const text = (k: string) => (typeof p.data[k] === 'string' ? (p.data[k] as string) : '');
     if (!apply) {
-      files += (await one<{ n: number }>(`SELECT count(*)::int AS n FROM application_files WHERE application_id = $1`, [p.id]))!
-        .n;
+      files += outside.get(p.id)!;
       continue;
     }
     await transaction((db) =>

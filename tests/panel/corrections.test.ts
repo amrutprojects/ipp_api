@@ -95,7 +95,10 @@ describe('PUT /manage/applicants/:id/form', () => {
   });
 
   it('the sign-in account takes a corrected name or mobile number only when it can hold it', async () => {
-    const s = await makeApplication('SUBMITTED', { centre, account: { first_name: 'Asha', last_name: 'Patil', mobile: '9876501234' } });
+    const s = await makeApplication('SUBMITTED', {
+      centre,
+      account: { first_name: 'Asha', last_name: 'Patil', mobile: '9876501234' },
+    });
     const account = () =>
       one<{ first_name: string; last_name: string; mobile: string }>(
         `SELECT first_name, last_name, mobile FROM student_accounts WHERE id = $1`,
@@ -112,10 +115,10 @@ describe('PUT /manage/applicants/:id/form', () => {
       expect((await edit(s.student.id, { first_name: 'Asha Rani', mobile_number: '+91 91234 56780' })).status).toBe(200);
       expect(await account()).toEqual({ first_name: 'Asha Rani', last_name: 'Patil', mobile: '9123456780' });
     } finally {
-      await pool.query(
-        `UPDATE program_fields SET validation = $2::jsonb WHERE key = $1`,
-        ['first_name', JSON.stringify({ rules: [{ type: 'letters' }, { type: 'max_length', value: 100 }], custom: [] })],
-      );
+      await pool.query(`UPDATE program_fields SET validation = $2::jsonb WHERE key = $1`, [
+        'first_name',
+        JSON.stringify({ rules: [{ type: 'letters' }, { type: 'max_length', value: 100 }], custom: [] }),
+      ]);
       await pool.query(`UPDATE program_fields SET validation = $1::jsonb WHERE key = 'mobile_number'`, [
         JSON.stringify({ rules: [{ type: 'indian_mobile' }], custom: [] }),
       ]);
@@ -435,7 +438,7 @@ describe('POST /manage/applicants/:id/documents', () => {
     /* Never over the old file, which is gone once the new one is saved. */
     const now = await fileRow(s.applicationId, 'PHOTO');
     expect(now.storage_key).not.toBe(old.storage_key);
-    expect(now.storage_key).toMatch(/^candidates\/Kavya Jadhav \d{10}\/[\w-]+-PHOTO\.pdf$/);
+    expect(now.storage_key).toMatch(/^candidates\/[^/]+\/Kavya Jadhav \d{10}\/[\w-]+-PHOTO\.pdf$/);
     expect(await storage.exists(now.storage_key)).toBe(true);
     expect(await storage.exists(old.storage_key)).toBe(false);
 
@@ -560,7 +563,7 @@ describe('POST /manage/applicants/:id/documents', () => {
     /* The old file is still the document (moved into the student's folder first, as it is). */
     const kept = await fileRow(s.applicationId, 'PHOTO');
     expect(kept).toMatchObject({ sha256: old.sha256, size_bytes: old.size_bytes });
-    expect(kept.storage_key).toMatch(/^candidates\/[^/]+ \d{10}\//);
+    expect(kept.storage_key).toMatch(/^candidates\/[^/]+\/[^/]+ \d{10}\//);
     expect(await storage.exists(kept.storage_key)).toBe(true);
     const d = await view(s.student.id);
     expect(d.documents_verified.verified).toBe(true);

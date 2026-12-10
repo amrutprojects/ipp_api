@@ -68,7 +68,7 @@ describe('POST /application/documents', () => {
     expect(rows).toHaveLength(3);
     /* The student's own folder: first name, last name, mobile number. */
     const folder = (await folderOf(s.id))!;
-    expect(folder).toMatch(/^candidates\/Kavya Jadhav 9765412345( \(\d+\))?$/);
+    expect(folder).toMatch(/^candidates\/TC\d+\/Kavya Jadhav 9765412345( \(\d+\))?$/);
     for (const f of rows) {
       expect(f.storage_key).toMatch(new RegExp(`^${folder}/${f.document_code}-[0-9a-f-]{36}\\.(jpg|png|mp4)$`));
       expect(isStored(f.storage_key)).toBe(true);

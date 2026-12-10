@@ -70,6 +70,28 @@ describe('batch size', () => {
     const res = await put(path('batch'), viewer.token, { size: 5 });
     expect([res.status, res.body.message]).toEqual([403, NOT_ALLOWED]);
   });
+
+  it('"Batches: Set the batch size" sets it at its own centres, and none of the other settings', async () => {
+    const other = await makeCentre({ name: 'Other Centre' });
+    const auditor = await makePanelUser(
+      { permissions: ['batches.view', 'batches.create', 'batches.size'] },
+      { name: 'Centre Auditor', centres: [centre] },
+    );
+    expect((await get(path('batch'), auditor.token)).body.data.size).toBe(30);
+    const res = await put(path('batch'), auditor.token, { size: 12 });
+    expect([res.status, res.body.data.size, res.body.data.updated_by]).toEqual([200, 12, 'Centre Auditor']);
+    /* The centre's size list (Settings and Create batch) shows it. */
+    expect((await get('/manage/settings/batch-sizes', auditor.token)).body.data.centres).toEqual([
+      expect.objectContaining({ centre_id: centre, size: 12 }),
+    ]);
+    /* Another centre is not its own. */
+    expect((await put(path('batch', other), auditor.token, { size: 12 })).status).toBe(404);
+    /* The centre's other settings stay with Settings: Edit. */
+    for (const key of ['support', 'welcome', 'help', 'rejection']) {
+      expect((await get(path(key), auditor.token)).status).toBe(403);
+      expect((await put(path(key), auditor.token, {})).status).toBe(403);
+    }
+  });
 });
 
 describe('settings of each centre', () => {

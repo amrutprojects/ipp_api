@@ -14,12 +14,13 @@ import {
 import { env, projectRoot } from '../config/env';
 
 /*
- * Private file storage of the students' documents: never served directly, only through the API.
- *   candidates/<First Last Mobile>/<CODE>-<uuid>.<ext>   a draft's uploads (program/folders.ts names the folder)
- *   candidates/<First Last Mobile>/<CODE>.<ext>          once the form is submitted
- *   candidates/<First Last Mobile>/<time>-<random>-<CODE>.<ext>   a document the Auditor replaced
- * Stored before 26 Nov 2026: applications/<application id>/… and candidates/<registration ID>_<name>/… (npm run storage:organise
- * moves them).
+ * Private file storage of the students' documents: never served directly, only through the API. Each centre has a folder, and
+ * each of its students a folder in it (program/folders.ts names both):
+ *   candidates/<Centre code>/<First Last Mobile>/<CODE>-<uuid>.<ext>   a draft's uploads
+ *   candidates/<Centre code>/<First Last Mobile>/<CODE>.<ext>          once the form is submitted
+ *   candidates/<Centre code>/<First Last Mobile>/<time>-<random>-<CODE>.<ext>   a document the Auditor replaced
+ * A student without a centre: candidates/No centre/<First Last Mobile>/…. Stored earlier: applications/<application id>/…,
+ * candidates/<registration ID>_<name>/… and candidates/<First Last Mobile>/… (npm run storage:organise moves them).
  * STORAGE_DRIVER=local keeps files under STORAGE_DIR (every key is resolved and checked to stay inside it);
  * STORAGE_DRIVER=s3 keeps them in the private bucket AWS_BUCKET_NAME, under AWS_KEY_PREFIX, encrypted at rest (SSE-S3).
  */
@@ -40,6 +41,13 @@ export function folderSegment(folder: string): string {
   if (!folder || folder === '.' || folder === '..' || /[/\\]/.test(folder) || /\p{Cc}/u.test(folder) || folder.length > 160)
     throw new Error('Invalid storage folder');
   return folder;
+}
+
+/* A student's place: "<Centre code>/<student folder>" (or a student folder alone, as stored earlier), each part checked. */
+export function placeSegments(place: string): string[] {
+  const parts = (place ?? '').split('/');
+  if (parts.length > 2) throw new Error('Invalid storage folder');
+  return parts.map(folderSegment);
 }
 
 export function resolveKey(key: string): string {
@@ -141,13 +149,13 @@ export const storage = {
   /* A draft's uploads, until the form is submitted. */
   draftKey: (applicationId: string, fileName: string) =>
     ['applications', safeSegment(applicationId), safeSegment(fileName)].join('/'),
-  /* A student's file, in the student's own folder. */
-  studentKey: (folder: string, fileName: string) => ['candidates', folderSegment(folder), safeSegment(fileName)].join('/'),
+  /* A student's file, in the student's own folder inside the centre's ("SMG-01/Asha Patil 9876501234"). */
+  studentKey: (place: string, fileName: string) => ['candidates', ...placeSegments(place), safeSegment(fileName)].join('/'),
   /* A submitted candidate's documents (the same folder). */
-  candidateKey: (folder: string, fileName: string) => ['candidates', folderSegment(folder), safeSegment(fileName)].join('/'),
+  candidateKey: (place: string, fileName: string) => ['candidates', ...placeSegments(place), safeSegment(fileName)].join('/'),
   /* Unique per call: a replacement never overwrites the file it replaces before its database change commits. */
-  versionedKey: (folder: string, fileName: string) =>
-    ['candidates', folderSegment(folder), `${Date.now()}-${randomBytes(4).toString('hex')}-${safeSegment(fileName)}`].join('/'),
+  versionedKey: (place: string, fileName: string) =>
+    ['candidates', ...placeSegments(place), `${Date.now()}-${randomBytes(4).toString('hex')}-${safeSegment(fileName)}`].join('/'),
 
   write: (key: string, data: Buffer) => active().write(key, data),
   copy: (fromKey: string, toKey: string) => active().copy(fromKey, toKey),

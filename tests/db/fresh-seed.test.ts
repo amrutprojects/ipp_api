@@ -16,6 +16,15 @@ describe('fresh seed data', () => {
     expect(d.role_permissions!.every((p) => roles.has(p.role_id))).toBe(true);
   });
 
+  it("the Centre Auditor makes its own centre's batches and completes them (Add candidates)", () => {
+    const role = d.roles!.find((r) => r.name === 'Centre Auditor')!;
+    const perms = d.role_permissions!.filter((p) => p.role_id === role.id).map((p) => p.permission);
+    expect(perms).toEqual(expect.arrayContaining(['batches.view', 'batches.create', 'batches.edit', 'batches.size', 'students.create']));
+    /* The batch size of its centre, and none of the centre's other settings. */
+    expect(perms).not.toContain('settings.edit');
+    expect(FRESH_USERS.find((u) => u.role === 'Centre Auditor')).toMatchObject({ centres: ['SMG-01'] });
+  });
+
   it('each login is made for a role, centre and district the data has', () => {
     const roles = new Set(d.roles!.map((r) => r.name));
     const centres = new Set(d.centres!.map((c) => c.code));

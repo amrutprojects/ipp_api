@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest';
 import { one, pool, rows } from '../../src/db/pool';
+import { centreFolder, placeOf } from '../../src/program/folders';
 import { mailer } from '../../src/services/mailer';
 import { sms } from '../../src/services/sms';
 import { storageRoot } from '../../src/services/storage';
@@ -154,11 +155,11 @@ export const fileRows = (applicationId: string) =>
 export const isStored = (key: string) => fs.existsSync(path.join(storageRoot(), key));
 /* The student's own folder of documents, "candidates/Kavya Jadhav 9765412345" (null = nothing stored yet). */
 export const folderOf = async (applicationId: string) => {
-  const row = await one<{ storage_folder: string | null }>(`SELECT storage_folder FROM applications WHERE id = $1`, [
-    applicationId,
-  ]);
-  return row?.storage_folder ? `candidates/${row.storage_folder}` : null;
+  const place = await placeOf(applicationId);
+  return place ? `candidates/${place}` : null;
 };
+/* The folder of an application's centre in the storage: "candidates/SMG-01". */
+export const centreDir = async (applicationId: string) => `candidates/${await centreFolder(undefined, applicationId)}`;
 /* Every stored file under a folder of the storage. */
 export function storedIn(folder: string): string[] {
   const root = path.join(storageRoot(), folder);

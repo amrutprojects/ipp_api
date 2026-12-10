@@ -71,6 +71,8 @@ export const PERMISSION_MODULES = [
       { key: 'view', label: 'View' },
       { key: 'create', label: 'Create' },
       { key: 'edit', label: 'Edit and add students' },
+      /* The batch size of the user's centres alone: none of the centre's other settings. */
+      { key: 'size', label: 'Set the batch size' },
       { key: 'run', label: 'Start and end' },
       { key: 'export', label: 'Export' },
     ],

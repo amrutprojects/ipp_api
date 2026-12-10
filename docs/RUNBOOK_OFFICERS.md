@@ -60,7 +60,8 @@ Then, as Super Admin, open **Approvals → Officers**. "Districts without an off
    - Manage → Roles → Add role, e.g. "Centre Auditor", with at least: `dashboard.view`, `students.view`,
      `students.create` (New student), `students.edit`, `documents.view`, `documents.verify`, `approval.approve`,
      `approval.return`, `batches.view`, `batches.create`, `batches.edit` ("Edit and add students": a batch made with
-     fewer students than the batch size starts only once "Add candidates" completes it), `technologies.view` and
+     fewer students than the batch size starts only once "Add candidates" completes it), `batches.size` ("Set the batch
+     size": its own centre's batch size under Settings, none of the centre's other settings), `technologies.view` and
      `technologies.edit` ("Technologies of a centre": the centre's own technologies, and Add technology).
      Without `followups.view` the centre sees no follow-ups; `batches.run` (start and end a batch) stays with the
      Super Admin unless the centres should start their own batches.
