@@ -3,6 +3,7 @@ import { one, pool, rows } from '../../src/db/pool';
 import { closeDatabase, resetDatabase } from '../helpers/db';
 import { districtId, makeApplication, makeBatch, makeCentre, makePanelUser, type TestPanelUser } from '../helpers/factory';
 import { get, post, put } from '../panel/helpers';
+import { CHAIN_EMPTY } from '../../src/modules/officer/officer.service';
 
 /* The officers' approval chain in IPP (docs/OFFICER_APPROVALS.md), with Sarthi's rules. */
 let admin: TestPanelUser;
@@ -145,21 +146,26 @@ describe('the approval chain', () => {
     expect(back.body.data.stage).toBe('AUDITOR');
   });
 
-  it('COEP and Head Office off: the Divisional Officer’s approval goes to the Super Admin, who gives the final one', async () => {
+  it('COEP and Head Office off: the Divisional Officer’s approval is the final one', async () => {
     const id = await inBatch();
     await put(`${BASE}/chain`, admin.token, { coep: false, headOffice: false });
-    expect((await post(`${BASE}/applications/${id}/approve`, divisionOfficer.token, {})).body.data.stage).toBe('SUPER_ADMIN');
-    expect(await stageOf(id)).toBe('ADMIN');
-    expect((await post(`${BASE}/applications/${id}/approve`, admin.token, {})).body.data.stage).toBe('APPROVED');
-    expect((await get('/manage/notifications', auditor.token)).body.data[0].body).toContain('Super Admin');
+    expect((await post(`${BASE}/applications/${id}/approve`, divisionOfficer.token, {})).body.data.stage).toBe('APPROVED');
+    expect((await get('/manage/notifications', auditor.token)).body.data[0].body).toContain('finally approved by Divisional Officer');
   });
 
-  it('Head Office back on takes the forms waiting with the Super Admin', async () => {
+  it('any two levels can be off, never all three (CHAIN_EMPTY); nothing is saved then', async () => {
+    for (const change of [{ division: false, coep: false }, { coep: true, headOffice: false }])
+      expect((await put(`${BASE}/chain`, admin.token, change)).status).toBe(200);
+    const refused = await put(`${BASE}/chain`, admin.token, { coep: false });
+    expect([refused.status, refused.body.error.code, refused.body.message]).toEqual([409, 'CHAIN_EMPTY', CHAIN_EMPTY]);
+    expect((await get(`${BASE}/chain`, admin.token)).body.data).toMatchObject({ division: false, coep: true, headOffice: false });
+  });
+
+  it('Head Office back on takes the forms left with the Super Admin', async () => {
     const id = await inBatch();
     await put(`${BASE}/chain`, admin.token, { headOffice: false });
-    await post(`${BASE}/applications/${id}/approve`, divisionOfficer.token, {});
-    await post(`${BASE}/applications/${id}/approve`, coep.token, {});
-    expect(await stageOf(id)).toBe('ADMIN');
+    await pool.query(`UPDATE applications SET approval_stage = 'ADMIN' WHERE id = $1`, [id]);
+    expect((await post(`${BASE}/applications/${id}/approve`, headOfficer.token, {})).status).toBe(409);
     expect((await put(`${BASE}/head-office`, admin.token, { enabled: true })).body.data).toMatchObject({ enabled: true, moved: 1 });
     expect(await stageOf(id)).toBe('HEAD_OFFICE');
   });
@@ -201,32 +207,50 @@ describe('what the centre sees as final approved', () => {
     });
   });
 
-  it('Head Office off: only the Super Admin’s approval is final; COEP’s goes to the Super Admin and the Head Officer cannot decide', async () => {
+  it('Head Office off: the COEP’s approval is final; the Head Officer and the Super Admin cannot decide', async () => {
     await put(`${BASE}/chain`, admin.token, { headOffice: false });
     const id = await inBatch();
     await post(`${BASE}/applications/${id}/approve`, divisionOfficer.token, {});
-    await post(`${BASE}/applications/${id}/approve`, coep.token, {});
-    expect(await stageOf(id)).toBe('ADMIN');
+    expect(await centreSees()).toEqual(nothingFinal);
+    /* The Head Officer does not even see it: it has not reached their level. */
+    expect((await post(`${BASE}/applications/${id}/approve`, headOfficer.token, {})).status).toBe(404);
+    expect((await post(`${BASE}/applications/${id}/approve`, admin.token, {})).status).toBe(409);
     expect(await centreSees()).toEqual(nothingFinal);
 
-    expect((await post(`${BASE}/applications/${id}/approve`, headOfficer.token, {})).status).toBe(409);
-    expect(await centreSees()).toEqual(nothingFinal);
-
-    await post(`${BASE}/applications/${id}/approve`, admin.token, {});
+    expect((await post(`${BASE}/applications/${id}/approve`, coep.token, {})).body.data.stage).toBe('APPROVED');
     expect(await centreSees()).toEqual({
       unread: 1,
-      by: expect.stringContaining('finally approved by Super Admin'),
+      by: expect.stringContaining('finally approved by COEP'),
       finalApproved: 1,
       ready: true,
     });
   });
 
-  it('switching levels off never makes a form final: the Head Office’s forms go to the Super Admin', async () => {
+  it('Head Office switched off: the forms waiting with it are final approved at once, and the centre is told', async () => {
     const id = await inBatch();
     await post(`${BASE}/applications/${id}/approve`, divisionOfficer.token, {});
     await post(`${BASE}/applications/${id}/approve`, coep.token, {});
-    await put(`${BASE}/chain`, admin.token, { division: false, coep: false, headOffice: false });
-    expect(await stageOf(id)).toBe('ADMIN');
+    expect(await stageOf(id)).toBe('HEAD_OFFICE');
+    expect((await put(`${BASE}/chain`, admin.token, { headOffice: false })).body.data).toMatchObject({ headOffice: false, moved: 1 });
+    expect(await stageOf(id)).toBe('APPROVED');
+    const moved = await one<{ action: string; from_stage: string; to_stage: string }>(
+      `SELECT action, from_stage, to_stage FROM approval_events WHERE application_id = $1 ORDER BY seq DESC LIMIT 1`,
+      [id],
+    );
+    expect(moved).toEqual({ action: 'MOVE', from_stage: 'HEAD_OFFICE', to_stage: 'APPROVED' });
+    expect(await centreSees()).toEqual({
+      unread: 1,
+      by: expect.stringContaining('finally approved by COEP'),
+      finalApproved: 1,
+      ready: true,
+    });
+  });
+
+  it('a level switched off before the last moves its forms on, not to the final approval', async () => {
+    const id = await inBatch();
+    await post(`${BASE}/applications/${id}/approve`, divisionOfficer.token, {});
+    await put(`${BASE}/chain`, admin.token, { coep: false });
+    expect(await stageOf(id)).toBe('HEAD_OFFICE');
     expect(await centreSees()).toEqual(nothingFinal);
   });
 });

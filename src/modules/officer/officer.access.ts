@@ -71,7 +71,7 @@ export function rejectTo(stage: Level, chain: Chain): Stage {
 
 /* Whether the level decides now. */
 export const levelOn = (level: Level, chain: Chain): boolean =>
-  level === 'DIVISION' ? chain.division : level === 'COEP' ? chain.coep : level === 'HEAD_OFFICE' ? chain.headOffice : !chain.headOffice;
+  level === 'DIVISION' ? chain.division : level === 'COEP' ? chain.coep : level === 'HEAD_OFFICE' ? chain.headOffice : true;
 
 /* ---------------------------------------------------------------------------------------------------------------- SQL */
 

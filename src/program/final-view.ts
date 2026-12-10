@@ -1,22 +1,23 @@
 import type { PanelUser } from '../http/auth';
-import { readChain } from './chain';
+import { finalLevel, readChain, type OfficerStage } from './chain';
 import { STAGE_STATUS, type ApprovalStage } from './constants';
 
 /*
  * Who sees the final approval is a permission of the role (final_approved.view, "Final approved candidates"), so the Super
  * Admin decides whether a centre's login or its auditor's sees it. A user without it sees a final approved student as still
- * with the last officer (Head Office, or the Super Admin while Head Office approval is off): no "Final approved" stage, filter
+ * with the last officer level that is on (Head Office; COEP while the Head Office is off; ...): no "Final approved" stage, filter
  * or count, no final approval in the history, and no notification of it. Batches work as before (start and end still need
  * every student final approved).
  */
 export const FINAL_VIEW = 'final_approved.view';
 
 /* What APPROVED is shown as to this user: APPROVED itself, or the last officer's stage. */
-export type FinalShownAs = 'APPROVED' | 'HEAD_OFFICE' | 'ADMIN';
+export type FinalShownAs = 'APPROVED' | OfficerStage;
 export async function finalShownAs(user: Pick<PanelUser, 'permissions'>): Promise<FinalShownAs> {
   if (user.permissions.has(FINAL_VIEW)) return 'APPROVED';
-  return (await readChain()).headOffice ? 'HEAD_OFFICE' : 'ADMIN';
+  return finalLevel(await readChain());
 }
+type Stages = Record<OfficerStage | 'APPROVED', number>;
 
 /* A stage as this user sees it. */
 export const shownStage = <S extends string | null>(stage: S, as: FinalShownAs): S | FinalShownAs =>
@@ -46,7 +47,7 @@ export const shownHistory = <E extends { to: { stage: string } }>(events: E[], a
   as === 'APPROVED' ? events : events.filter((e) => e.to.stage !== 'APPROVED');
 
 /* Where a batch's students are, as this user sees it: the final approved counted with the last officer. */
-export function shownProgress<P extends { stages: Record<'HEAD_OFFICE' | 'ADMIN' | 'APPROVED', number> }>(
+export function shownProgress<P extends { stages: Stages }>(
   p: P,
   as: FinalShownAs,
 ): P {
@@ -58,7 +59,7 @@ export const NOT_READY_HIDDEN = 'A batch starts once the officers have given eve
 /* A batch (modules/panel/batches.service.ts) as this user sees it. */
 export function shownBatch<
   B extends {
-    stages: Record<'HEAD_OFFICE' | 'ADMIN' | 'APPROVED', number>;
+    stages: Stages;
     run: { ready_reason: string | null };
     members?: { register_id: string | null; final_verified: boolean; approval: Parameters<typeof shownApproval>[0] }[];
   },

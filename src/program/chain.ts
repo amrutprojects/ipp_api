@@ -2,8 +2,10 @@ import { one, pool, rows, type Db } from '../db/pool';
 
 /*
  * The officers' approval chain (docs/OFFICER_APPROVALS.md): Auditor → Divisional Officer → COEP → final level → approved.
- * The Super Admin may switch a level off; it is then skipped, both ways. The Auditor and the final level are never skipped:
- * the final level is the Head Office while head_office is on, the Super Admin (stage ADMIN) while it is off.
+ * The Super Admin may switch a level off; it is then skipped, both ways. The last level that is on gives the final approval
+ * (COEP while the Head Office is off, the Divisional Officer while COEP and the Head Office are off). At least one level stays on.
+ * Stage ADMIN (the Super Admin deciding while the Head Office was off) is no longer reached; forms left there stay the Super
+ * Admin's to decide.
  * settings.officer_chain; no row = everything on, as it always was.
  */
 export interface Chain {
@@ -31,12 +33,21 @@ export async function holdChain(db: Db): Promise<Chain> {
   return readChain(db);
 }
 
-/* The officers' stages in order, the ones that are on. */
-export const levelsOn = (c: Chain): OfficerStage[] => [
-  ...(c.division ? (['DIVISION'] as const) : []),
-  ...(c.coep ? (['COEP'] as const) : []),
-  c.headOffice ? 'HEAD_OFFICE' : 'ADMIN',
-];
+/* The officers' stages in order, the ones that are on (none on cannot be saved; the Super Admin then, as a safe fallback). */
+export const levelsOn = (c: Chain): OfficerStage[] => {
+  const on: OfficerStage[] = [
+    ...(c.division ? (['DIVISION'] as const) : []),
+    ...(c.coep ? (['COEP'] as const) : []),
+    ...(c.headOffice ? (['HEAD_OFFICE'] as const) : []),
+  ];
+  return on.length ? on : ['ADMIN'];
+};
+
+/* Whether at least one officers' level is on (a chain with none is refused). */
+export const anyLevelOn = (c: Chain): boolean => c.division || c.coep || c.headOffice;
+
+/* The level whose approval is the final one: the last that is on. */
+export const finalLevel = (c: Chain): OfficerStage => levelsOn(c)[levelsOn(c).length - 1];
 
 /* Where a form goes when the Auditor sends it on (a new batch, or approved again after it was sent back). */
 export const entryStage = (c: Chain): OfficerStage => levelsOn(c)[0];

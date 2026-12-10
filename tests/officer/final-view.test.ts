@@ -40,7 +40,7 @@ afterAll(closeDatabase);
 /* A student of the batch, approved by every officer on (the Super Admin last while Head Office is off). */
 async function finalApproved(headOffice = true) {
   const { applicationId, student } = await makeApplication('DIVISION', { centre, by: admin, batch });
-  const deciders = headOffice ? officers : [officers[0]!, officers[1]!, admin];
+  const deciders = headOffice ? officers : [officers[0]!, officers[1]!];
   for (const o of deciders) expect((await post(`${BASE}/applications/${applicationId}/approve`, o.token, {})).status).toBe(200);
   return student.id;
 }
@@ -121,16 +121,17 @@ describe('Final approved candidates: View', () => {
     expect((await get('/manage/applicants?application_stage=HEAD_OFFICE', blind.token)).body.meta.total).toBe(1);
   });
 
-  it('without it, while Head Office approval is off, the student shows as still with the Super Admin', async () => {
+  it('without it, while Head Office approval is off, the student shows as still with the COEP (the last level on)', async () => {
     await put(`${BASE}/chain`, admin.token, { headOffice: false });
     const account = await finalApproved(false);
     const s = await seen(blind, account);
     expect([s.listStage, s.detailStage, s.memberStage, s.summary]).toEqual([
-      'ADMIN',
-      'ADMIN',
-      'ADMIN',
-      { final: 0, head: 0, admin: 1 },
+      'COEP',
+      'COEP',
+      'COEP',
+      { final: 0, head: 0, admin: 0 },
     ]);
+    expect((await get('/manage/summary', blind.token)).body.data.approvals.COEP).toBe(1);
   });
 
   it('the catalogue offers it, and migration 0022 gives it to every role there is but the Super Admin’s', async () => {

@@ -1,4 +1,4 @@
-import { entryStage, holdChain } from '../../program/chain';
+import { entryStage, holdChain, readChain } from '../../program/chain';
 import type { Request } from 'express';
 import { DatabaseError } from 'pg';
 import { one, pool, rows, transaction, type Db } from '../../db/pool';
@@ -280,12 +280,22 @@ export async function createBatch(req: Request, user: PanelUser, body: CreateBat
 
 export const DETAILS_LOCKED = 'An officer has approved students of this batch: its details can no longer be changed. It can still be started.';
 
-/* Approved by an officer: a student of the batch past the Divisional Officer (COEP, Head Office, the final step, approved). */
+/*
+ * Approved by an officer: a student of the batch an officer has approved (a decision in its history) and that was not sent back
+ * since to the Auditor or to the first officers' level that is on; or one finally approved. A form moved on because a level was
+ * switched off (MOVE) is no approval, nor is the Auditor's sending it on.
+ */
 export const detailsLocked = async (db: Db, batchId: string): Promise<boolean> =>
   !!(await one(
-    `SELECT 1 FROM applications WHERE batch_id = $1 AND deleted_at IS NULL
-       AND approval_stage IN ('COEP', 'HEAD_OFFICE', 'ADMIN', 'APPROVED') LIMIT 1`,
-    [batchId],
+    `SELECT 1 FROM applications a
+     WHERE a.batch_id = $1 AND a.deleted_at IS NULL
+       AND (a.approval_stage = 'APPROVED' OR EXISTS (
+         SELECT 1 FROM approval_events e
+         WHERE e.application_id = a.id AND e.action = 'APPROVE' AND e.from_stage IN ('DIVISION', 'COEP', 'HEAD_OFFICE', 'ADMIN')
+           AND e.seq > coalesce((SELECT max(r.seq) FROM approval_events r
+                                 WHERE r.application_id = a.id AND r.action = 'REJECT' AND r.to_stage IN ('AUDITOR', $2)), 0)))
+     LIMIT 1`,
+    [batchId, entryStage(await readChain(db))],
     db,
   ));
 

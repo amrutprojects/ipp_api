@@ -3,7 +3,17 @@ import { one, pool, rows, transaction, type Db } from '../../db/pool';
 import type { PanelUser } from '../../http/auth';
 import { AppError } from '../../http/errors';
 import { pageMeta } from '../../lib/paging';
-import { CHAIN_KEY, CHAIN_LOCK_KEY, holdChain, levelsOn, notifyFinalApproved, readChain, type Chain } from '../../program/chain';
+import {
+  anyLevelOn,
+  CHAIN_KEY,
+  CHAIN_LOCK_KEY,
+  holdChain,
+  levelsOn,
+  notifyFinalApproved,
+  previousStage,
+  readChain,
+  type Chain,
+} from '../../program/chain';
 import { formOfBatch, sendDocument } from './officer.form';
 import { audit } from '../../services/audit';
 import {
@@ -310,17 +320,21 @@ export async function chainState() {
   return { ...chainDto(chain), updatedAt: row ? iso(row.updated_at) : null, updatedBy: row?.name ?? null };
 }
 
+export const CHAIN_EMPTY = 'At least one officer level must stay on: the last level that is on gives the final approval.';
+
 /*
- * Switches officers' levels on or off (Super Admin). The forms waiting at a level that is switched off move on to the next
- * level that is on, in the same transaction (MOVE in the history), so no form waits at a level nobody decides. Head Office
- * on again takes back the forms waiting with the Super Admin (as Sarthi's switch did). A level switched on again takes no
- * form back: the forms already past it stay where they are.
+ * Switches officers' levels on or off (Super Admin); at least one stays on. The forms waiting at a level that is switched off
+ * move on to the next level that is on, in the same transaction (MOVE in the history), so no form waits at a level nobody
+ * decides. Where none is after it, the last level before it gave its final approval: they are final approved at once and the
+ * centre is told. Head Office on again takes back the forms left with the Super Admin. A level switched on again takes no form
+ * back: the forms already past it stay where they are.
  */
 export async function setChain(req: Request, user: PanelUser, change: Partial<Chain>) {
   const moved = await transaction(async (db) => {
     await db.query(`SELECT pg_advisory_xact_lock($1)`, [CHAIN_LOCK_KEY]);
     const before = await readChain(db);
     const after: Chain = { ...before, ...change };
+    if (!anyLevelOn(after)) throw AppError.conflict(CHAIN_EMPTY, 'CHAIN_EMPTY');
     if (after.division === before.division && after.coep === before.coep && after.headOffice === before.headOffice) return 0;
     await db.query(
       `INSERT INTO settings (key, value, updated_at, updated_by) VALUES ($1, $2, now(), $3)
@@ -332,9 +346,9 @@ export async function setChain(req: Request, user: PanelUser, change: Partial<Ch
     let n = 0;
     for (const from of ['DIVISION', 'COEP', 'HEAD_OFFICE', 'ADMIN'] as const) {
       if (on.has(from)) continue;
-      /* The final level is never skipped: its forms go to the other final stage (Head Office ↔ Super Admin). */
-      const to =
-        from === 'HEAD_OFFICE' || from === 'ADMIN' ? (after.headOffice ? 'HEAD_OFFICE' : 'ADMIN') : dbStage(approveTo(from, after));
+      /* Forms left with the Super Admin: to the Head Office once it is on again; else still the Super Admin's to decide. */
+      if (from === 'ADMIN' && !after.headOffice) continue;
+      const to = from === 'ADMIN' ? 'HEAD_OFFICE' : dbStage(approveTo(from, after));
       const waiting = await rows<{ id: string }>(
         `SELECT id FROM applications WHERE approval_stage = $1 AND batch_id IS NOT NULL AND deleted_at IS NULL ORDER BY id FOR UPDATE`,
         [from],
@@ -348,6 +362,11 @@ export async function setChain(req: Request, user: PanelUser, change: Partial<Ch
          SELECT t.id, 'MOVE', $2, $3, 'PANEL', $4, $5, 'Super Admin' FROM unnest($1::uuid[]) WITH ORDINALITY AS t (id, n) ORDER BY t.n`,
         [ids, from, to, user.id, user.name],
       );
+      /* Final approved: by the last level before it that is on, which approved them. */
+      if (to === 'APPROVED') {
+        const by = from === 'ADMIN' ? null : previousStage(from, after);
+        await notifyFinalApproved(db, ids, by === 'DIVISION' ? 'Divisional Officer' : by === 'COEP' ? 'COEP' : 'Super Admin');
+      }
       n += ids.length;
     }
     await audit.inTx(db, req, {

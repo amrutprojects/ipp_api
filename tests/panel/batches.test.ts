@@ -702,16 +702,72 @@ describe('PATCH /manage/batches/:id', () => {
       expect(fieldsOf(await change(id, { name: 'X1', [key]: '1' }))).toEqual([`body.${key}`]);
   });
 
-  it('is locked once an officer has approved a student of it (COEP and on); it can still be started', async () => {
-    for (const stage of ['COEP', 'HEAD_OFFICE', 'ADMIN', 'APPROVED']) {
-      await pool.query('UPDATE applications SET approval_stage = $2 WHERE batch_id = $1', [id, stage]);
+  /* The batch's students decided as an officer would: their stage and the decision in their history. */
+  const decided = async (action: 'APPROVE' | 'REJECT' | 'MOVE', from: string, to: string) => {
+    await pool.query('UPDATE applications SET approval_stage = $2 WHERE batch_id = $1', [id, to === 'AUDITOR' ? null : to]);
+    await pool.query(
+      `INSERT INTO approval_events (application_id, action, from_stage, to_stage, reason, actor_kind)
+       SELECT id, $2, $3, $4, $5, 'SYSTEM' FROM applications WHERE batch_id = $1`,
+      [id, action, from, to, action === 'REJECT' ? 'Checked again.' : null],
+    );
+  };
+  const locked = async () => (await get(`/manage/batches/${id}`, admin.token)).body.data.details_locked as boolean;
+
+  it('is locked once an officer has approved a student of it; it can still be started', async () => {
+    for (const [from, to] of [
+      ['DIVISION', 'COEP'],
+      ['COEP', 'HEAD_OFFICE'],
+      ['HEAD_OFFICE', 'APPROVED'],
+    ] as const) {
+      await decided('APPROVE', from, to);
       const refused = await change(id, { name: 'Pune Batch B' });
-      expect([stage, refused.status, refused.body.error.code, refused.body.message]).toEqual([stage, 409, 'DETAILS_LOCKED', DETAILS_LOCKED]);
-      expect((await get(`/manage/batches/${id}`, admin.token)).body.data).toMatchObject({ name: 'Pune Batch 1', details_locked: true });
+      expect([to, refused.status, refused.body.error.code, refused.body.message]).toEqual([
+        to,
+        409,
+        'DETAILS_LOCKED',
+        DETAILS_LOCKED,
+      ]);
+      expect((await get(`/manage/batches/${id}`, admin.token)).body.data).toMatchObject({
+        name: 'Pune Batch 1',
+        details_locked: true,
+      });
     }
-    /* Rejected back to the Divisional Officer: open again. */
-    await pool.query("UPDATE applications SET approval_stage = 'DIVISION' WHERE batch_id = $1", [id]);
+  });
+
+  it('is open again once sent back to the Divisional Officer or the Auditor; Head Office sending back to COEP keeps it', async () => {
+    await decided('APPROVE', 'DIVISION', 'COEP');
+    await decided('APPROVE', 'COEP', 'HEAD_OFFICE');
+    await decided('REJECT', 'HEAD_OFFICE', 'COEP');
+    expect(await locked()).toBe(true);
+    await decided('REJECT', 'COEP', 'DIVISION');
+    expect(await locked()).toBe(false);
     expect((await change(id, { name: 'Pune Batch B' })).status).toBe(200);
+    await decided('APPROVE', 'DIVISION', 'COEP');
+    expect(await locked()).toBe(true);
+    await decided('REJECT', 'COEP', 'DIVISION');
+    await decided('REJECT', 'DIVISION', 'AUDITOR');
+    expect(await locked()).toBe(false);
+  });
+
+  it('a level switched off is no approval: moved on, or sent straight past it, the batch stays open', async () => {
+    const chain = (value: object | null) =>
+      value
+        ? pool.query(
+            `INSERT INTO settings (key, value) VALUES ('officer_chain', $1) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+            [JSON.stringify(value)],
+          )
+        : pool.query("DELETE FROM settings WHERE key = 'officer_chain'");
+    /* Moved on to COEP when the Divisional Officer was switched off: open, also once it is on again. */
+    await decided('MOVE', 'DIVISION', 'COEP');
+    expect(await locked()).toBe(false);
+    await chain({ division: false, coep: true, head_office: true });
+    expect(await locked()).toBe(false);
+    /* COEP approves: locked; Head Office sending it back to COEP, now the first level, opens it. */
+    await decided('APPROVE', 'COEP', 'HEAD_OFFICE');
+    expect(await locked()).toBe(true);
+    await decided('REJECT', 'HEAD_OFFICE', 'COEP');
+    expect(await locked()).toBe(false);
+    await chain(null);
   });
 
   it('moves to another of the user’s centres only without students of another centre (OTHER_CENTRE)', async () => {
