@@ -19,9 +19,11 @@ export type ScopedListQuery = StudentListQuery & { centres?: Centres; finalAs?: 
 const APPLICATION = `LEFT JOIN applications p ON p.account_id = a.id AND p.deleted_at IS NULL`;
 const PEOPLE = `student_accounts a ${APPLICATION}`;
 
-/* How far each student got: the first that is true. */
+/*
+ * How far each student got: the first that is true. An online sign-up with no form yet is VERIFIED whether or not its
+ * OTP was verified: the panel shows no OTP since students no longer sign up online (the centre fills in their forms).
+ */
 const STAGE = `CASE
-  WHEN a.verified_at IS NULL THEN 'OTP_PENDING'
   WHEN p.status = 'SUBMITTED' THEN 'SUBMITTED'
   WHEN p.main_completed_at IS NOT NULL THEN 'MAIN_DONE'
   WHEN p.basic_completed_at IS NOT NULL THEN 'BASIC_DONE'

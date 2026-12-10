@@ -122,7 +122,7 @@ api.get(`${BASE}/districts`, { auth: 'panel', can: VIEW, summary: 'Active distri
   ok(res, await officer.districts());
 });
 
-api.get(`${BASE}/centres`, { auth: 'panel', can: VIEW, summary: 'Centres that have batches', returns: 'Centre[]' }, async ({ res }) => {
+api.get(`${BASE}/centres`, { auth: 'panel', can: VIEW, summary: 'Centres for the filter: every active centre, and any centre that has a batch', returns: 'Centre[]' }, async ({ res }) => {
   officerOnly(res);
   ok(res, await officer.centres());
 });

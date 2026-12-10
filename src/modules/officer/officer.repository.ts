@@ -294,7 +294,10 @@ export const officerRepository = {
 
   centres(): Promise<{ code: string; name: string }[]> {
     return query(
-      `SELECT c.code, c.name FROM centres c WHERE EXISTS (SELECT 1 FROM batches b WHERE b.centre_id = c.id AND b.deleted_at IS NULL)
+      /* Every active centre, with a batch yet or not; a switched-off or deleted one only while it still has a batch. */
+      `SELECT c.code, c.name FROM centres c
+        WHERE (c.is_active AND c.deleted_at IS NULL)
+           OR EXISTS (SELECT 1 FROM batches b WHERE b.centre_id = c.id AND b.deleted_at IS NULL)
         ORDER BY lower(c.name), c.code`,
       [],
     );

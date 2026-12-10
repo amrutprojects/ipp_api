@@ -84,11 +84,10 @@ export type Step = 1 | 2;
 /* -------------------------------------------------------------------------------------------------- how far a student got */
 
 /*
- * OTP_PENDING and VERIFIED: accounts made online by the students, with no form yet (the centre's list of students to call
- * in, now that students no longer sign up online); CENTRE_ADDED: made by the centre (New student), form not started yet.
+ * VERIFIED: accounts made online by the students, with no form yet, OTP verified or not (the centre's list of students to
+ * call in, now that students no longer sign up online); CENTRE_ADDED: made by the centre (New student), form not started yet.
  */
 export const STAGES = {
-  OTP_PENDING: 'Signed up online – OTP not verified',
   VERIFIED: 'Signed up online – form not started',
   CENTRE_ADDED: 'Added at the centre – form not started',
   BASIC_DONE: 'Step 1 filled (Basic Details)',
@@ -147,7 +146,6 @@ export const APPROVAL_FILTERS = ['AWAITING', 'RETURNED', 'WITH_CANDIDATE', ...AP
 export type ApprovalFilter = (typeof APPROVAL_FILTERS)[number];
 /* The "Stage of application" filter: how far the form got, then whom it is with. */
 export const APPLICATION_STAGES = {
-  OTP_PENDING: 'Signed up online – OTP not verified',
   VERIFIED: 'Signed up online – form not started',
   CENTRE_ADDED: 'Added at the centre – form not started',
   BASIC_DONE: 'Step 1 filled',

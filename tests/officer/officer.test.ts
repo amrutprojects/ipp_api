@@ -50,6 +50,20 @@ describe('who sees what', () => {
     expect((await get(`${BASE}/applications?view=ALL`, other.token)).body.data).toEqual([]);
   });
 
+  it('the centre filter lists every active centre, also one without a batch yet', async () => {
+    const fresh = await makeCentre({ name: 'Aaa New Centre', code: 'NEW-01' });
+    await makeCentre({ name: 'Off Centre', code: 'OFF-01', active: false });
+    for (const officer of [divisionOfficer, coep, headOfficer]) {
+      const res = await get(`${BASE}/centres`, officer.token);
+      expect(res.status).toBe(200);
+      const codes = res.body.data.map((c: { code: string }) => c.code);
+      expect(codes[0]).toBe('NEW-01');
+      expect(codes).toContain((await one<{ code: string }>(`SELECT code FROM centres WHERE id = $1`, [centre]))!.code);
+      expect(codes).not.toContain('OFF-01');
+    }
+    expect(fresh).toBeTruthy();
+  });
+
   it('a user without an officer permission is refused', async () => {
     expect((await get(`${BASE}/summary`, auditor.token)).status).toBe(403);
   });

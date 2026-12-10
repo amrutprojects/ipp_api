@@ -220,7 +220,7 @@ describe('Export to Excel of the student list (GET /manage/applicants/export.xls
       `caste_id=${caste}`,
       `technology_id=${technology}`,
       `centre_id=${centre}`,
-      'application_stage=OTP_PENDING',
+      'application_stage=VERIFIED',
       'application_stage=BASIC_DONE',
       'application_stage=AUDITOR',
       'application_stage=RETURNED',
@@ -244,7 +244,6 @@ describe('Export to Excel of the student list (GET /manage/applicants/export.xls
       expect(ids, query).toEqual(await listed(query));
     }
     expect(emails(await exported('name=Sent'))).toEqual([w.returned.student.email]);
-    expect((await exported('application_stage=OTP_PENDING')).sheet('Applicants')).toHaveLength(1);
     /* page and limit do not narrow the export. */
     expect((await exported('page=2&limit=1')).sheet('Applicants')).toHaveLength(9);
   });
@@ -270,7 +269,7 @@ describe('Export to Excel of the student list (GET /manage/applicants/export.xls
       'OTP Verified Date': '-',
       'Step 1 Completion Status': 'Not completed',
       'Form Submission Status': 'Not submitted',
-      'Current Application Stage': 'Signed up online – OTP not verified',
+      'Current Application Stage': 'Signed up online – form not started',
       'Current Verification Stage': '-',
       'Final Verification Status': 'Not verified',
       'Documents Uploaded': '0',

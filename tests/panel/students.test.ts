@@ -83,10 +83,10 @@ describe('counts, filters and the list', () => {
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual({
       total: 10,
-      counts: { OTP_PENDING: 1, VERIFIED: 1, CENTRE_ADDED: 0, BASIC_DONE: 1, MAIN_DONE: 1, SUBMITTED: 6 },
+      /* The online sign-up whose OTP was never verified counts as "form not started" too: the panel shows no OTP. */
+      counts: { VERIFIED: 2, CENTRE_ADDED: 0, BASIC_DONE: 1, MAIN_DONE: 1, SUBMITTED: 6 },
       stages: [
-        { code: 'OTP_PENDING', label: 'Signed up online – OTP not verified', count: 1 },
-        { code: 'VERIFIED', label: 'Signed up online – form not started', count: 1 },
+        { code: 'VERIFIED', label: 'Signed up online – form not started', count: 2 },
         { code: 'CENTRE_ADDED', label: 'Added at the centre – form not started', count: 0 },
         { code: 'BASIC_DONE', label: 'Step 1 filled (Basic Details)', count: 1 },
         { code: 'MAIN_DONE', label: 'Step 2 filled (Main Form)', count: 1 },
@@ -140,7 +140,6 @@ describe('counts, filters and the list', () => {
       { id: puneCentre, name: 'Pune Center' },
     ]);
     expect(data.stages).toEqual([
-      { code: 'OTP_PENDING', label: 'Signed up online – OTP not verified' },
       { code: 'VERIFIED', label: 'Signed up online – form not started' },
       { code: 'CENTRE_ADDED', label: 'Added at the centre – form not started' },
       { code: 'BASIC_DONE', label: 'Step 1 filled' },
@@ -251,7 +250,7 @@ describe('counts, filters and the list', () => {
         documents: { uploaded: 0, verified: 0 },
       });
     expect(rows.get(pending.id)).toMatchObject({
-      stage: 'OTP_PENDING',
+      stage: 'VERIFIED',
       otp_verified_at: null,
       district: null,
       technology: null,
@@ -324,8 +323,7 @@ describe('counts, filters and the list', () => {
       sorted(...[submitted, ready, waiting, division, returned, approved].map((a) => a.student)),
     );
     expect(await ids(T, '?stage=BASIC_DONE')).toEqual([basic.student.id]);
-    expect(await ids(T, '?application_stage=OTP_PENDING')).toEqual([pending.id]);
-    expect(await ids(T, '?application_stage=VERIFIED')).toEqual([verified.id]);
+    expect(await ids(T, '?application_stage=VERIFIED')).toEqual(sorted(pending, verified));
     expect(await ids(T, '?application_stage=MAIN_DONE')).toEqual([main.student.id]);
     expect(await ids(T, '?application_stage=AUDITOR')).toEqual(sorted(submitted.student, ready.student, returned.student));
     expect(await ids(T, '?application_stage=RETURNED')).toEqual([returned.student.id]);
