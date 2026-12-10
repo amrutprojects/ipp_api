@@ -116,6 +116,7 @@ describe('the public landing page', () => {
       faqs: [],
       logo: null,
       logo_right: null,
+      favicon: null,
       updated_at: null,
       registration_open: true,
     });
@@ -374,7 +375,7 @@ describe('the headers: the signed-in header and the logos on each side of a titl
   it('starts from the built-in texts and the built-in logo, for anyone', async () => {
     const res = await header();
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ ...APP_HEADER_DEFAULTS, logos: { left: null, right: null } });
+    expect(res.body.data).toEqual({ ...APP_HEADER_DEFAULTS, logos: { left: null, right: null }, favicon: null });
     const manage = await get(viewer, '/cms/app-header');
     expect(manage.body.data).toMatchObject({ ...APP_HEADER_DEFAULTS, defaults: APP_HEADER_DEFAULTS, updated_at: null });
   });
@@ -433,6 +434,27 @@ describe('the headers: the signed-in header and the logos on each side of a titl
       ['edp.cms.logo.update', null],
       ['edp.cms.logo.delete', 'app_right'],
     ]);
+  });
+
+  it('the favicon of the whole application: an ICO, PNG or SVG, given to the website and to the signed-in pages', async () => {
+    const ICO = Buffer.concat([Buffer.from([0, 0, 1, 0, 1, 0]), Buffer.alloc(16), FILES.png]);
+    const res = await upload('favicon', ICO, 'favicon.ico');
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ mime_type: 'image/x-icon', path: '/cms/logos/favicon' });
+    const shown = { path: '/cms/logos/favicon', version: res.body.data.version };
+    expect((await header()).body.data.favicon).toEqual(shown);
+    expect((await landing()).body.data.favicon).toEqual(shown);
+    expect((await get(viewer, '/cms/landing')).body.data.favicon).toMatchObject({ mime_type: 'image/x-icon' });
+    expect((await get(viewer, '/cms/app-header')).body.data.favicon).toMatchObject({ mime_type: 'image/x-icon' });
+    const icon = await request('get', '/cms/logos/favicon');
+    expect(icon.headers['content-type']).toBe('image/x-icon');
+
+    /* An ICO is a favicon only, never a logo; a PDF is neither. */
+    expect(issues(await upload('app_left', ICO, 'x.ico'))).toEqual({ logo: 'The logo must be a PNG, JPG, WebP or SVG image' });
+    expect(issues(await upload('favicon', FILES.pdf, 'x.pdf'))).toEqual({ logo: 'The icon must be a PNG, JPG, WebP, SVG or ICO image' });
+    expect((await upload('favicon', FILES.png, 'favicon.png')).body.data.mime_type).toBe('image/png');
+    expect((await del(admin, '/cms/logos/favicon')).status).toBe(200);
+    expect((await header()).body.data.favicon).toBeNull();
   });
 
   it('refuses an unknown logo, a file that is not an image, and a viewer', async () => {

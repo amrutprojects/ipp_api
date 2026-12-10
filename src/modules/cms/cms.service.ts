@@ -145,6 +145,7 @@ export const cmsService = {
       logo: logo.website_left ? { path: LOGO_PATH, version: logo.website_left.version } : null,
       /* The logo on the right of the title (Manage → CMS → Headers). */
       logo_right: shownLogo('website_right', logo.website_right),
+      favicon: shownLogo('favicon', logo.favicon),
       updated_at: page?.updated_at ?? null,
     };
   },
@@ -160,7 +161,8 @@ export const cmsService = {
   async landing(db?: Db) {
     const page = await pageRow(db);
     const logo = await logoMeta(db);
-    const right = (await logoMetas(db)).website_right;
+    const metas = await logoMetas(db);
+    const right = metas.website_right;
     return {
       content: readContent(page?.value),
       defaults: DEFAULT_CONTENT,
@@ -168,6 +170,8 @@ export const cmsService = {
       portal_links: env.portalLinks,
       logo: logo ? { ...logo, path: LOGO_PATH } : null,
       logo_right: right ? { ...right, path: logoPath('website_right') } : null,
+      /* The whole application's favicon (also in Manage → CMS → Signed-in header). */
+      favicon: metas.favicon ? { ...metas.favicon, path: logoPath('favicon') } : null,
       updated_at: page?.updated_at ?? null,
       updated_by: page?.updated_by ?? null,
     };

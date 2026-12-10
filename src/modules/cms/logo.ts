@@ -33,7 +33,7 @@ export const receiveLogo: RequestHandler = (req, res, next) => {
 export const uploadedLogo = (req: Request): Express.Multer.File | undefined => req.file;
 
 export interface LogoImage {
-  mime: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/svg+xml';
+  mime: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/svg+xml' | 'image/x-icon';
   data: Buffer;
   version: string;
 }
@@ -55,18 +55,33 @@ function svgProblem(b: Buffer): string | null | 'not-svg' {
   return null;
 }
 
-/* The uploaded file as a logo, or a 422 that says why not. */
-export function logoImage(file: Express.Multer.File | undefined): LogoImage {
+/* An icon file (.ico): reserved 0, type 1, at least one image. */
+const isIco = (b: Buffer) => b.length >= 6 && b[0] === 0 && b[1] === 0 && b[2] === 1 && b[3] === 0 && b.readUInt16LE(4) > 0;
+
+/* The uploaded file as a logo, or a 422 that says why not. `ico`: an .ico file is taken too (the favicon). */
+export function logoImage(file: Express.Multer.File | undefined, { ico = false }: { ico?: boolean } = {}): LogoImage {
   if (!file || !file.buffer?.length) throw AppError.validation([{ field: LOGO_FIELD, message: 'Choose an image' }]);
   const data = file.buffer;
   const known = detectFileType(data);
   let mime: LogoImage['mime'] | null =
-    known?.mime === 'image/png' || known?.mime === 'image/jpeg' ? known.mime : isWebp(data) ? 'image/webp' : null;
+    known?.mime === 'image/png' || known?.mime === 'image/jpeg'
+      ? known.mime
+      : isWebp(data)
+        ? 'image/webp'
+        : ico && isIco(data)
+          ? 'image/x-icon'
+          : null;
   if (!mime) {
     const problem = svgProblem(data);
     if (problem && problem !== 'not-svg') throw AppError.validation([{ field: LOGO_FIELD, message: problem }]);
     if (problem === null) mime = 'image/svg+xml';
   }
-  if (!mime) throw AppError.validation([{ field: LOGO_FIELD, message: 'The logo must be a PNG, JPG, WebP or SVG image' }]);
+  if (!mime)
+    throw AppError.validation([
+      {
+        field: LOGO_FIELD,
+        message: `The ${ico ? 'icon' : 'logo'} must be a PNG, JPG, WebP${ico ? ', SVG or ICO' : ' or SVG'} image`,
+      },
+    ]);
   return { mime, data, version: crypto.createHash('sha256').update(data).digest('hex').slice(0, 16) };
 }

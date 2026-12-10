@@ -20,6 +20,8 @@ export const LOGO_SLOTS = {
   website_right: 'logo_right',
   app_left: 'app_logo_left',
   app_right: 'app_logo_right',
+  /* The browser tab's icon of the whole application: the website, the panel and the portal. */
+  favicon: 'favicon',
 } as const;
 export type LogoSlot = keyof typeof LOGO_SLOTS;
 const SLOT_NAMES: Record<LogoSlot, string> = {
@@ -27,6 +29,7 @@ const SLOT_NAMES: Record<LogoSlot, string> = {
   website_right: "The website's right logo",
   app_left: "The signed-in header's left logo",
   app_right: "The signed-in header's right logo",
+  favicon: 'The favicon',
 };
 export const logoPath = (slot: LogoSlot) => `/cms/logos/${slot}`;
 
@@ -145,6 +148,7 @@ export async function appHeader(db?: Db) {
   return {
     ...readAppHeader(row?.value),
     logos: { left: shownLogo('app_left', metas.app_left), right: shownLogo('app_right', metas.app_right) },
+    favicon: shownLogo('favicon', metas.favicon),
   };
 }
 
@@ -155,6 +159,7 @@ async function manageAppHeader(db?: Db) {
     ...readAppHeader(row?.value),
     defaults: APP_HEADER_DEFAULTS,
     logos: { left: meta('app_left'), right: meta('app_right') },
+    favicon: meta('favicon'),
     updated_at: row?.updated_at ?? null,
     updated_by: row?.updated_by ?? null,
   };
@@ -177,7 +182,8 @@ function saveAppHeader(who: By, body: AppHeader) {
 const slotParams = z.object({
   slot: z.enum(Object.keys(LOGO_SLOTS) as [LogoSlot, ...LogoSlot[]], { errorMap: () => ({ message: 'Unknown logo' }) }),
 });
-const APP_HEADER_DTO = 'AppHeader { title, byline_en, byline_mr, logos: { left, right: { path, version } | null } }';
+const APP_HEADER_DTO =
+  'AppHeader { title, byline_en, byline_mr, logos: { left, right: { path, version } | null }, favicon: { path, version } | null }';
 const SLOT_DTO = 'Logo { mime_type, size_bytes, version, updated_at, path }';
 
 export const headersApi = new Api('Headers: title and logos');
@@ -240,7 +246,11 @@ headersApi.put(
     multipart: { receive: receiveLogo, description: `One image in the field "${LOGO_FIELD}".` },
   },
   async (c) =>
-    ok(c.res, await saveSlot(by(c), c.params.slot, logoImage(uploadedLogo(c.req))), `${SLOT_NAMES[c.params.slot]} saved`),
+    ok(
+      c.res,
+      await saveSlot(by(c), c.params.slot, logoImage(uploadedLogo(c.req), { ico: c.params.slot === 'favicon' })),
+      `${SLOT_NAMES[c.params.slot]} saved`,
+    ),
 );
 
 headersApi.delete(
