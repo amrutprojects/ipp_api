@@ -25,6 +25,7 @@ const STAGE = `CASE
   WHEN p.status = 'SUBMITTED' THEN 'SUBMITTED'
   WHEN p.main_completed_at IS NOT NULL THEN 'MAIN_DONE'
   WHEN p.basic_completed_at IS NOT NULL THEN 'BASIC_DONE'
+  WHEN a.added_at_centre THEN 'CENTRE_ADDED'
   ELSE 'VERIFIED' END`;
 
 /*

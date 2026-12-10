@@ -50,6 +50,7 @@ export async function viewerRoleId(db: Db): Promise<string> {
         'students.export',
         'documents.view',
         'followups.view',
+        'final_approved.view',
         'batches.view',
         'batches.export',
         'settings.view',

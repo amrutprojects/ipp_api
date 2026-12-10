@@ -24,7 +24,8 @@ import { actor, STUDENT_NOT_FOUND } from './common';
 /*
  * The centre fills a student's form (students.create): the student visits the centre, and its panel user makes the account
  * and fills steps 1–3 and submits, through the same checks as the student's own form. The centre of the form is always the
- * account's. The student can later sign in with "Forgot password" on the e-mail given here.
+ * account's. While self-registration is open the student can later sign in with "Forgot password" on the e-mail given here;
+ * while it is closed students do not log in (program/registration.ts).
  */
 export const centreFormApi = new Api('Panel: form filled at the centre');
 const api = centreFormApi;
@@ -87,8 +88,8 @@ api.post(
         );
       /* No password the student knows: they choose one with "Forgot password" when they want to sign in. */
       const account = (await one<{ id: string }>(
-        `INSERT INTO student_accounts (first_name, middle_name, last_name, email, mobile, password_hash, centre_id, verified_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, now()) RETURNING id`,
+        `INSERT INTO student_accounts (first_name, middle_name, last_name, email, mobile, password_hash, centre_id, verified_at, added_at_centre)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, now(), true) RETURNING id`,
         [
           body.first_name,
           body.middle_name || null,

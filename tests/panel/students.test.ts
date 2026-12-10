@@ -83,10 +83,11 @@ describe('counts, filters and the list', () => {
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual({
       total: 10,
-      counts: { OTP_PENDING: 1, VERIFIED: 1, BASIC_DONE: 1, MAIN_DONE: 1, SUBMITTED: 6 },
+      counts: { OTP_PENDING: 1, VERIFIED: 1, CENTRE_ADDED: 0, BASIC_DONE: 1, MAIN_DONE: 1, SUBMITTED: 6 },
       stages: [
-        { code: 'OTP_PENDING', label: 'Account created – OTP not verified', count: 1 },
-        { code: 'VERIFIED', label: 'OTP verified – form not started', count: 1 },
+        { code: 'OTP_PENDING', label: 'Signed up online – OTP not verified', count: 1 },
+        { code: 'VERIFIED', label: 'Signed up online – form not started', count: 1 },
+        { code: 'CENTRE_ADDED', label: 'Added at the centre – form not started', count: 0 },
         { code: 'BASIC_DONE', label: 'Step 1 filled (Basic Details)', count: 1 },
         { code: 'MAIN_DONE', label: 'Step 2 filled (Main Form)', count: 1 },
         { code: 'SUBMITTED', label: 'Form submitted', count: 6 },
@@ -139,8 +140,9 @@ describe('counts, filters and the list', () => {
       { id: puneCentre, name: 'Pune Center' },
     ]);
     expect(data.stages).toEqual([
-      { code: 'OTP_PENDING', label: 'OTP pending' },
-      { code: 'VERIFIED', label: 'Account verified' },
+      { code: 'OTP_PENDING', label: 'Signed up online – OTP not verified' },
+      { code: 'VERIFIED', label: 'Signed up online – form not started' },
+      { code: 'CENTRE_ADDED', label: 'Added at the centre – form not started' },
       { code: 'BASIC_DONE', label: 'Step 1 filled' },
       { code: 'MAIN_DONE', label: 'Step 2 filled' },
       { code: 'AUDITOR', label: 'Submitted: with the Auditor' },
@@ -256,7 +258,7 @@ describe('counts, filters and the list', () => {
       centre: null,
       centre_id: null,
     });
-    expect(rows.get(verified.id)).toMatchObject({ stage: 'VERIFIED', stage_label: 'OTP verified – form not started' });
+    expect(rows.get(verified.id)).toMatchObject({ stage: 'VERIFIED', stage_label: 'Signed up online – form not started' });
     expect(rows.get(basic.student.id)).toMatchObject({ stage: 'BASIC_DONE', main_completed_at: null, district: 'Nashik' });
     expect(rows.get(main.student.id)).toMatchObject({ stage: 'MAIN_DONE', stage_label: 'Step 2 filled (Main Form)' });
 
@@ -562,6 +564,7 @@ describe('GET /manage/applicants/:id', () => {
       created_at: expect.any(String),
       email_verified_at: expect.any(String),
       last_login_at: null,
+      added_at_centre: false,
     });
     expect(d.status).toBe('SUBMITTED');
     expect(d.steps).toEqual({

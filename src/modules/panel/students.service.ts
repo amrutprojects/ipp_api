@@ -203,6 +203,8 @@ export async function student(accountId: string, user: PanelUser) {
       created_at: account.created_at,
       email_verified_at: account.verified_at,
       last_login_at: account.last_login_at,
+      /* Made by the centre (New student), not by the student online. */
+      added_at_centre: account.added_at_centre,
     },
     status: p?.status ?? 'DRAFT',
     steps: {

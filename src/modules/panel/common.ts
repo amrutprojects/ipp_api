@@ -81,11 +81,13 @@ export interface Account {
   verified_at: Date | null;
   last_login_at: Date | null;
   created_at: Date;
+  /* Made by the centre (New student), not by the student online. */
+  added_at_centre: boolean;
 }
 
 export async function studentAccount(id: string, db: Db = pool): Promise<Account> {
   const account = await one<Account>(
-    `SELECT id, first_name, last_name, full_name, email, mobile, centre_id, verified_at, last_login_at, created_at
+    `SELECT id, first_name, last_name, full_name, email, mobile, centre_id, verified_at, last_login_at, created_at, added_at_centre
      FROM student_accounts WHERE id = $1 AND deleted_at IS NULL`,
     [id],
     db,

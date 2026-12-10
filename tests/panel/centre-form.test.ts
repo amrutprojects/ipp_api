@@ -43,6 +43,34 @@ describe('a new student at the centre', () => {
     expect((await post('/manage/applicants/new', auditor.token, { ...student, email: 'x@example.test' })).status).toBe(409);
   });
 
+  it('Student tracking counts it under "Added at the centre", apart from those who signed up online', async () => {
+    const made = (await post('/manage/applicants/new', auditor.token, student)).body.data.id;
+    const online = await makeAccount();
+    await one(`UPDATE student_accounts SET centre_id = $1 WHERE id = $2 RETURNING id`, [centre, online.id]);
+    const summary = (await get('/manage/summary', auditor.token)).body.data;
+    expect([summary.counts.CENTRE_ADDED, summary.counts.VERIFIED]).toEqual([1, 1]);
+    const list = (await get('/manage/applicants?application_stage=CENTRE_ADDED', auditor.token)).body;
+    expect(list.data.map((r: { id: string; stage_label: string }) => [r.id, r.stage_label])).toEqual([
+      [made, 'Added at the centre – form not started'],
+    ]);
+    expect((await get(`/manage/applicants/${made}`, auditor.token)).body.data.account.added_at_centre).toBe(true);
+    expect((await get(`/manage/applicants/${online.id}`, auditor.token)).body.data.account.added_at_centre).toBe(false);
+  });
+
+  it('migration 0023 marks the accounts the audit log says the centre made, and no other', async () => {
+    const made = (await post('/manage/applicants/new', auditor.token, student)).body.data.id;
+    const online = await makeAccount();
+    await one(`UPDATE student_accounts SET centre_id = $1 WHERE id = $2 RETURNING id`, [centre, online.id]);
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const { projectRoot } = await import('../../src/config/env');
+    const { pool } = await import('../../src/db/pool');
+    await pool.query(`ALTER TABLE student_accounts DROP COLUMN added_at_centre`);
+    await pool.query(fs.readFileSync(path.join(projectRoot, 'src/db/migrations/0023_added_at_centre.sql'), 'utf8'));
+    const marked = async (id: string) => (await one<{ c: boolean }>(`SELECT added_at_centre AS c FROM student_accounts WHERE id = $1`, [id]))!.c;
+    expect([await marked(made), await marked(online.id)]).toEqual([true, false]);
+  });
+
   it('another centre is refused; a user without students.create is 403', async () => {
     expect((await post('/manage/applicants/new', auditor.token, { ...student, centre_id: other })).status).toBe(422);
     const viewer = await makePanelUser({ permissions: ['students.view'] }, { centres: [centre] });
