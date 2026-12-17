@@ -120,6 +120,15 @@ const ENDPOINTS: Row[] = [
   ['put', '/manage/settings/registration', 'super', null],
   ['get', '/manage/settings/apply-now', 'super', null],
   ['put', '/manage/settings/apply-now', 'super', null],
+  /* External Integration: the Super Admin's list of other people's credentials (never a permission), and one's own buttons. */
+  ['get', '/manage/integrations', 'super', null],
+  ['get', '/manage/integrations/:id', 'super', null],
+  ['post', '/manage/integrations', 'super', null],
+  ['patch', '/manage/integrations/:id', 'super', null],
+  ['patch', '/manage/integrations/:id/status', 'super', null],
+  ['delete', '/manage/integrations/:id', 'super', null],
+  ['get', '/manage/me/apps', 'panel', null],
+  ['post', '/manage/me/apps/:id/open', 'panel', null],
 ];
 const declared = () => panelApis.flatMap((a) => a.endpoints);
 const address = (path: string, ids: { id?: string; centreId?: string } = {}) =>
@@ -144,10 +153,10 @@ beforeAll(async () => {
 afterAll(closeDatabase);
 
 describe('who may call the panel', () => {
-  it('has the 109 endpoints of the panel, each with its guard, permissions and scope', () => {
+  it('has the 117 endpoints of the panel, each with its guard, permissions and scope', () => {
     const shown = (list: Row[]) => list.map((e) => JSON.stringify(e.slice(0, 4).concat(e[4] ? [e[4]] : []))).sort();
     expect(shown(declared().map((e) => [e.method, e.path, e.auth, e.can ?? null, e.scope] as Row))).toEqual(shown(ENDPOINTS));
-    expect(ENDPOINTS).toHaveLength(109);
+    expect(ENDPOINTS).toHaveLength(117);
   });
 
   it.each(ENDPOINTS.filter(([, , auth]) => auth !== 'public'))('%s %s needs a panel session', async (method, path) => {
