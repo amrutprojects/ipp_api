@@ -3,13 +3,13 @@ import type { Request } from 'express';
 import { DatabaseError } from 'pg';
 import { one, pool, rows, transaction, type Db } from '../../db/pool';
 import type { PanelUser } from '../../http/auth';
-import { AppError, ERROR_CODES } from '../../http/errors';
+import { AppError, ERROR_CODES, type RefusedStudent } from '../../http/errors';
 import { today } from '../../lib/dates';
 import { pageMeta } from '../../lib/paging';
 import { approvalDto, batchApproval, batchProgress, recordMove, type BatchProgress } from '../../program/approval';
-import { allVerified } from '../../program/document-checks';
+import { allVerified, unverifiedDocuments } from '../../program/document-checks';
 import { filterDto } from '../../program/filters';
-import { loadProgram } from '../../program/masters';
+import { loadProgram, type Program } from '../../program/masters';
 import { batchSizeOf } from '../../program/settings';
 import { inCentres } from '../../program/scope';
 import { audit } from '../../services/audit';
@@ -264,6 +264,50 @@ function districtOf(candidates: CandidateRow[], required: boolean): string | nul
   throw invalid('ids', `All students of a batch must be from one district. Selected: ${names.join(', ')}.`);
 }
 
+/*
+ * The students a refusal names (AppError.about), by name: only those of the user's centres. One of another centre, like an
+ * unknown or deleted id (which lockCandidates does not find), stays in the message's count alone.
+ */
+const named = (user: PanelUser, refused: CandidateRow[], reason: (c: CandidateRow) => string): RefusedStudent[] =>
+  refused
+    .filter((c) => inCentres(user.centres, c.centre_id))
+    .map((c) => ({ registration_id: c.registration_code, name: c.full_name, reason: reason(c) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+/* Of the selected, the approved forms waiting for a batch: refused unless every one is. */
+function checkWaiting(user: PanelUser, candidates: CandidateRow[], selected: number): CandidateRow[] {
+  const isWaiting = (c: CandidateRow) => c.approval_stage === 'BATCH' && !c.batch_id;
+  const waiting = candidates.filter(isWaiting);
+  if (waiting.length === selected) return waiting;
+  const others = candidates.filter((c) => !isWaiting(c));
+  throw AppError.conflict(
+    `${people(selected - waiting.length)} of the selected cannot be added: only approved forms waiting for a batch can be.`,
+  ).about(
+    /* Never which officer level has it: not every user is shown a final approval (program/final-view.ts). */
+    named(user, others, (c) => (c.batch_id ? 'Already in a batch' : 'Not approved by the Auditor')),
+  );
+}
+
+/* Every document of each student verified now; else refused, with the ones still to be verified. */
+async function checkVerified(db: Db, user: PanelUser, program: Program, waiting: CandidateRow[]): Promise<void> {
+  const unverified = waiting.filter((c) => !allVerified(c));
+  if (!unverified.length) return;
+  const ids = unverified.map((c) => c.id);
+  const left = await unverifiedDocuments(ids, db);
+  const order = program.documentOrder();
+  const place = (code: string) => order.get(code) ?? 999;
+  throw AppError.conflict(
+    `${people(unverified.length)} of the selected cannot be added: every document must be verified first.`,
+  ).about(
+    named(user, unverified, (c) => {
+      const codes = (left.get(c.id) ?? []).sort((a, b) => place(a) - place(b));
+      return codes.length
+        ? `Not verified: ${codes.map((code) => program.documentName(code)).join(', ')}`
+        : 'No document uploaded';
+    }),
+  );
+}
+
 /* --------------------------------------------------------------------------------------------------------------- changes */
 
 /* A new batch; it is sent to the first officer level that is on (the Divisional Officer unless that level is off) at once. */
@@ -277,8 +321,8 @@ export async function createBatch(req: Request, user: PanelUser, body: CreateBat
       const technology = await technologyId(db, body.technology, body.centre_id.toLowerCase());
       /* Locked before they are checked: no edit, verification or other batch comes in between. */
       const candidates = await lockCandidates(body.ids, db);
-      const required = (await loadProgram(db)).requires('district_id');
-      const district = districtOf(candidates, required) ?? centre.district_id;
+      const program = await loadProgram(db);
+      const district = districtOf(candidates, program.requires('district_id')) ?? centre.district_id;
       const { size, name: centreName } = await batchSizeOf(db, body.centre_id);
       /* Made complete: exactly the centre's batch size, never fewer (no free places at the start) nor more. */
       if (selected !== size)
@@ -288,16 +332,13 @@ export async function createBatch(req: Request, user: PanelUser, body: CreateBat
         );
       if (await one(`SELECT 1 FROM batches WHERE lower(name) = lower($1) AND deleted_at IS NULL`, [body.name], db))
         throw nameTaken();
-      const waiting = candidates.filter((c) => c.approval_stage === 'BATCH' && !c.batch_id);
-      if (waiting.length !== selected)
-        throw AppError.conflict(
-          `${people(selected - waiting.length)} of the selected cannot be added: only approved forms waiting for a batch can be.`,
+      const waiting = checkWaiting(user, candidates, selected);
+      const otherCentre = waiting.filter((c) => c.centre_id !== centre.id);
+      if (otherCentre.length)
+        throw invalid('ids', `${people(otherCentre.length)} of the selected are not students of this centre.`).about(
+          named(user, otherCentre, () => `Not a student of ${centreName}`),
         );
-      const otherCentre = waiting.filter((c) => c.centre_id !== centre.id).length;
-      if (otherCentre) throw invalid('ids', `${people(otherCentre)} of the selected are not students of this centre.`);
-      const unverified = waiting.filter((c) => !allVerified(c)).length;
-      if (unverified)
-        throw AppError.conflict(`${people(unverified)} of the selected cannot be added: every document must be verified first.`);
+      await checkVerified(db, user, program, waiting);
       const made = (await one<{ id: string }>(
         `INSERT INTO batches (name, district_id, centre_id, size, start_date, end_date, delivery_mode, technology_id, created_by, updated_by)
          VALUES ($1, $2, $3, $4, $5, $6, coalesce($7, 'OFFLINE'), $8, $9, $9) RETURNING id`,
@@ -443,19 +484,20 @@ export async function addMembers(req: Request, user: PanelUser, id: string, ids:
       throw AppError.conflict(
         `Only ${free} more candidate${free === 1 ? '' : 's'} can be added to this batch (${students} of ${b.size}); ${ids.length} selected.`,
       );
-    const waiting = candidates.filter((c) => c.approval_stage === 'BATCH' && !c.batch_id);
-    if (waiting.length !== ids.length)
-      throw AppError.conflict(
-        `${people(ids.length - waiting.length)} of the selected cannot be added: only approved forms waiting for a batch can be.`,
+    const waiting = checkWaiting(user, candidates, ids.length);
+    const program = await loadProgram(db);
+    const required = program.requires('district_id');
+    const elsewhere = waiting.filter((c) => (c.district_id ? c.district_id !== b.district_id : required));
+    if (elsewhere.length)
+      throw invalid('ids', `${people(elsewhere.length)} of the selected are not of ${b.district_name}.`).about(
+        named(user, elsewhere, (c) => (c.district ? `District: ${c.district}` : 'No district in the form')),
       );
-    const required = (await loadProgram(db)).requires('district_id');
-    const elsewhere = waiting.filter((c) => (c.district_id ? c.district_id !== b.district_id : required)).length;
-    if (elsewhere) throw invalid('ids', `${people(elsewhere)} of the selected are not of ${b.district_name}.`);
-    const otherCentre = waiting.filter((c) => c.centre_id !== b.centre_id).length;
-    if (otherCentre) throw invalid('ids', `${people(otherCentre)} of the selected are not students of ${b.centre_name}.`);
-    const unverified = waiting.filter((c) => !allVerified(c)).length;
-    if (unverified)
-      throw AppError.conflict(`${people(unverified)} of the selected cannot be added: every document must be verified first.`);
+    const otherCentre = waiting.filter((c) => c.centre_id !== b.centre_id);
+    if (otherCentre.length)
+      throw invalid('ids', `${people(otherCentre.length)} of the selected are not students of ${b.centre_name}.`).about(
+        named(user, otherCentre, () => `Not a student of ${b.centre_name}`),
+      );
+    await checkVerified(db, user, program, waiting);
     const added = waiting.map((c) => c.id);
     const entry = entryStage(await holdChain(db));
     await db.query(

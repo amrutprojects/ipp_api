@@ -153,6 +153,9 @@ export const findMembers = (batchId: string, db: Db = pool) =>
 
 export interface CandidateRow extends DocumentCounts {
   id: string;
+  full_name: string;
+  /* null = the form is not submitted. */
+  registration_code: string | null;
   /* The student's centre (student_accounts.centre_id). */
   centre_id: string | null;
   approval_stage: ApprovalStage | null;
@@ -171,7 +174,8 @@ export async function lockCandidates(accountIds: string[], db: Db): Promise<Cand
     db,
   );
   return rows<CandidateRow>(
-    `SELECT p.id, a.centre_id, p.approval_stage, p.batch_id, dd.id AS district_id, dd.name AS district, dc.uploaded, dc.verified
+    `SELECT p.id, a.full_name, p.registration_code, a.centre_id, p.approval_stage, p.batch_id,
+            dd.id AS district_id, dd.name AS district, dc.uploaded, dc.verified
      FROM applications p JOIN student_accounts a ON a.id = p.account_id LEFT JOIN districts dd ON dd.id = p.district_id${DOCUMENT_COUNTS}
      WHERE p.id = ANY($1::uuid[])`,
     [locked.map((p) => p.id)],

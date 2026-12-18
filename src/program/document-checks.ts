@@ -36,6 +36,19 @@ export async function documentCounts(applicationId: string, db: Db = pool): Prom
   );
 }
 
+/* The uploaded documents not verified yet (their codes), by application. */
+export async function unverifiedDocuments(applicationIds: string[], db: Db = pool): Promise<Map<string, string[]>> {
+  const list = await rows<{ id: string; codes: string[] }>(
+    `SELECT f.application_id AS id, array_agg(f.document_code::text) AS codes FROM application_files f
+     WHERE f.application_id = ANY($1::uuid[])
+       AND NOT EXISTS (SELECT 1 FROM document_checks k WHERE k.application_id = f.application_id AND k.document_code = f.document_code)
+     GROUP BY f.application_id`,
+    [applicationIds],
+    db,
+  );
+  return new Map(list.map((r) => [r.id, r.codes]));
+}
+
 /* Brings the form's mark in step with the checks (the application row must be locked); returns the counts. */
 export async function syncDocumentsVerified(db: Db, applicationId: string, panelUserId: string | null): Promise<DocumentCounts> {
   const counts = await documentCounts(applicationId, db);

@@ -56,6 +56,8 @@ const change = (id: string, body: object, token = admin.token) => patch(`/manage
 const waiting = (o: Partial<Parameters<typeof makeApplication>[1]> = {}) => makeApplication('BATCH', { centre, by: admin, ...o });
 const idsOf = (list: TestApplication[]) => list.map((a) => a.student.id);
 const refusal = (res: Awaited<ReturnType<typeof create>>) => [res.status, res.body.message];
+/* The students a refusal names. */
+const studentsOf = (res: Awaited<ReturnType<typeof create>>): unknown[] => res.body.error?.students ?? [];
 const batches = async () => (await one<{ n: number }>(`SELECT count(*)::int AS n FROM batches`))!.n;
 
 const BATCH_KEYS = [
@@ -458,6 +460,88 @@ describe('POST /manage/batches', () => {
     expect(await batches()).toBe(0);
     for (const a of s.slice(0, 2)) await undo(a, true);
     expect((await create(idsOf(s))).status).toBe(201);
+  });
+
+  it('names the students whose documents are not verified, and which ones', async () => {
+    await setBatchSize(3);
+    const asha = await waiting({ account: { first_name: 'Asha', last_name: 'Patil' } });
+    const vijay = await waiting({ account: { first_name: 'Vijay', last_name: 'More' } });
+    const ok = await waiting();
+    const idOf = async (a: TestApplication) =>
+      (await one<{ code: string }>(`SELECT registration_code AS code FROM applications WHERE id = $1`, [a.applicationId]))!.code;
+    const [photo, signature] = await Promise.all(
+      ['PHOTO', 'SIGNATURE'].map(
+        async (code) => (await one<{ name: string }>(`SELECT name_en AS name FROM program_documents WHERE code = $1`, [code]))!.name,
+      ),
+    );
+    const uncheck = (a: TestApplication, codes: string[]) =>
+      pool.query(`DELETE FROM document_checks WHERE application_id = $1 AND document_code = ANY($2::text[])`, [a.applicationId, codes]);
+
+    /* One student: the documents in the form's order; the status, sentence and code as they were. */
+    await uncheck(asha, ['SIGNATURE', 'PHOTO']);
+    const first = { registration_id: await idOf(asha), name: 'Asha Patil', reason: `Not verified: ${photo}, ${signature}` };
+    const res = await create(idsOf([vijay, asha, ok]));
+    expect(refusal(res)).toEqual([409, '1 student of the selected cannot be added: every document must be verified first.']);
+    expect(res.body.error).toEqual({ code: 'CONFLICT', requestId: expect.any(String), students: [first] });
+
+    /* Several, by name; one without any document. */
+    await pool.query(`DELETE FROM document_checks WHERE application_id = $1`, [vijay.applicationId]);
+    await pool.query(`DELETE FROM application_files WHERE application_id = $1`, [vijay.applicationId]);
+    expect(studentsOf(await create(idsOf([vijay, asha, ok])))).toEqual([
+      first,
+      { registration_id: await idOf(vijay), name: 'Vijay More', reason: 'No document uploaded' },
+    ]);
+    expect(await batches()).toBe(0);
+  });
+
+  it('names the students not waiting for a batch; one whose form is not submitted has no registration ID', async () => {
+    await setBatchSize(3);
+    const inBatch = await makeApplication('APPROVED', { centre, by: admin, batch: await makeBatch({ centre, by: admin }) });
+    const draft = await makeApplication('MAIN_DONE', { centre, by: admin, account: { first_name: 'Asha', last_name: 'Patil' } });
+    const students = studentsOf(await create(idsOf([await waiting(), inBatch, draft])));
+    expect(students).toHaveLength(2);
+    expect(students).toContainEqual({ registration_id: null, name: 'Asha Patil', reason: 'Not approved by the Auditor' });
+    /* Not that it is finally approved: not every user is shown that. */
+    expect(students).toContainEqual(expect.objectContaining({ reason: 'Already in a batch' }));
+  });
+
+  it('never names a student the user may not see: another centre’s, an unknown or a deleted one', async () => {
+    const mine = await makePanelUser('CENTRE', { centres: [centre] });
+    const pune = await makeCentre({ name: 'Pune Center', code: 'PC-1' });
+    const own = await waiting({ account: { first_name: 'Asha', last_name: 'Patil' } });
+    const other = await waiting({ centre: pune, account: { first_name: 'Hidden', last_name: 'Student' } });
+    const deleted = await waiting({ account: { first_name: 'Deleted', last_name: 'Student' } });
+    await pool.query(`UPDATE student_accounts SET deleted_at = now() WHERE id = $1`, [deleted.student.id]);
+    const hidden = (res: Awaited<ReturnType<typeof create>>) => {
+      expect(JSON.stringify(res.body)).not.toMatch(/Hidden|Deleted|IPP-\d/);
+      expect(res.body.error).not.toHaveProperty('students');
+    };
+
+    /* Waiting for a batch, but of another centre: the number only. */
+    await setBatchSize(2);
+    let res = await create(idsOf([own, other]), {}, mine.token);
+    expect([res.status, detailsOf(res)]).toEqual([
+      422,
+      [{ field: 'body.ids', message: '1 student of the selected are not students of this centre.' }],
+    ]);
+    hidden(res);
+    /* A user of both centres sees the student, so is told who it is. */
+    const both = await makePanelUser('CENTRE', { centres: [centre, pune] });
+    expect(studentsOf(await create(idsOf([own, other]), {}, both.token))).toEqual([
+      expect.objectContaining({ name: 'Hidden Student', reason: 'Not a student of Nashik Center' }),
+    ]);
+
+    /* Not waiting for a batch, of another centre, unknown or deleted: counted, and only the own one is named. */
+    const account = { first_name: 'Hidden', last_name: 'Student' };
+    const taken = await makeApplication('DIVISION', { centre: pune, by: admin, batch: await makeBatch({ centre: pune, by: admin }), account });
+    await setBatchSize(3);
+    res = await create([taken.student.id, UNKNOWN_ID, deleted.student.id], {}, mine.token);
+    expect(refusal(res)).toEqual([409, '3 students of the selected cannot be added: only approved forms waiting for a batch can be.']);
+    hidden(res);
+    const notApproved = await makeApplication('SUBMITTED', { centre, by: admin, account: { first_name: 'Vijay', last_name: 'More' } });
+    res = await create([notApproved.student.id, taken.student.id, deleted.student.id], {}, mine.token);
+    expect(studentsOf(res)).toEqual([expect.objectContaining({ name: 'Vijay More', reason: 'Not approved by the Auditor' })]);
+    expect(JSON.stringify(res.body)).not.toMatch(/Hidden|Deleted/);
   });
 
   it('has as many students as its centre’s own size', async () => {

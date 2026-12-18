@@ -86,7 +86,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next: NextFunc
   const id = res.locals.requestId as string | undefined;
   if (err instanceof AppError) {
     if (err.status >= 500) logger.error({ err, requestId: id }, err.message);
-    return fail(res, err.status, err.message, err.code, err.details);
+    return fail(res, err.status, err.message, err.code, err.details, err.students);
   }
   if (err?.type === 'entity.parse.failed') return fail(res, 400, 'Malformed JSON body', ERROR_CODES.BAD_REQUEST);
   if (err?.type === 'entity.too.large') return fail(res, 413, 'Request body too large', ERROR_CODES.PAYLOAD_TOO_LARGE);

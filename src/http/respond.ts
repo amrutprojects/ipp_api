@@ -1,5 +1,5 @@
 import type { Response } from 'express';
-import type { FieldError } from './errors';
+import type { FieldError, RefusedStudent } from './errors';
 
 /* Paging of a list, plus anything a list adds (e.g. the batch size). */
 export interface PageMeta {
@@ -19,12 +19,24 @@ export function created<T>(res: Response, data: T, message = 'Record created suc
   res.status(201).json({ success: true, status: 201, message, data });
 }
 
-export function fail(res: Response, status: number, message: string, code: string, details?: FieldError[]): void {
+export function fail(
+  res: Response,
+  status: number,
+  message: string,
+  code: string,
+  details?: FieldError[],
+  students?: RefusedStudent[],
+): void {
   res.status(status).json({
     success: false,
     status,
     message,
     data: null,
-    error: { code, requestId: res.locals.requestId as string | undefined, ...(details?.length ? { details } : {}) },
+    error: {
+      code,
+      requestId: res.locals.requestId as string | undefined,
+      ...(details?.length ? { details } : {}),
+      ...(students?.length ? { students } : {}),
+    },
   });
 }

@@ -121,6 +121,55 @@ describe('POST /manage/batches/:id/members (Add Candidates)', () => {
     expect((await batchOf(b)).capacity.students).toBe(0);
   });
 
+  it('names the students refused, and why; never one of a centre the user may not see', async () => {
+    const b = await makeBatch({ centre, by: admin, size: 10 });
+    const named = async (a: { student: { first_name: string; last_name: string }; applicationId: string }, reason: string) => ({
+      registration_id: (await rows<{ code: string }>(`SELECT registration_code AS code FROM applications WHERE id = $1`, [a.applicationId]))[0]!
+        .code,
+      name: `${a.student.first_name} ${a.student.last_name}`,
+      reason,
+    });
+    const person = (first_name: string) => ({ account: { first_name, last_name: 'Patil' } });
+    const [asha, vijay] = [
+      await makeApplication('BATCH', { centre, by: admin, ...person('Asha') }),
+      await makeApplication('BATCH', { centre, by: admin, ...person('Vijay') }),
+    ];
+    for (const s of [asha, vijay])
+      await pool.query(`DELETE FROM document_checks WHERE application_id = $1 AND document_code = 'PHOTO'`, [s.applicationId]);
+    const photo = (await rows<{ name: string }>(`SELECT name_en AS name FROM program_documents WHERE code = 'PHOTO'`))[0]!.name;
+    let res = await add(b, [vijay.student.id, asha.student.id]);
+    expect([res.status, res.body.message]).toEqual([
+      409,
+      '2 students of the selected cannot be added: every document must be verified first.',
+    ]);
+    expect(res.body.error.students).toEqual([await named(asha, `Not verified: ${photo}`), await named(vijay, `Not verified: ${photo}`)]);
+
+    const inBatch = await makeApplication('DIVISION', { centre, by: admin, batch: b });
+    res = await add(b, [inBatch.student.id, UNKNOWN_ID]);
+    expect([res.status, res.body.message]).toEqual([
+      409,
+      '2 students of the selected cannot be added: only approved forms waiting for a batch can be.',
+    ]);
+    expect(res.body.error.students).toEqual([await named(inBatch, 'Already in a batch')]);
+
+    /* Of another district, or of another centre of the same one. */
+    const puneCentre = await makeCentre({ name: 'Pune Center', district: 'PUN' });
+    const pune = await makeApplication('BATCH', { centre: puneCentre, by: admin, values: { district_id: await districtId('PUN') } });
+    const second = await makeApplication('BATCH', { centre: await makeCentre({ name: 'Second Center' }), by: admin });
+    res = await add(b, [pune.student.id]);
+    expect([res.status, res.body.error.students]).toEqual([422, [await named(pune, 'District: Pune')]]);
+    res = await add(b, [second.student.id]);
+    expect([res.status, res.body.error.students]).toEqual([422, [await named(second, 'Not a student of Nashik Center')]]);
+    /* The same for an Auditor of this centre alone: how many, not who. */
+    const mine = await makePanelUser('CENTRE', { centres: [centre] });
+    for (const s of [pune, second]) {
+      res = await add(b, [s.student.id], mine.token);
+      expect([res.status, res.body.error.details[0].message]).toEqual([422, expect.stringMatching(/^1 student of the selected are not /)]);
+      expect(res.body.error).not.toHaveProperty('students');
+    }
+    expect((await add(b, [asha.student.id], mine.token)).body.error.students).toEqual([await named(asha, `Not verified: ${photo}`)]);
+  });
+
   it('not to a started batch, by an ADMIN only, to a known batch', async () => {
     const b = await makeBatch({ centre, by: admin, size: 2 });
     const s = await waiting();
