@@ -108,6 +108,61 @@ The link to Sarthi (an outbox of messages and Sarthi's signed calls) is removed:
    `X-Forwarded-For` and `X-Forwarded-Proto`.
 5. Checks: `GET /api/v1/health` (process) and `GET /api/v1/health/ready` (process and database).
 
+### Running with PM2
+
+`ecosystem.config.cjs` runs one process, `ipp-backend` (`dist/server.js`, `NODE_ENV=production`, restarted above 600 MB, 20 s to
+stop cleanly). Keep it to one process: the rate limits are counted in its memory, so no cluster mode and no `-i`.
+
+Run PM2 as the app's own user, never as root. First time:
+
+```bash
+pm2 start ecosystem.config.cjs   # start ipp-backend
+pm2 save                         # the list PM2 brings back after a reboot
+pm2 startup                      # prints one sudo command that starts PM2 at boot: run it once
+pm2 install pm2-logrotate        # rotate the logs, e.g. pm2 set pm2-logrotate:max_size 20M; pm2 set pm2-logrotate:retain 14
+```
+
+Everyday commands:
+
+| Task | Command |
+|---|---|
+| Is it running? | `pm2 ls` |
+| Logs (last lines, then live) | `pm2 logs ipp-backend --lines 50` |
+| Errors only | `pm2 logs ipp-backend --err --lines 100` |
+| Restart (after a deploy or a `.env` change) | `pm2 startOrReload ecosystem.config.cjs --update-env` |
+| Details (paths, uptime, restarts) | `pm2 describe ipp-backend` |
+
+Settings:
+
+- The server reads `.env` once, when it starts: after changing `.env`, restart it.
+- Quote values that contain `#`, e.g. `DB_PASSWORD='…'`: unquoted, dotenv cuts the value at `#`.
+- A variable already set in the process's environment wins over `.env`.
+- `DB_SSL=true` verifies the database's certificate. For Amazon RDS, give Node the RDS CA bundle:
+  `NODE_EXTRA_CA_CERTS=<path to global-bundle.pem>` in the PM2 app's `env` (a small config of your own that spreads
+  `ecosystem.config.cjs` keeps the repo's settings).
+
+Updating to the latest code of the branch:
+
+1. Back up the database (`pg_dump -Fc`).
+2. `git pull --ff-only`
+3. `npm ci && npm run build && npm run db:migrate:prod`
+4. `pm2 startOrReload ecosystem.config.cjs --update-env`
+5. `GET /api/v1/health/ready` answers `"database":"ok"`.
+
+If nothing changed in this repository (only the portal did), the API needs no rebuild and no restart.
+
+Troubleshooting:
+
+- **`/api/v1/health/ready` answers 503, sign-in and data calls answer 500, the log shows `password authentication failed`
+  (code `28P01`)**: the database password was changed on the database server. Put the new password in `.env`
+  (`DB_PASSWORD`, quoted), check it with `psql`, then restart. Don't restart before that: connections opened before the change
+  keep working until they close, and a restart with the old password stops every database call. Update any `.pgpass` used for
+  backups too. Running the API as its own database user, not the master user, keeps a master-password change or rotation from
+  stopping it.
+- **`pm2 ls` shows `errored`, or the restart count keeps rising**: read `pm2 logs ipp-backend --err --lines 100`. The server
+  does not start while a migration is pending: run `npm run db:migrate:prod`.
+- **nginx answers 502**: check `pm2 ls` (is `ipp-backend` online?) and that `PORT` in `.env` matches nginx's `proxy_pass`.
+
 Back up the database **and** the two Aadhaar keys: without the keys the stored numbers cannot be read or matched.
 
 Files in S3: `STORAGE_DRIVER=s3`, `AWS_REGION`, `AWS_BUCKET_NAME` (private bucket; block all public access). Without access keys the server's
