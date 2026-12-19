@@ -113,6 +113,23 @@ When `git diff … -- .env.example` (guide 03, step 2) shows a new line such as 
 2. Add it with steps 1–5 above.
 3. Settings the code reads with a default can usually be left out; ask if unsure.
 
+## The invoicing system's key
+
+`INVOICING_API_KEY` lets the invoicing system read which batches have started and ended
+(`GET /api/v1/ipp/integrations/invoicing/batches`; read-only, no student data). Without it that one address
+answers 503 and everything else works as always.
+
+1. Make a key (at least 32 characters):
+
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+   ```
+
+2. Add it as `INVOICING_API_KEY=<the key>` with steps 1–5 above.
+3. Give the key to the person who sets up the invoicing system, separately from the address.
+
+To replace it, change the line, restart, and enter the new key in the invoicing system.
+
 ## Settings you must never change on a live system
 
 | Setting | Why |
