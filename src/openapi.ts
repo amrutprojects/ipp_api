@@ -24,6 +24,12 @@ const failure = z.object({
     code: z.string(),
     requestId: z.string(),
     details: z.array(z.object({ field: z.string().optional(), message: z.string() })).optional(),
+    students: z
+      .array(z.object({ registration_id: z.string().nullable(), name: z.string(), reason: z.string() }))
+      .optional()
+      .openapi({
+        description: "The students the refusal is about, and why (Create batch, Add Candidates): only of the user's centres",
+      }),
   }),
 });
 

@@ -24,7 +24,18 @@ export interface FieldError {
   message: string;
 }
 
+/* A student a refusal is about, and why it is refused. Only ones the signed-in user may see are ever named. */
+export interface RefusedStudent {
+  /* null = the form has none yet (not submitted). */
+  registration_id: string | null;
+  name: string;
+  reason: string;
+}
+
 export class AppError extends Error {
+  /* Sent as error.students, beside the message: a client that does not know it still shows the message. */
+  students?: RefusedStudent[];
+
   constructor(
     public readonly status: number,
     message: string,
@@ -33,6 +44,12 @@ export class AppError extends Error {
   ) {
     super(message);
     this.name = 'AppError';
+  }
+
+  /* Names the students it is about. */
+  about(students: RefusedStudent[]): this {
+    this.students = students;
+    return this;
   }
 
   static badRequest(message = 'Invalid request', details?: FieldError[]) {
