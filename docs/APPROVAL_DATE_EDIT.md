@@ -6,8 +6,9 @@ them in step — including the audit log — and it leaves no new audit trace of
 editable: its "approval" is tied to the batch's creation, not an officer decision.
 
 The whole feature is behind the env switch `APPROVAL_DATE_EDIT` (off by default). While it is off the routes are not mounted
-(404) and the portal hides the page. The portal has its own build flag `VITE_APPROVAL_DATE_EDIT` that must match. Turn both on
-only while a correction is being made, then off again, so the live data is never changed by accident.
+(404) and the portal hides the page. The portal has its own build flag `VITE_APPROVAL_DATE_EDIT` that must match. Set **both**
+to `true` (the only accepted truthy values are `true` and `1`) only while a correction is being made, then unset them again, so
+the live data is never changed by accident. The portal flag is read at build time, so changing it needs a new portal build.
 
 ## What it changes
 
