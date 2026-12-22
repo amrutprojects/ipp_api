@@ -1,4 +1,6 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { RequestHandler, Response } from 'express';
+import { env } from '../config/env';
 import { one, pool, type Db } from '../db/pool';
 import { passwordVersion, readSession } from '../lib/tokens';
 import { effectivePermissions, type Permission } from '../program/permissions';
@@ -141,6 +143,20 @@ export const requireSuper: RequestHandler = (_req, res, next) => {
   const user = res.locals.panel as PanelUser | undefined;
   if (!user) return next(AppError.unauthorized(LOG_IN));
   next(user.isSuper ? undefined : AppError.forbidden(SUPER_ONLY));
+};
+
+export const NO_INVOICING_KEY = 'The invoicing link is not set up.';
+const digest = (v: string) => createHash('sha256').update(v).digest();
+
+/*
+ * The invoicing system, with its own key (INVOICING_API_KEY) as the bearer token: it reads the started batches, nothing else.
+ * Compared in constant time; a missing and a wrong key get the same answer. No key in the settings = 503.
+ */
+export const requireInvoicingKey: RequestHandler = (req, _res, next) => {
+  const expected = env.INVOICING_API_KEY;
+  if (!expected) return next(AppError.unavailable(NO_INVOICING_KEY));
+  const key = bearer(req.header('authorization'));
+  next(key && timingSafeEqual(digest(key), digest(expected)) ? undefined : AppError.unauthorized());
 };
 
 export const can = (user: PanelUser, permission: Permission): boolean => user.permissions.has(permission);

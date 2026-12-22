@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { config } from '../config';
 import type { Permission } from '../program/permissions';
 import { batchInScope, inCentres, studentInScope } from '../program/scope';
-import { requirePanel, requirePermission, requireStudent, requireSuper, type PanelUser } from './auth';
+import { requireInvoicingKey, requirePanel, requirePermission, requireStudent, requireSuper, type PanelUser } from './auth';
 import { AppError, type FieldError } from './errors';
 import { handle, limiter, zodDetails } from './middleware';
 import { receiveDocuments } from './upload';
@@ -18,10 +18,10 @@ extendZodWithOpenApi(z);
  * The order of the checks: rate limit → who is calling → the record's id (a malformed one is a record that does not exist:
  * 404) → query and body (422, every problem at once) → handler.
  */
-export type Auth = 'public' | 'student' | 'panel' | 'super';
+export type Auth = 'public' | 'student' | 'panel' | 'super' | 'invoicing';
 
 interface Spec<P extends z.ZodTypeAny, Q extends z.ZodTypeAny, B extends z.ZodTypeAny> {
-  /* public; student = a signed-in student; panel = a panel user; super = the Super Admin. */
+  /* public; student = a signed-in student; panel = a panel user; super = the Super Admin; invoicing = the invoicing system's key. */
   auth: Auth;
   /* With auth panel: the user needs one of these permissions (program/permissions.ts), else 403. */
   can?: Permission | Permission[];
@@ -68,6 +68,7 @@ const GUARDS: Record<Auth, RequestHandler[]> = {
   student: [requireStudent],
   panel: [requirePanel],
   super: [requirePanel, requireSuper],
+  invoicing: [requireInvoicingKey],
 };
 const guards = (spec: { auth: Auth; can?: Permission | Permission[] }): RequestHandler[] =>
   spec.can ? [...GUARDS[spec.auth], requirePermission(...[spec.can].flat())] : GUARDS[spec.auth];

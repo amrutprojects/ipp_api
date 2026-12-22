@@ -13,6 +13,15 @@ const WHO: Record<Endpoint['auth'], string> = {
   student: 'A signed-in student.',
   panel: 'A panel user.',
   super: 'The Super Admin.',
+  invoicing: 'The invoicing system, with its key (INVOICING_API_KEY) as the bearer token.',
+};
+
+/* The security scheme of each kind of access. */
+const SCHEME: Record<Exclude<Endpoint['auth'], 'public'>, string> = {
+  student: 'student',
+  panel: 'panel',
+  super: 'panel',
+  invoicing: 'invoicing',
 };
 
 const failure = z.object({
@@ -48,9 +57,11 @@ export function openApiDocument() {
   const registry = new OpenAPIRegistry();
   for (const auth of ['student', 'panel'] as const)
     registry.registerComponent('securitySchemes', auth, { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' });
+  registry.registerComponent('securitySchemes', 'invoicing', { type: 'http', scheme: 'bearer' });
   for (const e of apis().flatMap((a) => a.endpoints)) {
     const errors: [status: string, description: string][] = [];
-    if (e.auth !== 'public') errors.push(['401', 'Not signed in, or the session has expired']);
+    if (e.auth === 'invoicing') errors.push(['401', 'No key, or a wrong one'], ['503', 'INVOICING_API_KEY is not set']);
+    else if (e.auth !== 'public') errors.push(['401', 'Not signed in, or the session has expired']);
     if (e.auth === 'super') errors.push(['403', 'Anyone but the Super Admin']);
     if (e.can) errors.push(['403', 'A user without the permission']);
     if (e.params) errors.push(['404', e.notFound ?? 'Not found']);
@@ -62,7 +73,7 @@ export function openApiDocument() {
       tags: [e.tag],
       summary: e.summary,
       description: e.can ? `${WHO[e.auth]} Permission: ${[e.can].flat().join(" or ")}.` : WHO[e.auth],
-      security: e.auth === 'public' ? [] : [{ [e.auth === 'student' ? 'student' : 'panel']: [] }],
+      security: e.auth === 'public' ? [] : [{ [SCHEME[e.auth]]: [] }],
       request: {
         ...(e.params ? { params: e.params as z.AnyZodObject } : {}),
         ...(e.query ? { query: e.query as z.AnyZodObject } : {}),
