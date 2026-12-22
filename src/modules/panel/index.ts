@@ -10,7 +10,7 @@ import { filesApi } from './files.routes';
 import { followUpsApi } from './follow-ups.routes';
 import { historyApi } from './history.routes';
 import { integrationsApi } from './integrations.routes';
-import { officerApi } from '../officer';
+import { approvalDatesApi, officerApi } from '../officer';
 import { centreFormApi } from './centre-form.routes';
 import { returnsApi } from './returns.routes';
 import { rolesApi } from './roles.routes';
@@ -38,6 +38,7 @@ export const panelApis: Api[] = [
   batchRemovalsApi,
   settingsApi,
   officerApi,
+  approvalDatesApi,
   centreFormApi,
   applyNowApi,
   integrationsApi,
