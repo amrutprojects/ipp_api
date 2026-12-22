@@ -292,7 +292,10 @@ describe('PUT /manage/applicants/:id/form', () => {
     expect(p).toMatchObject({ aadhaar_index: aadhaarBlindIndex(aadhaar), aadhaar_last4: aadhaar.slice(-4) });
     expect(p.data).not.toHaveProperty('aadhaar_number');
     expect(JSON.stringify(await rows(`SELECT changes FROM application_edits`))).not.toContain(aadhaar);
-    expect(JSON.stringify(await audits('edp.application.edit'))).not.toContain(aadhaar.slice(-4));
+    /* Without the row's random ids: one of them can hold the same four digits by chance. */
+    const audited = JSON.stringify(await audits('edp.application.edit')).replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, '<id>');
+    expect(audited).toContain('aadhaar_number');
+    expect(audited).not.toContain(aadhaar.slice(-4));
   });
 
   it('gives one new Aadhaar number to one of two forms edited at the same moment', async () => {
