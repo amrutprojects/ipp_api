@@ -17,7 +17,8 @@ For the chosen batch and level, with the new date and time the Super Admin picks
 - **`approval_events.created_at`** — the latest not-cleared `APPROVE` row of each student whose `from_stage` is the chosen
   level (one per student). All move to the one new instant.
 - **`applications.stage_updated_at`** — synced, but only for the students where that edited event is the student's latest
-  transition (its `seq` is the highest). (The row's `updated_at` is bumped to now() by the usual trigger, as for any write.)
+  transition (its `seq` is the highest). The row's `updated_at` becomes the same date and
+  time (the trigger of migration `0031`), so it does not show when the correction was made.
 - **`audit_logs.created_at`** — the approve rows that recorded those approvals, shifted to the new time. A row is matched when
   its action is `officer.application.approve`, `officer.application.approve_many` or `officer.batch.approve`, it references the
   batch's applications (`resource_id` is an application id, or the batch id, or `details.applicationIds` overlaps the batch),

@@ -172,6 +172,12 @@ describe('apply', () => {
     expect(ho.every((r) => ms(r.created_at) === want)).toBe(true);
     const ap = await rows<{ stage_updated_at: Date }>(`SELECT stage_updated_at FROM applications WHERE batch_id = $1`, [batch]);
     expect(ap.every((r) => ms(r.stage_updated_at) === want)).toBe(true);
+    /* updated_at is exactly the date of the stage (0031). */
+    const apart = await one<{ n: number }>(
+      `SELECT count(*)::int AS n FROM applications WHERE batch_id = $1 AND updated_at IS DISTINCT FROM stage_updated_at`,
+      [batch],
+    );
+    expect(apart!.n).toBe(0);
     /* The earlier levels' events are untouched. */
     const coep = await rows<{ created_at: Date }>(
       `SELECT e.created_at FROM approval_events e JOIN applications p ON p.id = e.application_id WHERE p.batch_id = $1 AND e.from_stage = 'COEP'`,
