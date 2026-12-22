@@ -213,7 +213,7 @@ describe('the program from start to end', () => {
     expect(refused.body.message).toBe('1 student of the selected cannot be added: every document must be verified first.');
     ok(await request('post', `/manage/applicants/${s.id}/documents/PAN_CARD/verify`, admin.token).send({ verified: true }));
     const detail = (await request('get', `/manage/applicants/${s.id}`, admin.token)).body.data;
-    expect(detail.account.name).toBe('Asha Rani NumberB');
+    expect(detail.account.name).toBe('Asha Rani Ramesh Testkar NumberB');
     expect(detail.edits).toHaveLength(2);
     expect(detail.edits[0].changes.map((c: { key: string }) => c.key).sort()).toEqual(['first_name', 'landmark']);
   });

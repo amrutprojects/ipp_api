@@ -56,7 +56,7 @@ describe('PUT /manage/applicants/:id/form', () => {
     expect(res.body.message).toBe('Form saved');
     const d = res.body.data;
     expect(d.form).toMatchObject({ first_name: 'Kaveri', last_name: 'Patil', gender: 'Male', pin_code: '411001' });
-    expect(d.account.name).toBe('Kaveri Patil');
+    expect(d.account.name).toBe('Kaveri Ramesh Testkar Patil');
     expect(d.edits).toEqual([
       {
         at: expect.any(String),
@@ -72,7 +72,7 @@ describe('PUT /manage/applicants/:id/form', () => {
       },
     ]);
     /* The lists and the search follow. */
-    expect(await listed('?name=kaveri')).toEqual([expect.objectContaining({ id, name: 'Kaveri Patil', district: 'Pune' })]);
+    expect(await listed('?name=kaveri')).toEqual([expect.objectContaining({ id, name: 'Kaveri Ramesh Testkar Patil', district: 'Pune' })]);
     expect((await listed(`?district_id=${await districtId('PUN')}`)).map((r) => r.id)).toEqual([id]);
     /* The same again changes nothing, and records nothing. */
     const again = await edit(id, { first_name: 'Kaveri', pin_code: ' 411001 ' });
@@ -292,7 +292,10 @@ describe('PUT /manage/applicants/:id/form', () => {
     expect(p).toMatchObject({ aadhaar_index: aadhaarBlindIndex(aadhaar), aadhaar_last4: aadhaar.slice(-4) });
     expect(p.data).not.toHaveProperty('aadhaar_number');
     expect(JSON.stringify(await rows(`SELECT changes FROM application_edits`))).not.toContain(aadhaar);
-    expect(JSON.stringify(await audits('edp.application.edit'))).not.toContain(aadhaar.slice(-4));
+    /* Without the row's random ids: one of them can hold the same four digits by chance. */
+    const audited = JSON.stringify(await audits('edp.application.edit')).replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, '<id>');
+    expect(audited).toContain('aadhaar_number');
+    expect(audited).not.toContain(aadhaar.slice(-4));
   });
 
   it('gives one new Aadhaar number to one of two forms edited at the same moment', async () => {
@@ -318,13 +321,18 @@ describe('PUT /manage/applicants/:id/form', () => {
     expect(await listed('?mobile=9876501234')).toEqual([expect.objectContaining({ id, mobile_number: '9876501234' })]);
     expect(await listed('?search=9765412345')).toEqual([]);
     expect(await listed('?name=asha')).toHaveLength(1);
-    /* The name of the account was another one than the form's: both parts follow, the middle name stays. */
+    /* The name of the account was another one than the form's: both parts follow. The middle part shown is the form's
+       Father Name, without the last name it ends with. */
     await pool.query(`UPDATE student_accounts SET last_name = 'Other' WHERE id = $1`, [id]);
     const renamed = await edit(id, { first_name: 'Usha' });
     expect(renamed.body.data.account).toMatchObject({ name: 'Usha Ramesh Testkar', mobile_number: '9876501234' });
+    /* A new Father Name is the account's middle name, without the last name (tests/panel/account-details.test.ts). */
+    const father = await edit(id, { father_name: 'Suresh Testkar' });
+    expect([father.status, father.body.data.account.name]).toEqual([200, 'Usha Suresh Testkar']);
+    expect(await one(`SELECT full_name FROM student_accounts WHERE id = $1`, [id])).toEqual({ full_name: 'Usha Suresh Testkar' });
     /* Anything else leaves the account alone. */
     const before = await one(`SELECT * FROM student_accounts WHERE id = $1`, [id]);
-    expect((await edit(id, { father_name: 'Suresh Testkar' })).status).toBe(200);
+    expect((await edit(id, { mother_name: 'Meena Testkar' })).status).toBe(200);
     expect(await one(`SELECT * FROM student_accounts WHERE id = $1`, [id])).toEqual(before);
   });
 

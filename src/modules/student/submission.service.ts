@@ -6,6 +6,7 @@ import { one, rows, transaction, type Db } from '../../db/pool';
 import type { StudentAccount } from '../../http/auth';
 import { AppError } from '../../http/errors';
 import { aadhaarBlindIndex } from '../../lib/aadhaar';
+import { copyToAccount } from '../../program/account-details';
 import { checkForm } from '../../program/form';
 import { loadProgram } from '../../program/masters';
 import { aadhaarDigits } from '../../program/rules';
@@ -96,6 +97,7 @@ export async function submit(req: Request, account: StudentAccount) {
          WHERE id = $1`,
         [p.id, code, number, index, digits && digits.slice(-4), JSON.stringify(clean)],
       );
+      await copyToAccount(db, program, account.id, clean, clean.last_name || account.last_name);
       await audit.inTx(db, req, {
         action: 'edp.application.submitted',
         resource: 'application',

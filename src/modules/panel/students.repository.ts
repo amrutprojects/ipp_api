@@ -7,6 +7,7 @@ import { OPEN_RETURN } from '../../program/returns';
 import { educationalStatusSql, FILTER_COLUMNS, FILTER_JOINS, filterSql, type EducationalStatus, type FilterRow } from '../../program/filters';
 import { centreSql, type Centres } from '../../program/scope';
 import type { FinalShownAs } from '../../program/final-view';
+import { studentName } from '../../program/student-name';
 import { statusName } from './follow-ups.service';
 import type { StudentListQuery } from './students.schemas';
 
@@ -18,6 +19,7 @@ export type ScopedListQuery = StudentListQuery & { centres?: Centres; finalAs?: 
 
 const APPLICATION = `LEFT JOIN applications p ON p.account_id = a.id AND p.deleted_at IS NULL`;
 const PEOPLE = `student_accounts a ${APPLICATION}`;
+const NAME = studentName().full;
 
 /*
  * How far each student got: the first that is true. An online sign-up with no form yet is VERIFIED whether or not its
@@ -115,12 +117,12 @@ export interface StudentRow extends ApprovalRow, FilterRow {
 /* By name (A–Z or Z–A; the same names newest first), or by when the account was created. */
 function orderOf(q: StudentListQuery): string {
   const direction = q.sortOrder === 'ASC' ? 'ASC' : 'DESC';
-  return q.sortBy === 'name' ? `lower(btrim(a.full_name)) ${direction}, a.created_at DESC, a.id` : `a.created_at ${direction}, a.id`;
+  return q.sortBy === 'name' ? `lower(btrim(${NAME})) ${direction}, a.created_at DESC, a.id` : `a.created_at ${direction}, a.id`;
 }
 
 /* The rows of the accounts chosen in `page` (a CTE of their ids), each as the list shows it, in the list's order. */
 const rowsOf = (order: string) => `
-  SELECT a.id, a.full_name, a.email, a.mobile, ${STAGE} AS stage, a.created_at, a.verified_at, a.last_login_at,
+  SELECT a.id, ${NAME} AS full_name, a.email, a.mobile, ${STAGE} AS stage, a.created_at, a.verified_at, a.last_login_at,
          p.status, p.basic_completed_at, p.main_completed_at, p.submitted_at, a.centre_id, p.registration_number,
          greatest(a.created_at, a.verified_at, a.last_login_at, p.student_active_at) AS last_activity_at,
          dc.uploaded, dc.verified,

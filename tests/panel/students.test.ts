@@ -196,7 +196,7 @@ describe('counts, filters and the list', () => {
     ))!;
     expect(row).toEqual({
       id: submitted.student.id,
-      name: 'Kavya Jadhav',
+      name: 'Kavya Ramesh Testkar Jadhav',
       email: submitted.student.email,
       mobile_number: '9765412345',
       stage: 'SUBMITTED',
@@ -432,12 +432,13 @@ describe('counts, filters and the list', () => {
     expect(await ids(T, `?search=${code.toLowerCase()}`)).toEqual([submitted.student.id]);
     expect(await ids(T, '?search=%25')).toEqual([]);
     expect(await ids(T, '?search=_')).toEqual([]);
-    /* With a middle name, also without it. */
+    /* With the middle part, also without it: the form's Father Name, not the account's middle name. */
     await pool.query(`UPDATE student_accounts SET middle_name = 'Suresh' WHERE id = $1`, [submitted.student.id]);
-    expect(await ids(T, '?search=kavya%20suresh%20jad')).toEqual([submitted.student.id]);
+    expect(await ids(T, '?search=kavya%20ramesh%20testkar%20jad')).toEqual([submitted.student.id]);
+    expect(await ids(T, '?search=suresh')).toEqual([]);
     expect(await ids(T, '?search=kavya%20jad')).toEqual([submitted.student.id]);
     expect(await ids(T, '?name=kavya%20jad')).toEqual([submitted.student.id]);
-    expect((await list(T, '?search=kavya')).body.data[0].name).toBe('Kavya Suresh Jadhav');
+    expect((await list(T, '?search=kavya')).body.data[0].name).toBe('Kavya Ramesh Testkar Jadhav');
   });
 
   it('filters by the Gender chosen in the form (kept there as the choice\'s code)', async () => {
@@ -615,7 +616,7 @@ describe('GET /manage/applicants/:id', () => {
     );
     expect(d.account).toEqual({
       id: s.student.id,
-      name: 'Kavya Jadhav',
+      name: 'Kavya Ramesh Testkar Jadhav',
       email: s.student.email,
       mobile_number: s.student.mobile,
       created_at: expect.any(String),

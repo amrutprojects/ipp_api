@@ -8,6 +8,7 @@ import { APPROVAL_COLUMNS, APPROVAL_JOINS, type ApprovalRow } from '../../progra
 import type { ApprovalStage, DeliveryMode } from '../../program/constants';
 import { DOCUMENT_COUNTS, type DocumentCounts } from '../../program/document-checks';
 import { FILTER_COLUMNS, FILTER_JOINS, type FilterRow } from '../../program/filters';
+import { studentName } from '../../program/student-name';
 import type { BatchListQuery } from './batches.schemas';
 
 /* The SQL of the batches and their students. */
@@ -130,6 +131,8 @@ export const findBatch = (id: string, db: Db = pool) => one<BatchRow>(`${SELECT}
 export const lockBatch = (id: string, db: Db) =>
   one<{ id: string }>(`SELECT id FROM batches WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, [id], db);
 
+const NAME = studentName();
+
 export interface MemberRow extends FilterRow, ApprovalRow {
   id: string;
   full_name: string;
@@ -142,11 +145,11 @@ export interface MemberRow extends FilterRow, ApprovalRow {
 /* The students of a batch, by name. */
 export const findMembers = (batchId: string, db: Db = pool) =>
   rows<MemberRow>(
-    `SELECT a.id, a.full_name, a.email, a.mobile, p.centre_id, p.data ->> 'technology' AS technology,
+    `SELECT a.id, ${NAME.full} AS full_name, a.email, a.mobile, p.centre_id, p.data ->> 'technology' AS technology,
             ${FILTER_COLUMNS}, ${APPROVAL_COLUMNS}
      FROM applications p JOIN student_accounts a ON a.id = p.account_id AND a.deleted_at IS NULL
      ${FILTER_JOINS}${APPROVAL_JOINS}
-     WHERE p.batch_id = $1 AND p.deleted_at IS NULL ORDER BY a.first_name, a.last_name, a.id`,
+     WHERE p.batch_id = $1 AND p.deleted_at IS NULL ORDER BY ${NAME.first}, ${NAME.last}, a.id`,
     [batchId],
     db,
   );
@@ -174,7 +177,7 @@ export async function lockCandidates(accountIds: string[], db: Db): Promise<Cand
     db,
   );
   return rows<CandidateRow>(
-    `SELECT p.id, a.full_name, p.registration_code, a.centre_id, p.approval_stage, p.batch_id,
+    `SELECT p.id, ${NAME.full} AS full_name, p.registration_code, a.centre_id, p.approval_stage, p.batch_id,
             dd.id AS district_id, dd.name AS district, dc.uploaded, dc.verified
      FROM applications p JOIN student_accounts a ON a.id = p.account_id LEFT JOIN districts dd ON dd.id = p.district_id${DOCUMENT_COUNTS}
      WHERE p.id = ANY($1::uuid[])`,

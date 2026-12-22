@@ -58,6 +58,13 @@ const schema = z.object({
   AADHAAR_INDEX_KEY: key32('AADHAAR_INDEX_KEY'),
   /* The key the invoicing system reads the started batches with (GET /integrations/invoicing/batches); empty = switched off. */
   INVOICING_API_KEY: blank(z.string().min(32, 'INVOICING_API_KEY must be at least 32 characters').optional()),
+  /*
+   * Approval date edit (docs/APPROVAL_DATE_EDIT.md): the Super Admin may change the real date and time a batch was approved at
+   * an officer level (Divisional Officer / COEP / Head Office). Off by default; while off the routes are not mounted (404) and
+   * the portal hides the page. Turn it on only when a correction is needed, then off again, so the live data is never changed
+   * by accident.
+   */
+  APPROVAL_DATE_EDIT: flag(false),
 
   RATE_LIMIT_WINDOW_MS: z.coerce
     .number()

@@ -2,6 +2,7 @@ import { one, pool, transaction, type Db } from '../../db/pool';
 import type { StudentAccount } from '../../http/auth';
 import { AppError } from '../../http/errors';
 import { aadhaarBlindIndex, decryptAadhaar, encryptAadhaar, maskAadhaar } from '../../lib/aadhaar';
+import { copyToAccount } from '../../program/account-details';
 import { CUSTOM_KEY_PREFIX, type Form, type Step } from '../../program/constants';
 import { documentChecks, documentList, storedFiles } from '../../program/document-checks';
 import { checkForm, referenceNames, viewFields } from '../../program/form';
@@ -183,6 +184,8 @@ export const applicationService = {
          WHERE id = $1`,
         [p.id, JSON.stringify(clean), step + 1],
       );
+      /* A completed step's name and mobile number are the account's too; an unfinished one's are not yet. */
+      await copyToAccount(db, program, account.id, clean, clean.last_name || p.data.last_name || account.last_name);
       return null;
     });
     /* After the commit: the values stay saved. */
