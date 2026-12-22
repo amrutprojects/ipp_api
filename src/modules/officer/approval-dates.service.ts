@@ -188,8 +188,12 @@ async function compute(db: Db, body: PreviewBody): Promise<Plan> {
   if (newAt.getTime() > now.getTime())
     blockers.push(note(`The new time (${istDateTime(newAt)}) is in the future. Choose a time that has already passed.`));
 
-  /* A batch cannot have started before its final (Head Office) approval. */
-  if (level === 'HEAD_OFFICE' && batch.started_at && batch.started_at.getTime() < newAt.getTime())
+  /*
+   * A batch cannot have started before its final approval: the Head Office's, or that of the last level that was on when it was
+   * given (COEP or the Divisional Officer while the later levels are off).
+   */
+  const isFinal = level === 'HEAD_OFFICE' || edited.some((s) => s.to_stage === 'APPROVED');
+  if (isFinal && batch.started_at && batch.started_at.getTime() < newAt.getTime())
     blockers.push(
       note(
         `The batch started on ${istDateTime(batch.started_at)}, before the new ${levelName} approval time (${istDateTime(newAt)}). ` +
@@ -365,6 +369,12 @@ export async function apply(_user: PanelUser, body: PreviewBody): Promise<Applie
   assertEnabled();
   return transaction(async (db) => {
     await db.query(`SET LOCAL app.allow_created_at_edit = 'on'`);
+    /*
+     * Lock the batch's forms first, in id order, as an officer's decision does (lockDecidable): a decision made at the same
+     * moment is then either finished and seen below, or waits for this change. Without it, stage_updated_at of a form decided
+     * in between would be set back to this older date.
+     */
+    await db.query(`SELECT id FROM applications WHERE batch_id = $1 AND deleted_at IS NULL ORDER BY id FOR UPDATE`, [body.batchId]);
     const plan = await compute(db, body);
     if (!plan.canApply)
       throw AppError.conflict('The approval date cannot be changed. See the reasons against each student.').about(plan.blockers);
@@ -424,9 +434,10 @@ export async function previewPdf(body: PreviewBody): Promise<{ fileName: string;
     ],
     tables: [
       {
+        /* "to", not an arrow: the PDF's font has none. */
         heading: `A) Approval events to change (${n(p.approvalEvents)})`,
         columns: [{ label: 'Registration ID' }, { label: 'Student' }, { label: 'Step' }, { label: 'Old (IST)', fit: '00/00/0000 00:00' }, { label: 'New (IST)', fit: '00/00/0000 00:00' }],
-        rows: p.approvalEvents.map((e) => [e.registrationId ?? '—', e.name, [e.from, e.to].filter(Boolean).join(' → '), istDateTime(e.oldAt), istDateTime(e.newAt)]),
+        rows: p.approvalEvents.map((e) => [e.registrationId ?? '—', e.name, [e.from, e.to].filter(Boolean).join(' to '), istDateTime(e.oldAt), istDateTime(e.newAt)]),
       },
       {
         heading: `B) Application stage_updated_at to sync (${n(p.stageUpdated)})`,

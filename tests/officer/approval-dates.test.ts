@@ -1,9 +1,9 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { one, pool, rows, transaction } from '../../src/db/pool';
 import { env } from '../../src/config/env';
 import { closeDatabase, resetDatabase } from '../helpers/db';
 import { districtId, makeApplication, makeBatch, makeCentre, makePanelUser, type TestPanelUser } from '../helpers/factory';
-import { get, post } from '../panel/helpers';
+import { get, post, put } from '../panel/helpers';
 
 /*
  * Approval date edit (docs/APPROVAL_DATE_EDIT.md): the Super Admin changes the real date and time a batch was approved at an
@@ -382,6 +382,56 @@ describe('real approvals', () => {
     const time = new Map((await auditRows()).map((a) => [a.id, ms(a.created_at)]));
     expect(time.get(headOffice!.id)).toBe(ms(inst(ago(1))));
     expect(time.get(coep!.id)).toBe(ms(inst(ago(2))));
+  });
+
+  it('Head Office off: the final approval is COEP’s, and cannot be after the batch started', async () => {
+    expect((await put('/manage/officer/chain', admin.token, { headOffice: false })).status).toBe(200);
+    await students(batch, 1);
+    for (const level of ['DIVISION', 'COEP'] as const) {
+      await back(1);
+      expect((await post(`/manage/officer/batches/${batch}/approve`, officers[level].token, {})).status).toBe(200);
+    }
+    await back(4);
+    await pool.query(`UPDATE batches SET started_at = $2 WHERE id = $1`, [batch, inst(ago(2))]);
+    const late = await post(`${BASE}/apply`, admin.token, { batchId: batch, level: 'COEP', at: ago(1) });
+    expect(late.status).toBe(409);
+    expect(late.body.error.students[0].reason).toMatch(/cannot start before it is finally approved/);
+    expect((await post(`${BASE}/apply`, admin.token, { batchId: batch, level: 'COEP', at: ago(3) })).status).toBe(200);
+  });
+
+  it('an officer’s approval at the same moment keeps its own date', async () => {
+    const [id] = await students(batch, 1);
+    for (const level of ['DIVISION', 'COEP'] as const) {
+      await back(1);
+      expect((await post(`/manage/officer/batches/${batch}/approve`, officers[level].token, {})).status).toBe(200);
+    }
+    await back(3);
+    /* The Head Office's approval, not finished yet: it has locked the form, as every decision does first. */
+    const officer = await pool.connect();
+    try {
+      await officer.query('BEGIN');
+      await officer.query(`SELECT 1 FROM applications WHERE id = $1 FOR UPDATE`, [id]);
+      const applying = post(`${BASE}/apply`, admin.token, { batchId: batch, level: 'COEP', at: ago(1) }).then((r) => r);
+      /* The change waits for the officer's lock. */
+      await vi.waitFor(async () => expect((await one<{ n: number }>(`SELECT count(*)::int AS n FROM pg_locks WHERE NOT granted`))!.n).toBeGreaterThan(0), 10_000);
+      await officer.query(
+        `INSERT INTO approval_events (application_id, action, from_stage, to_stage, actor_kind, panel_user_id, actor_name)
+         VALUES ($1, 'APPROVE', 'HEAD_OFFICE', 'APPROVED', 'PANEL', $2, 'HO')`,
+        [id, officers.HEAD_OFFICE.id],
+      );
+      await officer.query(`UPDATE applications SET approval_stage = 'APPROVED', stage_updated_at = now() WHERE id = $1`, [id]);
+      await officer.query('COMMIT');
+      const res = await applying;
+      expect(res.body.data).toMatchObject({ approvalEvents: 1, stageUpdated: 0, auditLogs: 1 });
+    } finally {
+      officer.release();
+    }
+    const same = await one<{ same: boolean }>(
+      `SELECT p.stage_updated_at = (SELECT created_at FROM approval_events e WHERE e.application_id = p.id ORDER BY seq DESC LIMIT 1) AS same
+         FROM applications p WHERE p.id = $1`,
+      [id],
+    );
+    expect(same!.same).toBe(true);
   });
 
   it('names the students whose approval has no audit row at its time', async () => {

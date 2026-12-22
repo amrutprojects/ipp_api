@@ -39,7 +39,8 @@ server's session time zone is never relied on. (India has no DST, so IST is a fi
 
 - the new time is in the future;
 - a student's history would fall out of order (the new time must stay between the event before and the event after it by `seq`);
-- for Head Office, the batch's `started_at` is before the new time (a batch cannot start before its final approval);
+- for the final approval (Head Office, or COEP / the Divisional Officer when the later levels were off), the batch's
+  `started_at` is before the new time (a batch cannot start before its final approval);
 - the chosen level is not fully approved yet (some student of the batch has no approval there).
 
 ## How the data may change (the triggers)

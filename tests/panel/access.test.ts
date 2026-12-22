@@ -106,6 +106,11 @@ const ENDPOINTS: Row[] = [
   ['put', '/manage/officer/head-office', 'super', null],
   ['get', '/manage/officer/officers', 'super', null],
   ['put', '/manage/officer/officers/:userId/districts', 'super', null],
+  /* Approval date edit (docs/APPROVAL_DATE_EDIT.md): 404 to the Super Admin too while its switch is off. */
+  ['get', '/manage/officer/approval-dates/levels', 'super', null],
+  ['post', '/manage/officer/approval-dates/preview', 'super', null],
+  ['post', '/manage/officer/approval-dates/apply', 'super', null],
+  ['post', '/manage/officer/approval-dates/preview.pdf', 'super', null],
   ['get', '/manage/notifications', 'panel', 'final_approved.view'],
   ['post', '/manage/notifications/read', 'panel', 'final_approved.view'],
   /* Forms filled at the centre, and the students' own sign-up. */
@@ -153,10 +158,10 @@ beforeAll(async () => {
 afterAll(closeDatabase);
 
 describe('who may call the panel', () => {
-  it('has the 117 endpoints of the panel, each with its guard, permissions and scope', () => {
+  it('has the 121 endpoints of the panel, each with its guard, permissions and scope', () => {
     const shown = (list: Row[]) => list.map((e) => JSON.stringify(e.slice(0, 4).concat(e[4] ? [e[4]] : []))).sort();
     expect(shown(declared().map((e) => [e.method, e.path, e.auth, e.can ?? null, e.scope] as Row))).toEqual(shown(ENDPOINTS));
-    expect(ENDPOINTS).toHaveLength(117);
+    expect(ENDPOINTS).toHaveLength(121);
   });
 
   it.each(ENDPOINTS.filter(([, , auth]) => auth !== 'public'))('%s %s needs a panel session', async (method, path) => {
