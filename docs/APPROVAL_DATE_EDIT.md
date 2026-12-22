@@ -21,7 +21,10 @@ For the chosen batch and level, with the new date and time the Super Admin picks
 - **`audit_logs.created_at`** — the approve rows that recorded those approvals, shifted to the new time. A row is matched when
   its action is `officer.application.approve`, `officer.application.approve_many` or `officer.batch.approve`, it references the
   batch's applications (`resource_id` is an application id, or the batch id, or `details.applicationIds` overlaps the batch),
-  and its `created_at` equals the **old** approval instant of that level. **Shared rule:** an `approve_many` row that also
+  and it has the **old** approval instant and the officer of that approval. The times are compared in the database at full
+  precision (microseconds). When two levels have the same instant and officer, the first approval belongs to the first audit
+  row, so another level's row is never moved. A student whose approval has no such row is listed on its own (section E): the
+  dates still change, the audit log has nothing to move. **Shared rule:** an `approve_many` row that also
   covers applications of another batch is **left untouched** and listed on its own — it must never move another batch's record.
 - **No new audit row** is written for the edit. The final-approval notifications (`panel_notifications`) are informational and
   left as they are.

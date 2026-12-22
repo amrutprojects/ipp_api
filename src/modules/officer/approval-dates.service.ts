@@ -96,6 +96,12 @@ export interface SharedAudit {
   /* The other batches (codes) a shared approve_many row also covers. */
   otherBatches: string[];
 }
+/* A student whose approval has no audit row at its time (the two dates were already apart): nothing in the audit log moves. */
+export interface UnmatchedAudit {
+  registrationId: string | null;
+  name: string;
+  oldAt: string;
+}
 export interface Preview {
   batch: { id: string; code: string; name: string };
   level: EditableLevel;
@@ -106,6 +112,7 @@ export interface Preview {
   stageUpdated: StageChange[];
   auditLogs: AuditChange[];
   auditLogsShared: SharedAudit[];
+  auditLogsMissing: UnmatchedAudit[];
   blockers: RefusedStudent[];
   canApply: boolean;
 }
@@ -216,28 +223,64 @@ async function compute(db: Db, body: PreviewBody): Promise<Plan> {
     newAt: newAt.toISOString(),
   }));
 
-  /* C/D) the audit rows that recorded these approvals, matched on the old approval instants and the batch's applications. */
+  /*
+   * C/D) the audit rows that recorded these approvals. An approval and its audit row are written in one transaction, so they
+   * have the same time and the same officer. The times are compared inside the database, never through a JavaScript Date: the
+   * columns keep microseconds and a Date only milliseconds, so a real approval would never be found. Approvals of one student
+   * can share a time and an officer (two levels set to the same minute by this tool): the first approval (by seq) then belongs
+   * to the first audit row (by id), so a row of another level is never moved.
+   */
   const appIds = students.map((s) => s.id);
   const appIdSet = new Set(appIds);
-  const oldTimes = [...new Map(edited.map((s) => [s.old_at!.getTime(), s.old_at!])).values()];
   const auditLogs: AuditChange[] = [];
   const auditLogsShared: SharedAudit[] = [];
-  if (oldTimes.length) {
-    const found = await rows<{ id: number; action: string; resource: string; resource_id: string | null; old_at: Date; details: { applicationIds?: string[] } | null }>(
-      `SELECT al.id, al.action, al.resource, al.resource_id, al.created_at AS old_at, al.details
-         FROM audit_logs al
-        WHERE al.action = ANY($1::text[])
-          AND al.created_at = ANY($2::timestamptz[])
-          AND (
-            (al.resource = 'application' AND al.resource_id = ANY($3::text[]))
-            OR (al.resource = 'batch' AND al.resource_id = $4)
-            OR (al.details ? 'applicationIds'
-                AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(al.details->'applicationIds') v WHERE v = ANY($3::text[])))
-          )
+  const auditLogsMissing: UnmatchedAudit[] = [];
+  if (edited.length) {
+    const found = await rows<{
+      id: number;
+      action: string;
+      resource: string;
+      resource_id: string | null;
+      old_at: Date;
+      details: { applicationIds?: string[] } | null;
+      seqs: string[];
+    }>(
+      `WITH approvals AS (
+         SELECT e.seq, e.application_id::text AS app_id, e.created_at, e.panel_user_id,
+                row_number() OVER (PARTITION BY e.application_id, e.created_at, e.panel_user_id ORDER BY e.seq) AS nth,
+                count(*) OVER (PARTITION BY e.application_id, e.created_at, e.panel_user_id) AS together
+           FROM approval_events e
+          WHERE e.application_id = ANY($2::uuid[]) AND e.action = 'APPROVE' AND e.from_stage IN ('DIVISION', 'COEP', 'HEAD_OFFICE', 'ADMIN')
+       ),
+       covered AS (
+         SELECT al.id, c.app_id, al.created_at, al.actor_id,
+                row_number() OVER (PARTITION BY c.app_id, al.created_at, al.actor_id ORDER BY al.id) AS nth
+           FROM audit_logs al
+          CROSS JOIN LATERAL (
+            SELECT DISTINCT v AS app_id
+              FROM jsonb_array_elements_text(
+                     CASE WHEN jsonb_typeof(al.details->'applicationIds') = 'array' THEN al.details->'applicationIds'
+                          ELSE jsonb_build_array(al.resource_id) END) v
+          ) c
+          WHERE al.action = ANY($1::text[])
+            AND al.created_at IN (SELECT created_at FROM approvals WHERE seq = ANY($3::bigint[]))
+            AND c.app_id IN (SELECT app_id FROM approvals)
+       )
+       SELECT al.id, al.action, al.resource, al.resource_id, al.created_at AS old_at, al.details,
+              array_agg(a.seq::text ORDER BY a.seq) AS seqs
+         FROM approvals a
+         JOIN covered c ON c.app_id = a.app_id AND c.created_at = a.created_at
+                       AND c.actor_id IS NOT DISTINCT FROM a.panel_user_id AND (a.together = 1 OR c.nth = a.nth)
+         JOIN audit_logs al ON al.id = c.id
+        WHERE a.seq = ANY($3::bigint[])
+        GROUP BY al.id
         ORDER BY al.id`,
-      [AUDIT_ACTIONS, oldTimes, appIds, batch.id],
+      [AUDIT_ACTIONS, appIds, edited.map((s) => s.seq)],
       db,
     );
+    const recorded = new Set(found.flatMap((a) => a.seqs));
+    for (const s of edited)
+      if (!recorded.has(s.seq!)) auditLogsMissing.push({ registrationId: s.registration_code, name: s.name, oldAt: s.old_at!.toISOString() });
     /* The other batches a shared approve_many row touches, by its outside application ids (for the "left untouched" list). */
     const outsideIds = new Set<string>();
     for (const a of found)
@@ -280,6 +323,7 @@ async function compute(db: Db, body: PreviewBody): Promise<Plan> {
     stageUpdated,
     auditLogs,
     auditLogsShared,
+    auditLogsMissing,
     blockers,
     canApply: blockers.length === 0,
     newAtDate: newAt,
@@ -308,6 +352,8 @@ export interface Applied {
   stageUpdated: number;
   auditLogs: number;
   auditLogsLeft: number;
+  /* Students whose approval had no audit row at its time. */
+  auditLogsMissing: number;
 }
 
 /*
@@ -357,6 +403,7 @@ export async function apply(_user: PanelUser, body: PreviewBody): Promise<Applie
       stageUpdated,
       auditLogs,
       auditLogsLeft: plan.auditLogsShared.length,
+      auditLogsMissing: plan.auditLogsMissing.length,
     };
   });
 }
@@ -395,6 +442,11 @@ export async function previewPdf(body: PreviewBody): Promise<{ fileName: string;
         heading: `D) Audit log rows left unchanged — shared with other batches (${n(p.auditLogsShared)})`,
         columns: [{ label: '#' }, { label: 'Action' }, { label: 'Old (IST)', fit: '00/00/0000 00:00' }, { label: 'Also covers batches' }],
         rows: p.auditLogsShared.map((a) => [String(a.id), a.action, istDateTime(a.oldAt), a.otherBatches.join(', ') || '—']),
+      },
+      {
+        heading: `E) Students whose approval has no audit log row at its time (${n(p.auditLogsMissing)})`,
+        columns: [{ label: 'Registration ID' }, { label: 'Student' }, { label: 'Approval (IST)', fit: '00/00/0000 00:00' }],
+        rows: p.auditLogsMissing.map((s) => [s.registrationId ?? '—', s.name, istDateTime(s.oldAt)]),
       },
       {
         heading: `Problems that stop the change (${n(p.blockers)})`,

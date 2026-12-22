@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { one, pool, rows } from '../../src/db/pool';
+import { one, pool, rows, transaction } from '../../src/db/pool';
 import { env } from '../../src/config/env';
 import { closeDatabase, resetDatabase } from '../helpers/db';
-import { makeApplication, makeBatch, makeCentre, makePanelUser, type TestPanelUser } from '../helpers/factory';
+import { districtId, makeApplication, makeBatch, makeCentre, makePanelUser, type TestPanelUser } from '../helpers/factory';
 import { get, post } from '../panel/helpers';
 
 /*
@@ -279,4 +279,133 @@ describe('a shared approve_many row', () => {
     const shared = await one<{ created_at: Date }>(`SELECT created_at FROM audit_logs WHERE action = 'officer.application.approve_many'`);
     expect(ms(shared!.created_at)).toBe(ms(inst(T.coep)));
   });
+});
+
+/*
+ * Approvals made by the officers through the API, not fixtures: their times have microseconds, and each approval and its audit
+ * row are written together. They are then put back some days (microseconds kept), so there is room to change them.
+ */
+describe('real approvals', () => {
+  const DAY = 86_400_000;
+  /* A whole minute in IST, some days ago. */
+  const ago = (days: number, hm = '10:00') => new Date(Date.now() - days * DAY + 330 * 60_000).toISOString().slice(0, 10) + `T${hm}`;
+  const LEVELS = ['DIVISION', 'COEP', 'HEAD_OFFICE'] as const;
+  let officers: Record<(typeof LEVELS)[number], TestPanelUser>;
+
+  beforeEach(async () => {
+    officers = {
+      DIVISION: await makePanelUser({ permissions: ['officer.view', 'officer.division'] }),
+      COEP: await makePanelUser({ permissions: ['officer.view', 'officer.coep'] }),
+      HEAD_OFFICE: await makePanelUser({ permissions: ['officer.view', 'officer.head_office'] }),
+    };
+    await pool.query(`INSERT INTO panel_user_districts (user_id, district_id) VALUES ($1, $2)`, [officers.DIVISION.id, await districtId()]);
+  });
+
+  const back = (days: number) =>
+    transaction(async (db) => {
+      await db.query(`SET LOCAL app.allow_created_at_edit = 'on'`);
+      await db.query(`UPDATE approval_events SET created_at = created_at - $1 * interval '1 day'`, [days]);
+      await db.query(`UPDATE applications SET stage_updated_at = stage_updated_at - $1 * interval '1 day'`, [days]);
+      await db.query(`UPDATE audit_logs SET created_at = created_at - $1 * interval '1 day' WHERE action LIKE 'officer.%'`, [days]);
+    });
+  const students = async (into: string, n: number) => {
+    const ids: string[] = [];
+    for (let i = 0; i < n; i++) ids.push((await makeApplication('DIVISION', { centre, by: admin, batch: into })).applicationId);
+    return ids;
+  };
+  /* Approved by the Divisional Officer 5 days ago, COEP 4 and the Head Office 3. */
+  const approvedByAll = async (by = officers) => {
+    await students(batch, 2);
+    for (const level of LEVELS) {
+      await back(1);
+      expect((await post(`/manage/officer/batches/${batch}/approve`, by[level].token, {})).status).toBe(200);
+    }
+    await back(3);
+  };
+  const auditRows = () =>
+    rows<{ id: number; created_at: Date; micros: number }>(
+      `SELECT id, created_at, (extract(microseconds FROM created_at)::int % 1000) AS micros FROM audit_logs WHERE action LIKE 'officer.%' ORDER BY id`,
+    );
+
+  it('moves the audit row with the approval, though its time has microseconds', async () => {
+    await approvedByAll();
+    /* All at whole milliseconds by chance would prove nothing (one in a thousand million). */
+    expect((await auditRows()).some((a) => a.micros > 0)).toBe(true);
+    const [division, coep, headOffice] = await auditRows();
+    const at = ago(2);
+    const p = (await post(`${BASE}/preview`, admin.token, { batchId: batch, level: 'HEAD_OFFICE', at })).body.data;
+    expect(p.auditLogs.map((a: { id: number }) => a.id)).toEqual([headOffice!.id]);
+    expect(p.auditLogsMissing).toEqual([]);
+
+    const res = await post(`${BASE}/apply`, admin.token, { batchId: batch, level: 'HEAD_OFFICE', at });
+    expect(res.body.data).toMatchObject({ approvalEvents: 2, stageUpdated: 2, auditLogs: 1, auditLogsLeft: 0, auditLogsMissing: 0 });
+    const after = await auditRows();
+    expect(ms(after[2]!.created_at)).toBe(ms(inst(at)));
+    expect(after.slice(0, 2)).toEqual([division, coep]);
+  });
+
+  it('students approved one by one: each audit row moves', async () => {
+    const ids = await students(batch, 2);
+    await back(1);
+    for (const id of ids) await post(`/manage/officer/applications/${id}/approve`, officers.DIVISION.token, {});
+    await back(2);
+    const at = ago(1);
+    const res = await post(`${BASE}/apply`, admin.token, { batchId: batch, level: 'DIVISION', at });
+    expect(res.body.data).toMatchObject({ approvalEvents: 2, auditLogs: 2, auditLogsMissing: 0 });
+    expect((await auditRows()).every((a) => ms(a.created_at) === ms(inst(at)))).toBe(true);
+  });
+
+  it('an approve_many over two batches is found, listed and left alone', async () => {
+    const batch2 = await makeBatch({ centre, by: admin, size: 10 });
+    const ids = [...(await students(batch, 1)), ...(await students(batch2, 1))];
+    await back(1);
+    expect((await post('/manage/officer/approve', officers.DIVISION.token, { ids })).body.data.approved).toBe(2);
+    await back(2);
+    const before = await auditRows();
+    const res = await post(`${BASE}/apply`, admin.token, { batchId: batch, level: 'DIVISION', at: ago(1) });
+    expect(res.body.data).toMatchObject({ approvalEvents: 1, auditLogs: 0, auditLogsLeft: 1, auditLogsMissing: 0 });
+    expect(await auditRows()).toEqual(before);
+  });
+
+  it.each([
+    ['an officer each', false],
+    ['one user who decides at every level', true],
+  ])('two levels at the same minute (%s): only the chosen level’s audit row moves', async (_name, same) => {
+    const one = same ? await makePanelUser({ permissions: ['officer.view', 'officer.coep', 'officer.head_office'] }) : null;
+    await approvedByAll(one ? { ...officers, COEP: one, HEAD_OFFICE: one } : officers);
+    const [, coep, headOffice] = await auditRows();
+    for (const level of ['HEAD_OFFICE', 'COEP'])
+      expect((await post(`${BASE}/apply`, admin.token, { batchId: batch, level, at: ago(2) })).body.data.auditLogs).toBe(1);
+
+    const moved = await post(`${BASE}/apply`, admin.token, { batchId: batch, level: 'HEAD_OFFICE', at: ago(1) });
+    expect(moved.body.data).toMatchObject({ approvalEvents: 2, auditLogs: 1 });
+    const time = new Map((await auditRows()).map((a) => [a.id, ms(a.created_at)]));
+    expect(time.get(headOffice!.id)).toBe(ms(inst(ago(1))));
+    expect(time.get(coep!.id)).toBe(ms(inst(ago(2))));
+  });
+
+  it('names the students whose approval has no audit row at its time', async () => {
+    await approvedByAll();
+    /* The audit log left behind, as the first version of this tool did. */
+    await transaction(async (db) => {
+      await db.query(`SET LOCAL app.allow_created_at_edit = 'on'`);
+      await db.query(`UPDATE approval_events SET created_at = $1 WHERE from_stage = 'HEAD_OFFICE'`, [inst(ago(2))]);
+    });
+    const p = (await post(`${BASE}/preview`, admin.token, { batchId: batch, level: 'HEAD_OFFICE', at: ago(1) })).body.data;
+    expect(p.canApply).toBe(true);
+    expect(p.auditLogs).toEqual([]);
+    expect(p.auditLogsMissing).toHaveLength(2);
+  });
+});
+
+describe('the date and time', () => {
+  it.each(['2026-02-31T10:00', '2026-04-31T10:00', '2025-02-29T10:00', '0000-01-01T10:00', '2026-12-12T24:00', '2026-12-12T10:00:75', 'yesterday', ''])(
+    'refuses "%s" with a message, not a server error',
+    async (at) => {
+      for (const what of ['preview', 'apply', 'preview.pdf']) {
+        const res = await post(`${BASE}/${what}`, admin.token, { batchId: batch, level: 'COEP', at });
+        expect(res.status).toBe(422);
+      }
+    },
+  );
 });
