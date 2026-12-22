@@ -245,7 +245,7 @@ it('the account keeps its name and mobile number when the Auditor clears them on
   });
   expect(res.status).toBe(200);
   expect(res.body.data.form).toMatchObject({ first_name: '', last_name: 'Patil', mobile_number: '' });
-  expect(res.body.data.account).toMatchObject({ name: 'Kavita Patil', mobile_number: s.student.mobile });
+  expect(res.body.data.account).toMatchObject({ name: 'Kavita Ramesh Testkar Patil', mobile_number: s.student.mobile });
 });
 
 describe('a field in the other step', () => {

@@ -6,6 +6,7 @@ import { STAGE_STATUS, type ApprovalStage, type DeliveryMode } from '../../progr
 import type { FinalShownAs } from '../../program/final-view';
 import { fieldText, referenceNames } from '../../program/form';
 import { loadProgram } from '../../program/masters';
+import { studentName } from '../../program/student-name';
 import { findBatch } from './batches.repository';
 import { aadhaarInFull, formOf, type Application } from './common';
 import { batchLabel, tableOf, type PdfLayout } from './export-common';
@@ -25,6 +26,7 @@ const DELIVERY_MODE: Record<DeliveryMode, string> = { OFFLINE: 'Offline (classro
 const MISSING = '-';
 const STUDENTS_TITLE = 'Students in this batch';
 
+const NAME = studentName();
 type Member = Application & { email: string; full_name: string; mobile: string };
 
 /* A day as the batch page shows it: DD/MM/YYYY. */
@@ -65,9 +67,10 @@ async function snapshot(id: string) {
     /* The students of the batch exactly as its page lists them (batches.repository findMembers). */
     const members = await rows<Member>(
       `SELECT p.id, p.status, p.data, p.aadhaar_enc, p.aadhaar_last4, p.basic_completed_at, p.main_completed_at, p.submitted_at,
-              p.registration_code, p.registration_number, p.approval_stage, p.batch_id, a.email, a.full_name, a.mobile
+              p.registration_code, p.registration_number, p.approval_stage, p.batch_id, a.email,
+              ${NAME.full} AS full_name, a.mobile
        FROM applications p JOIN student_accounts a ON a.id = p.account_id AND a.deleted_at IS NULL
-       WHERE p.batch_id = $1 AND p.deleted_at IS NULL ORDER BY a.first_name, a.last_name, a.id`,
+       WHERE p.batch_id = $1 AND p.deleted_at IS NULL ORDER BY ${NAME.first}, ${NAME.last}, a.id`,
       [id],
       db,
     );

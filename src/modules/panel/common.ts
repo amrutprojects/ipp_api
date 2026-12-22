@@ -8,6 +8,7 @@ import { hasControlChars, uuid } from '../../lib/text';
 import type { ApprovalStage, Form } from '../../program/constants';
 import { storedForm } from '../../program/form';
 import type { Program } from '../../program/masters';
+import { studentName } from '../../program/student-name';
 import { candidateFolder } from '../../program/uploads';
 import type { Actor } from '../../services/audit';
 
@@ -84,6 +85,7 @@ export interface Account {
   id: string;
   first_name: string;
   last_name: string;
+  /* As it is shown: the form's name first (program/student-name.ts). first_name and last_name are the account's own. */
   full_name: string;
   email: string;
   mobile: string;
@@ -98,8 +100,10 @@ export interface Account {
 
 export async function studentAccount(id: string, db: Db = pool): Promise<Account> {
   const account = await one<Account>(
-    `SELECT id, first_name, last_name, full_name, email, mobile, centre_id, verified_at, last_login_at, created_at, added_at_centre
-     FROM student_accounts WHERE id = $1 AND deleted_at IS NULL`,
+    `SELECT a.id, a.first_name, a.last_name, ${studentName().full} AS full_name, a.email, a.mobile, a.centre_id, a.verified_at,
+            a.last_login_at, a.created_at, a.added_at_centre
+     FROM student_accounts a LEFT JOIN applications p ON p.account_id = a.id AND p.deleted_at IS NULL
+     WHERE a.id = $1 AND a.deleted_at IS NULL`,
     [id],
     db,
   );

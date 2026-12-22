@@ -126,7 +126,7 @@ describe('POST /manage/batches/:id/members (Add Candidates)', () => {
     const named = async (a: { student: { first_name: string; last_name: string }; applicationId: string }, reason: string) => ({
       registration_id: (await rows<{ code: string }>(`SELECT registration_code AS code FROM applications WHERE id = $1`, [a.applicationId]))[0]!
         .code,
-      name: `${a.student.first_name} ${a.student.last_name}`,
+      name: `${a.student.first_name} Ramesh Testkar ${a.student.last_name}`,
       reason,
     });
     const person = (first_name: string) => ({ account: { first_name, last_name: 'Patil' } });

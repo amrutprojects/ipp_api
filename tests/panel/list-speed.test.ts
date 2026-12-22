@@ -25,10 +25,10 @@ beforeAll(async () => {
     `INSERT INTO applications (account_id, status, current_step, data, aadhaar_enc, aadhaar_index, aadhaar_last4,
        basic_completed_at, main_completed_at, declared_at, submitted_at, registration_code, registration_number,
        approval_stage, batch_id)
-     SELECT a.id, 'SUBMITTED', 3, s.data, s.aadhaar_enc, md5(a.id::text) || md5('x' || a.id), '1234', now(), now(), now(), now(),
+     SELECT a.id, 'SUBMITTED', 3, s.data || jsonb_build_object('first_name', a.first_name, 'last_name', a.last_name), s.aadhaar_enc, md5(a.id::text) || md5('x' || a.id), '1234', now(), now(), now(), now(),
        'IPP-' || padded(nextval('registration_seq'), 6), lpad((n + 1000)::text, 16, '0'),
        (ARRAY[NULL, 'BATCH', 'DIVISION', 'COEP'])[1 + n % 4], CASE WHEN n % 4 >= 2 THEN $1::uuid END
-     FROM (SELECT id, row_number() OVER (ORDER BY created_at) AS n FROM student_accounts WHERE email LIKE 'many%') a,
+     FROM (SELECT id, first_name, last_name, row_number() OVER (ORDER BY created_at) AS n FROM student_accounts WHERE email LIKE 'many%') a,
           (SELECT data, aadhaar_enc FROM applications WHERE id = $2) s
      WHERE n % 3 <> 0`,
     [batch, applicationId],
@@ -67,6 +67,8 @@ describe('the student list with 2,000 students', () => {
     ['follow-up', '/manage/applicants?limit=25&follow_up=CALLED', STUDENTS + 1],
     ['no follow-up', '/manage/applicants?limit=25&follow_up=NONE', 0],
     ['search', '/manage/applicants?limit=25&search=last199', 11],
+    ['search by the father name, by name', '/manage/applicants?limit=25&search=ramesh&sortBy=name&sortOrder=ASC', 1335],
+    ['by name, last page', `/manage/applicants?limit=25&sortBy=name&sortOrder=DESC&page=${STUDENTS / 25}`, STUDENTS + 1],
   ])('answers at once: %s', async (_what, path, total) => {
     const { res, ms } = await timed(path);
     expect(res.status).toBe(200);
