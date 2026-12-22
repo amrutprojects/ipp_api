@@ -7,7 +7,7 @@ import type { PanelUser } from '../../http/auth';
 import { AppError, type FieldError } from '../../http/errors';
 import { aadhaarBlindIndex, encryptAadhaar, maskAadhaar } from '../../lib/aadhaar';
 import { logger } from '../../lib/logger';
-import { MOBILE_RE, normaliseMobile } from '../../lib/text';
+import { copyToAccount } from '../../program/account-details';
 import type { Form } from '../../program/constants';
 import { syncDocumentsVerified } from '../../program/document-checks';
 import { checkForm, fieldText, referenceNames } from '../../program/form';
@@ -63,9 +63,6 @@ const recordEdit = (db: Db, applicationId: string, editor: Editor, changes: Edit
     editor.kind === 'PANEL' ? editor.user.name : `${editor.name} (candidate)`.slice(0, 150),
   ]);
 
-/* The longest name the sign-in account holds (student_accounts.first_name / last_name). */
-const ACCOUNT_NAME_MAX = 100;
-
 /* ---------------------------------------------------------------------------------------------------------------- form */
 
 /* Fields whose own check depends on this one: changed with it, they are checked (and cleared) too. */
@@ -116,8 +113,8 @@ async function textsOf(program: Program, form: Form, db: Db) {
 /*
  * Changes a submitted form. Only the changed values are checked, with the ones that depend on them, as the student's form is,
  * by the masters as they are now; a value that stays as it is may be one no longer offered. The account follows a new name
- * and mobile number, so lists, search and calls match the form (one that is cleared leaves the account's). Nothing changed =
- * nothing recorded.
+ * and mobile number (program/account-details.ts), so the sign-in and calls match the form; the lists read the name from the
+ * form itself (program/student-name.ts). Nothing changed = nothing recorded.
  */
 export async function editForm(req: Request, editor: Editor, accountId: string, data: Form): Promise<void> {
   try {
@@ -157,20 +154,12 @@ export async function editForm(req: Request, editor: Editor, accountId: string, 
         ],
       );
       /*
-       * The sign-in account follows the corrected name and mobile number when it can hold them: a name of up to 100
-       * characters, a 10-digit Indian mobile (the OTP is sent to it by SMS). A value the field's checks allow but the account
-       * cannot hold stays on the form only.
+       * The sign-in account follows what was corrected, when it can hold it: a new first or last name (both as the form has
+       * them), a new Father Name, a new mobile number. Any other correction leaves the account as it is.
        */
-      const accountName = (v: string | undefined) => (v && v.length <= ACCOUNT_NAME_MAX ? v : '');
-      if (values.first_name !== undefined || values.last_name !== undefined)
-        await db.query(
-          `UPDATE student_accounts SET first_name = coalesce(nullif($2, ''), first_name),
-             last_name = coalesce(nullif($3, ''), last_name) WHERE id = $1`,
-          [account.id, accountName(after.first_name), accountName(after.last_name)],
-        );
-      const signInMobile = normaliseMobile(values.mobile_number ?? '');
-      if (MOBILE_RE.test(signInMobile))
-        await db.query(`UPDATE student_accounts SET mobile = $2 WHERE id = $1`, [account.id, signInMobile]);
+      const renamed = values.first_name !== undefined || values.last_name !== undefined;
+      const corrected: Form = { ...values, ...(renamed ? { first_name: after.first_name ?? '', last_name: after.last_name ?? '' } : {}) };
+      await copyToAccount(db, program, account.id, corrected, after.last_name || account.last_name);
       await recordEdit(
         db,
         p.id,

@@ -5,6 +5,7 @@ import { blankAsMissing, contains } from '../lib/paging';
 import { isDate, uuid } from '../lib/text';
 import { DISABILITY_ABOVE_40, YES_NO } from './constants';
 import { centreSql, type Centres } from './scope';
+import { studentName } from './student-name';
 
 /*
  * The filters every student list offers, over student_accounts `a` and its application `p` (may be missing). Name and mobile
@@ -93,7 +94,8 @@ export const filterDto = (r: FilterRow) => ({
   final_verified: r.final_verified,
 });
 
-const SHORT_NAME = `(a.first_name || ' ' || a.last_name)`;
+/* As the lists show it, and without its middle part (program/student-name.ts). */
+const NAME = studentName();
 
 /* Adds the filters' values to `params` and returns the conditions (each starting with AND). */
 export function filterSql(q: StudentFilters, params: unknown[]): string {
@@ -101,12 +103,12 @@ export function filterSql(q: StudentFilters, params: unknown[]): string {
   let where = centreSql(q.centres ?? null, 'a.centre_id', params);
   if (q.search) {
     const n = add(contains(q.search));
-    where += ` AND (a.full_name ILIKE ${n} OR ${SHORT_NAME} ILIKE ${n} OR a.email ILIKE ${n} OR a.mobile LIKE ${n}
+    where += ` AND (${NAME.full} ILIKE ${n} OR ${NAME.short} ILIKE ${n} OR a.email ILIKE ${n} OR a.mobile LIKE ${n}
       OR p.registration_code ILIKE ${n})`;
   }
   if (q.name) {
     const n = add(contains(q.name));
-    where += ` AND (a.full_name ILIKE ${n} OR ${SHORT_NAME} ILIKE ${n})`;
+    where += ` AND (${NAME.full} ILIKE ${n} OR ${NAME.short} ILIKE ${n})`;
   }
   if (q.mobile) where += ` AND a.mobile LIKE ${add(contains(q.mobile))}`;
   if (q.district_id) where += ` AND p.district_id = ${add(q.district_id)}`;

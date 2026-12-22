@@ -8,6 +8,7 @@ import type { DocumentKind, FieldType, Form, Step } from '../../program/constant
 import { documentChecks, documentList, storedFiles } from '../../program/document-checks';
 import { applies, referenceNames, storedForm, viewFields } from '../../program/form';
 import { loadProgram, type Program } from '../../program/masters';
+import { studentName } from '../../program/student-name';
 import { storage } from '../../services/storage';
 
 /*
@@ -137,7 +138,7 @@ async function formOf(db: Db, program: Program, p: FormData): Promise<OfficerFor
 export async function formOfBatch(db: Db, id: string): Promise<OfficerForm | null> {
   const p = await one<FormData>(
     `SELECT p.id, p.data, p.aadhaar_enc, p.aadhaar_last4, p.registration_code, p.registration_number, p.submitted_at, p.approved_at,
-            u.name AS approved_by, a.full_name, a.email, a.mobile,
+            u.name AS approved_by, ${studentName().full} AS full_name, a.email, a.mobile,
             (SELECT e.reason FROM approval_events e
              WHERE e.application_id = p.id AND e.action = 'APPROVE' AND e.from_stage = 'AUDITOR' AND e.cleared_at IS NULL
              ORDER BY e.seq DESC LIMIT 1) AS approval_reason

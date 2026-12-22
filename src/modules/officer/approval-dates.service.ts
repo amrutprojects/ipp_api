@@ -6,6 +6,7 @@ import type { RefusedStudent } from '../../http/errors';
 import { listPdf } from '../../lib/pdf';
 import { STAGE_NAME, type StagePoint } from '../../program/constants';
 import { APPROVAL_LEVEL_NAME } from '../../program/approval';
+import { studentName } from '../../program/student-name';
 import { EDITABLE_LEVELS, type EditableLevel, type PreviewBody } from './approval-dates.schemas';
 
 /*
@@ -152,8 +153,7 @@ async function compute(db: Db, body: PreviewBody): Promise<Plan> {
   const students = await rows<StudentRow>(
     `WITH apps AS (
        SELECT p.id, p.registration_code, p.stage_updated_at,
-              coalesce(nullif(btrim(coalesce(sa.first_name, '') || ' ' || coalesce(sa.last_name, '')), ''),
-                       p.registration_code, 'A student') AS name
+              coalesce(${studentName('sa').full}, p.registration_code, 'A student') AS name
          FROM applications p JOIN student_accounts sa ON sa.id = p.account_id
         WHERE p.batch_id = $1 AND p.deleted_at IS NULL
      ),

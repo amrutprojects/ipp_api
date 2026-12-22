@@ -127,10 +127,10 @@ describe('POST /manage/batches', () => {
       updated_by: 'Program Auditor',
     });
     /* By name. */
-    expect(d.members.map((m: { name: string }) => m.name)).toEqual(['Anita Bhosale', 'Zoya Adhav']);
+    expect(d.members.map((m: { name: string }) => m.name)).toEqual(['Anita Ramesh Testkar Bhosale', 'Zoya Ramesh Testkar Adhav']);
     expect(d.members[0]).toEqual({
       id: b.student.id,
-      name: 'Anita Bhosale',
+      name: 'Anita Ramesh Testkar Bhosale',
       email: b.student.email,
       mobile_number: b.student.mobile,
       registration_id: expect.stringMatching(/^IPP-\d{6}$/),
@@ -479,7 +479,7 @@ describe('POST /manage/batches', () => {
 
     /* One student: the documents in the form's order; the status, sentence and code as they were. */
     await uncheck(asha, ['SIGNATURE', 'PHOTO']);
-    const first = { registration_id: await idOf(asha), name: 'Asha Patil', reason: `Not verified: ${photo}, ${signature}` };
+    const first = { registration_id: await idOf(asha), name: 'Asha Ramesh Testkar Patil', reason: `Not verified: ${photo}, ${signature}` };
     const res = await create(idsOf([vijay, asha, ok]));
     expect(refusal(res)).toEqual([409, '1 student of the selected cannot be added: every document must be verified first.']);
     expect(res.body.error).toEqual({ code: 'CONFLICT', requestId: expect.any(String), students: [first] });
@@ -489,7 +489,7 @@ describe('POST /manage/batches', () => {
     await pool.query(`DELETE FROM application_files WHERE application_id = $1`, [vijay.applicationId]);
     expect(studentsOf(await create(idsOf([vijay, asha, ok])))).toEqual([
       first,
-      { registration_id: await idOf(vijay), name: 'Vijay More', reason: 'No document uploaded' },
+      { registration_id: await idOf(vijay), name: 'Vijay Ramesh Testkar More', reason: 'No document uploaded' },
     ]);
     expect(await batches()).toBe(0);
   });
@@ -500,7 +500,7 @@ describe('POST /manage/batches', () => {
     const draft = await makeApplication('MAIN_DONE', { centre, by: admin, account: { first_name: 'Asha', last_name: 'Patil' } });
     const students = studentsOf(await create(idsOf([await waiting(), inBatch, draft])));
     expect(students).toHaveLength(2);
-    expect(students).toContainEqual({ registration_id: null, name: 'Asha Patil', reason: 'Not approved by the Auditor' });
+    expect(students).toContainEqual({ registration_id: null, name: 'Asha Ramesh Testkar Patil', reason: 'Not approved by the Auditor' });
     /* Not that it is finally approved: not every user is shown that. */
     expect(students).toContainEqual(expect.objectContaining({ reason: 'Already in a batch' }));
   });
@@ -528,7 +528,7 @@ describe('POST /manage/batches', () => {
     /* A user of both centres sees the student, so is told who it is. */
     const both = await makePanelUser('CENTRE', { centres: [centre, pune] });
     expect(studentsOf(await create(idsOf([own, other]), {}, both.token))).toEqual([
-      expect.objectContaining({ name: 'Hidden Student', reason: 'Not a student of Nashik Center' }),
+      expect.objectContaining({ name: 'Hidden Ramesh Testkar Student', reason: 'Not a student of Nashik Center' }),
     ]);
 
     /* Not waiting for a batch, of another centre, unknown or deleted: counted, and only the own one is named. */
@@ -540,7 +540,7 @@ describe('POST /manage/batches', () => {
     hidden(res);
     const notApproved = await makeApplication('SUBMITTED', { centre, by: admin, account: { first_name: 'Vijay', last_name: 'More' } });
     res = await create([notApproved.student.id, taken.student.id, deleted.student.id], {}, mine.token);
-    expect(studentsOf(res)).toEqual([expect.objectContaining({ name: 'Vijay More', reason: 'Not approved by the Auditor' })]);
+    expect(studentsOf(res)).toEqual([expect.objectContaining({ name: 'Vijay Ramesh Testkar More', reason: 'Not approved by the Auditor' })]);
     expect(JSON.stringify(res.body)).not.toMatch(/Hidden|Deleted/);
   });
 

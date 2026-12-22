@@ -1,6 +1,7 @@
 import type { PanelUser } from '../../http/auth';
 import { nextStage, previousStage, type Chain, type OfficerStage } from '../../program/chain';
 import { DISABILITY_ABOVE_40 } from '../../program/constants';
+import { studentName } from '../../program/student-name';
 
 /*
  * The officers' approval chain (docs/OFFICER_APPROVALS.md), with Sarthi's rules (sarthi_api ipp-access.ts) over IPP's own
@@ -89,7 +90,7 @@ const rankOf = (column: string) =>
  */
 export const FORMS = `(
   SELECT p.id, p.registration_code AS "registrationId", p.registration_number AS "registrationNumber",
-         s.full_name AS "name", s.mobile, s.email,
+         ${studentName('s').full} AS "name", s.mobile, s.email,
          coalesce(oc.name_mr, oc.name_en, nullif(p.data ->> 'caste_id', '')) AS "category", ce.name AS "centre",
          coalesce(ot.name_en, nullif(p.data ->> 'technology', '')) AS "technology", p.data ->> 'gender' AS "gender",
          p.data ->> '${DISABILITY_ABOVE_40}' AS "disability",

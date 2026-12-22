@@ -156,7 +156,9 @@ async function world(): Promise<World> {
 const row = (book: Book, s: { email: string }) => book.sheet('Applicants').find((r) => r.Email === s.email)!;
 const emails = (book: Book) => book.sheet('Applicants').map((r) => r.Email);
 /* The other sheets name the student (Applicant Name). */
-const nameOf = (s: { first_name: string; last_name: string }) => `${s.first_name} ${s.last_name}`;
+/* As shown (program/student-name.ts): the test forms have the Father Name "Ramesh Testkar"; an account without a form has none. */
+const nameOf = (s: { first_name: string; last_name: string }) => `${s.first_name} Ramesh Testkar ${s.last_name}`;
+const accountName = (s: { first_name: string; last_name: string }) => `${s.first_name} ${s.last_name}`;
 
 /* ------------------------------------------------------------------------------------------------------------- tests */
 
@@ -329,7 +331,7 @@ describe('Export to Excel of the student list (GET /manage/applicants/export.xls
     await pool.query(`UPDATE program_documents SET is_active = false WHERE code = $1`, [documents[0]!.code]);
     const book = await exported();
     const docs = book.sheet('Documents');
-    const of = (s: TestStudent) => docs.filter((d) => d['Applicant Name'] === nameOf(s));
+    const of = (s: TestStudent) => docs.filter((d) => d['Applicant Name'] === (s.id === w.otp.id ? accountName(s) : nameOf(s)));
     expect(book.header('Documents')).toEqual([
       'Applicant Registration ID',
       'Applicant Name',
@@ -354,7 +356,7 @@ describe('Export to Excel of the student list (GET /manage/applicants/export.xls
     expect(uploaded).toMatchObject({ 'Upload Status': 'Yes', 'Verification Status': 'Not verified', 'Verified By': '-' });
     expect(uploaded['Uploaded Date']).toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
     expect(uploaded['Mandatory / Optional']).toBe(documents[1]!.required ? 'Mandatory' : 'Optional');
-    expect(uploaded['Applicant Name']).toBe('आशा पाटील');
+    expect(uploaded['Applicant Name']).toBe('आशा Ramesh Testkar पाटील');
     /* Verified by the Auditor. */
     expect(of(w.verifiedDocs.student).find((d) => d['Document Name'] === documents[1]!.name_en)).toMatchObject({
       'Verification Status': 'Verified',

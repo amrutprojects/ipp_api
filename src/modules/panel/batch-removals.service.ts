@@ -4,6 +4,7 @@ import type { PanelUser } from '../../http/auth';
 import { AppError } from '../../http/errors';
 import { contains, offset, pageMeta } from '../../lib/paging';
 import { centreSql } from '../../program/scope';
+import { studentName } from '../../program/student-name';
 import { audit } from '../../services/audit';
 import type { DissolveBatchBody, RemovalListQuery, RemoveMembersBody } from './batch-removals.schemas';
 import { findBatch, lockBatch, lockCandidates } from './batches.repository';
@@ -174,6 +175,8 @@ interface RecordRow {
   registration_id: string | null;
 }
 
+const NAME = studentName().full;
+
 /* The records of the user's centres, newest first; refused while the Super Admin has them switched off. */
 export async function removalRecords(q: RemovalListQuery, user: PanelUser) {
   if (!(await removalsState()).visible) throw AppError.forbidden(RECORDS_OFF, 'RECORDS_OFF');
@@ -181,7 +184,7 @@ export async function removalRecords(q: RemovalListQuery, user: PanelUser) {
   let where = centreSql(user.centres, 'b.centre_id', params);
   if (q.search) {
     const n = `$${params.push(contains(q.search))}`;
-    where += ` AND (b.code ILIKE ${n} OR b.name ILIKE ${n} OR c.name ILIKE ${n} OR a.full_name ILIKE ${n}
+    where += ` AND (b.code ILIKE ${n} OR b.name ILIKE ${n} OR c.name ILIKE ${n} OR ${NAME} ILIKE ${n}
                     OR p.registration_code ILIKE ${n} OR r.reason ILIKE ${n} OR r.actor_name ILIKE ${n})`;
   }
   const from = `FROM batch_removals r
@@ -198,7 +201,7 @@ export async function removalRecords(q: RemovalListQuery, user: PanelUser) {
     rows<RecordRow>(
       `SELECT r.id, r.action, r.reason, r.created_at, r.actor_name AS by, b.id AS batch_id, b.code AS batch_code,
               b.name AS batch_name, (b.deleted_at IS NOT NULL) AS dissolved, c.id AS centre_id, c.name AS centre_name,
-              a.id AS student_id, a.full_name AS student_name, p.registration_code AS registration_id
+              a.id AS student_id, ${NAME} AS student_name, p.registration_code AS registration_id
        ${from} ORDER BY ${order} ${limit}`,
       pageParams,
     ),
