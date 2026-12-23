@@ -754,7 +754,13 @@ describe('GET /manage/applicants/:id', () => {
       locked_fields: ['email'],
       documents_verified: { verified: false, at: null, by: null },
     });
-    expect(empty.form).toMatchObject({ first_name: '', email: account.email });
+    expect(empty.form).toMatchObject({
+      first_name: account.first_name,
+      father_name: '',
+      last_name: account.last_name,
+      mobile_number: account.mobile,
+      email: account.email,
+    });
     expect(empty.documents).toHaveLength(10);
     expect(empty.documents.every((x: { file: null; verified: { verified: boolean } }) => !x.file && !x.verified.verified)).toBe(
       true,

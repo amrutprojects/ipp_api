@@ -2,7 +2,7 @@ import { one, pool, transaction, type Db } from '../../db/pool';
 import type { StudentAccount } from '../../http/auth';
 import { AppError } from '../../http/errors';
 import { aadhaarBlindIndex, decryptAadhaar, encryptAadhaar, maskAadhaar } from '../../lib/aadhaar';
-import { copyToAccount } from '../../program/account-details';
+import { copyToAccount, fatherNameOf } from '../../program/account-details';
 import { CUSTOM_KEY_PREFIX, type Form, type Step } from '../../program/constants';
 import { documentChecks, documentList, storedFiles } from '../../program/document-checks';
 import { checkForm, referenceNames, viewFields } from '../../program/form';
@@ -97,7 +97,8 @@ async function view(account: StudentAccount) {
     const asked = new Set(program.documents().map((d) => d.code));
     return {
       ...base,
-      form: withAccount(form, account),
+      /* The Father Name only here, not in withAccount: a submission never adds one that was not saved. */
+      form: { ...withAccount(form, account), father_name: fatherNameOf(program, p, account.middle_name) },
       draft_files: files.filter((f) => asked.has(f.doc_type)),
       submitted_files: [],
       registration: null,

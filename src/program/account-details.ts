@@ -8,6 +8,21 @@ import { middleNameOf } from './student-name';
 const ACCOUNT_NAME_MAX = 100;
 
 /*
+ * The Father Name a draft is shown with: its own; until step 1 is completed, and as long as nothing was ever saved in the field,
+ * the account's middle name (the form asks for no middle name, and Father Name stands for it: student-name.ts). A value that was
+ * emptied stays empty, and so does a switched-off field. Only shown: it is stored when the step is saved with it.
+ */
+export function fatherNameOf(
+  program: Program,
+  p: { data: Record<string, unknown>; basic_completed_at: Date | null } | null,
+  middleName: string | null,
+): string {
+  const own = p?.data.father_name;
+  if (typeof own === 'string') return own;
+  return program.field('father_name')?.isActive && !p?.basic_completed_at ? (middleName ?? '') : '';
+}
+
+/*
  * Copies the name and the mobile number of a student's form to their sign-in account, in the transaction that saves the form:
  *
  *   first_name, last_name   as in the form

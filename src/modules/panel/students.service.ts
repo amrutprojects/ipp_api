@@ -1,4 +1,5 @@
 import { one, pool, rows } from '../../db/pool';
+import { fatherNameOf } from '../../program/account-details';
 import { openReturn } from '../../program/returns';
 import { can, type PanelUser } from '../../http/auth';
 import type { Centres } from '../../program/scope';
@@ -20,12 +21,13 @@ import {
   STAGES,
   type ApprovalFilter,
   type FollowUpStatus,
+  type Form,
   type Stage,
 } from '../../program/constants';
 import { allVerified, documentChecks, documentList, storedFiles } from '../../program/document-checks';
 import { filterChoices, filterDto, type EducationalStatus } from '../../program/filters';
 import { referenceNames, viewFields } from '../../program/form';
-import { loadProgram, shownName } from '../../program/masters';
+import { loadProgram, shownName, type Program } from '../../program/masters';
 import {
   aadhaarInFull,
   applicationOf,
@@ -33,6 +35,7 @@ import {
   formOf,
   lockedFields,
   studentAccount,
+  type Account,
   type Application,
   type EditChange,
 } from './common';
@@ -208,13 +211,29 @@ async function approvalOf(p: Application, as: FinalShownAs) {
 }
 
 /*
+ * A draft as the student's page shows it: the name and the mobile number of the account where the form has none yet, as the form
+ * itself starts with them (modules/student/application.service.ts). Only active fields, and only a draft: a submitted form is
+ * shown, and corrected, exactly as it is stored.
+ */
+function draftWithAccount(program: Program, p: Application | null, form: Form, account: Account): Form {
+  if (p?.status === 'SUBMITTED') return form;
+  const own: Form = {
+    first_name: form.first_name || account.first_name,
+    last_name: form.last_name || account.last_name,
+    father_name: fatherNameOf(program, p, account.middle_name),
+    mobile_number: form.mobile_number || account.mobile,
+  };
+  return { ...form, ...Object.fromEntries(Object.entries(own).filter(([key]) => program.field(key)?.isActive)) };
+}
+
+/*
  * One student in full, at any stage: the form (the Aadhaar number in full), its documents with their checks, where the approval is,
  * what the Auditor changed, and whether this account can change it. Without an application it reads as an empty draft.
  */
 export async function student(accountId: string, user: PanelUser) {
   const account = await studentAccount(accountId);
   const [program, p, as] = await Promise.all([loadProgram(), applicationOf(accountId), finalShownAs(user)]);
-  const form = formOf(p, program);
+  const form = draftWithAccount(program, p, formOf(p, program), account);
   const aadhaar = aadhaarInFull(p);
   if (program.field('email')?.isActive) form.email ||= account.email;
   const [names, files, check, rest, returned, rejection, clears] = await Promise.all([

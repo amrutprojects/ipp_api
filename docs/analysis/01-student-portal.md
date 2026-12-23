@@ -570,7 +570,7 @@ Auth student. **200** `data: Account`. Read: `id` (pending-store key), `first_na
 
 Auth student. Creates the application on first use. **200** `data: Application`.
 
-- DRAFT: `form` = stored values; blank `first_name`, `last_name`, `mobile_number` prefilled from the account; `email` always the account's; `aadhaar_number` **in full** when stored.
+- DRAFT: `form` = stored values; blank `first_name`, `last_name`, `mobile_number` prefilled from the account; `father_name` from the account's middle name until step 1 is completed (if the field is on and nothing was ever saved in it); `email` always the account's; `aadhaar_number` **in full** when stored.
 - SUBMITTED: `form.aadhaar_number` = `''`; `registration` filled (`registration.status` = `SUBMITTED`, `aadhaar_masked` = `XXXX-XXXX-1234`); `view_fields` = every active field in order plus switched-off ones with a value, `text` = names of choices (English; caste and religion Marathi), dates as stored, Aadhaar masked, `value` of Aadhaar `''`; `submitted_files[].verified` = the Auditor's check.
 
 ### 6.12 `PUT /application/steps/:step` (`1` or `2`)
