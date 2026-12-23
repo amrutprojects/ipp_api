@@ -1,3 +1,4 @@
+import { DatabaseError } from 'pg';
 import { env } from '../../config/env';
 import { one, pool, rows, transaction, type Db } from '../../db/pool';
 import type { PanelUser } from '../../http/auth';
@@ -24,9 +25,9 @@ import { EDITABLE_LEVELS, type EditableLevel, type PreviewBody } from './approva
  * turned into the instant with `AT TIME ZONE 'Asia/Kolkata'` and stored like a normal approval. Everything is shown back in
  * IST. The server's session time zone is never relied on.
  *
- * The whole feature is behind env.APPROVAL_DATE_EDIT (off by default). The migration (0030) lets the append-only triggers
- * allow an UPDATE that changes only created_at, and only inside a transaction that sets app.allow_created_at_edit; this
- * service is the only caller that sets it.
+ * The whole feature is behind env.APPROVAL_DATE_EDIT (off by default). The database refuses these changes (approval_events and
+ * audit_logs are append-only, applications.updated_at is always now()), so withoutDateRules() below switches those three
+ * triggers off for the three updates and on again, in the same transaction. This service is the only caller.
  */
 
 export const APPROVAL_DATE_EDIT_OFF = 'Approval date editing is switched off.';
@@ -177,7 +178,11 @@ async function compute(db: Db, body: PreviewBody): Promise<Plan> {
   const edited = students.filter((s) => s.seq !== null);
   const missing = students.filter((s) => s.seq === null);
   const blockers: RefusedStudent[] = [];
-  const student = (s: StudentRow, reason: string): RefusedStudent => ({ registration_id: s.registration_code, name: s.name, reason });
+  const student = (s: StudentRow, reason: string): RefusedStudent => ({
+    registration_id: s.registration_code,
+    name: s.name,
+    reason,
+  });
   const note = (reason: string): RefusedStudent => ({ registration_id: null, name: `Batch ${batch.code}`, reason });
 
   /* The chosen level must be fully approved first: every student of the batch has an approval there. */
@@ -204,9 +209,19 @@ async function compute(db: Db, body: PreviewBody): Promise<Plan> {
   /* Each student's history stays in order: the new time between the event before it and the one after it (by seq). */
   for (const s of edited) {
     if (s.prev_at && newAt.getTime() < s.prev_at.getTime())
-      blockers.push(student(s, `The new time is before their earlier step on ${istDateTime(s.prev_at)}; it would break the order of their history.`));
+      blockers.push(
+        student(
+          s,
+          `The new time is before their earlier step on ${istDateTime(s.prev_at)}; it would break the order of their history.`,
+        ),
+      );
     if (s.next_at && newAt.getTime() > s.next_at.getTime())
-      blockers.push(student(s, `The new time is after their next step on ${istDateTime(s.next_at)}; it would break the order of their history.`));
+      blockers.push(
+        student(
+          s,
+          `The new time is after their next step on ${istDateTime(s.next_at)}; it would break the order of their history.`,
+        ),
+      );
   }
 
   const approvalEvents: EventChange[] = edited.map((s) => ({
@@ -284,7 +299,8 @@ async function compute(db: Db, body: PreviewBody): Promise<Plan> {
     );
     const recorded = new Set(found.flatMap((a) => a.seqs));
     for (const s of edited)
-      if (!recorded.has(s.seq!)) auditLogsMissing.push({ registrationId: s.registration_code, name: s.name, oldAt: s.old_at!.toISOString() });
+      if (!recorded.has(s.seq!))
+        auditLogsMissing.push({ registrationId: s.registration_code, name: s.name, oldAt: s.old_at!.toISOString() });
     /* The other batches a shared approve_many row touches, by its outside application ids (for the "left untouched" list). */
     const outsideIds = new Set<string>();
     for (const a of found)
@@ -313,7 +329,14 @@ async function compute(db: Db, body: PreviewBody): Promise<Plan> {
           otherBatches: [...new Set(outside.map((id) => otherBatchOf.get(id)).filter((c): c is string => !!c))].sort(),
         });
       else if (!sameInstant(a.old_at, newAt))
-        auditLogs.push({ id: a.id, action: a.action, resource: a.resource, resourceId: a.resource_id, oldAt: a.old_at.toISOString(), newAt: newAt.toISOString() });
+        auditLogs.push({
+          id: a.id,
+          action: a.action,
+          resource: a.resource,
+          resourceId: a.resource_id,
+          oldAt: a.old_at.toISOString(),
+          newAt: newAt.toISOString(),
+        });
     }
   }
 
@@ -360,29 +383,70 @@ export interface Applied {
   auditLogsMissing: number;
 }
 
+/* The triggers that keep these dates as they are, by table. */
+const DATE_RULES = [
+  ['applications', 'applications_updated_at'],
+  ['approval_events', 'approval_events_append_only'],
+  ['audit_logs', 'audit_logs_append_only'],
+] as const;
+
+/*
+ * Runs `work` with those triggers off. Switching a trigger is part of the transaction: only this transaction sees it off, and
+ * an error or a crash leaves it on. The tables are locked against other writers meanwhile (reading goes on), so `work` must be
+ * the updates and nothing else. The locks are asked for without waiting: waiting for one while holding another could deadlock
+ * with an officer's decision, and would hold up every writer behind it. The database user must own the tables.
+ */
+export async function withoutDateRules<T>(db: Db, work: () => Promise<T>): Promise<T> {
+  await db.query(`LOCK TABLE ${DATE_RULES.map(([table]) => table).join(', ')} IN SHARE ROW EXCLUSIVE MODE NOWAIT`);
+  for (const [table, trigger] of DATE_RULES) await db.query(`ALTER TABLE ${table} DISABLE TRIGGER ${trigger}`);
+  const result = await work();
+  for (const [table, trigger] of DATE_RULES) await db.query(`ALTER TABLE ${table} ENABLE TRIGGER ${trigger}`);
+  return result;
+}
+
+/* Tries again, from the start and with every lock let go, while someone else is saving. */
+const BUSY_FOR_MS = 5_000;
+const RETRY_MS = 100;
+export const BUSY = 'Others are saving changes right now, so nothing was changed. Try again in a moment.';
+async function whenFree<T>(attempt: () => Promise<T>): Promise<T> {
+  const until = Date.now() + BUSY_FOR_MS;
+  for (;;) {
+    try {
+      return await attempt();
+    } catch (err) {
+      /* 55P03: a lock asked for with NOWAIT is taken. */
+      if (!(err instanceof DatabaseError && err.code === '55P03')) throw err;
+      if (Date.now() >= until) throw AppError.conflict(BUSY);
+      await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+    }
+  }
+}
+
 /*
  * Applies the change in one transaction: it works the set out again from the live data (never a stale preview), refuses with
- * the same reasons if anything blocks it, then changes the three places. The transaction-local flag lets the append-only
- * triggers accept the created_at change; nothing else may change.
+ * the same reasons if anything blocks it, then changes the three places.
  */
 export async function apply(_user: PanelUser, body: PreviewBody): Promise<Applied> {
   assertEnabled();
-  return transaction(async (db) => {
-    await db.query(`SET LOCAL app.allow_created_at_edit = 'on'`);
-    /*
-     * Lock the batch's forms first, in id order, as an officer's decision does (lockDecidable): a decision made at the same
-     * moment is then either finished and seen below, or waits for this change. Without it, stage_updated_at of a form decided
-     * in between would be set back to this older date.
-     */
-    await db.query(`SELECT id FROM applications WHERE batch_id = $1 AND deleted_at IS NULL ORDER BY id FOR UPDATE`, [body.batchId]);
-    const plan = await compute(db, body);
-    if (!plan.canApply)
-      throw AppError.conflict('The approval date cannot be changed. See the reasons against each student.').about(plan.blockers);
+  return whenFree(() => transaction((db) => change(db, body)));
+}
 
-    const at = plan.newAtDate;
-    let approvalEvents = 0;
-    let stageUpdated = 0;
-    let auditLogs = 0;
+async function change(db: Db, body: PreviewBody): Promise<Applied> {
+  /*
+   * Lock the batch's forms first, in id order, as an officer's decision does (lockDecidable): a decision made at the same
+   * moment is then either finished and seen below, or waits for this change. Without it, stage_updated_at of a form decided
+   * in between would be set back to this older date.
+   */
+  await db.query(`SELECT id FROM applications WHERE batch_id = $1 AND deleted_at IS NULL ORDER BY id FOR UPDATE`, [body.batchId]);
+  const plan = await compute(db, body);
+  if (!plan.canApply)
+    throw AppError.conflict('The approval date cannot be changed. See the reasons against each student.').about(plan.blockers);
+
+  const at = plan.newAtDate;
+  let approvalEvents = 0;
+  let stageUpdated = 0;
+  let auditLogs = 0;
+  await withoutDateRules(db, async () => {
     if (plan.eventSeqs.length) {
       const r = await db.query(
         `UPDATE approval_events SET created_at = $1 WHERE seq = ANY($2::bigint[]) AND created_at IS DISTINCT FROM $1`,
@@ -392,7 +456,7 @@ export async function apply(_user: PanelUser, body: PreviewBody): Promise<Applie
     }
     if (plan.stageAppIds.length) {
       const r = await db.query(
-        `UPDATE applications SET stage_updated_at = $1 WHERE id = ANY($2::uuid[]) AND stage_updated_at IS DISTINCT FROM $1`,
+        `UPDATE applications SET stage_updated_at = $1, updated_at = $1 WHERE id = ANY($2::uuid[]) AND stage_updated_at IS DISTINCT FROM $1`,
         [at, plan.stageAppIds],
       );
       stageUpdated = r.rowCount ?? 0;
@@ -404,18 +468,18 @@ export async function apply(_user: PanelUser, body: PreviewBody): Promise<Applie
       );
       auditLogs = r.rowCount ?? 0;
     }
-    /* No audit row for the edit itself (by design): the Super Admin's correction leaves no new trace. */
-    return {
-      batch: plan.batch,
-      level: plan.level,
-      newAt: plan.newAt,
-      approvalEvents,
-      stageUpdated,
-      auditLogs,
-      auditLogsLeft: plan.auditLogsShared.length,
-      auditLogsMissing: plan.auditLogsMissing.length,
-    };
   });
+  /* No audit row for the edit itself (by design): the Super Admin's correction leaves no new trace. */
+  return {
+    batch: plan.batch,
+    level: plan.level,
+    newAt: plan.newAt,
+    approvalEvents,
+    stageUpdated,
+    auditLogs,
+    auditLogsLeft: plan.auditLogsShared.length,
+    auditLogsMissing: plan.auditLogsMissing.length,
+  };
 }
 
 /* The printable preview as a PDF (the same sections as the screen), reusing the exports' PDF layout (pdfkit). */
@@ -436,22 +500,56 @@ export async function previewPdf(body: PreviewBody): Promise<{ fileName: string;
       {
         /* "to", not an arrow: the PDF's font has none. */
         heading: `A) Approval events to change (${n(p.approvalEvents)})`,
-        columns: [{ label: 'Registration ID' }, { label: 'Student' }, { label: 'Step' }, { label: 'Old (IST)', fit: '00/00/0000 00:00' }, { label: 'New (IST)', fit: '00/00/0000 00:00' }],
-        rows: p.approvalEvents.map((e) => [e.registrationId ?? '—', e.name, [e.from, e.to].filter(Boolean).join(' to '), istDateTime(e.oldAt), istDateTime(e.newAt)]),
+        columns: [
+          { label: 'Registration ID' },
+          { label: 'Student' },
+          { label: 'Step' },
+          { label: 'Old (IST)', fit: '00/00/0000 00:00' },
+          { label: 'New (IST)', fit: '00/00/0000 00:00' },
+        ],
+        rows: p.approvalEvents.map((e) => [
+          e.registrationId ?? '—',
+          e.name,
+          [e.from, e.to].filter(Boolean).join(' to '),
+          istDateTime(e.oldAt),
+          istDateTime(e.newAt),
+        ]),
       },
       {
         heading: `B) Application stage_updated_at to sync (${n(p.stageUpdated)})`,
-        columns: [{ label: 'Registration ID' }, { label: 'Student' }, { label: 'Old (IST)', fit: '00/00/0000 00:00' }, { label: 'New (IST)', fit: '00/00/0000 00:00' }],
+        columns: [
+          { label: 'Registration ID' },
+          { label: 'Student' },
+          { label: 'Old (IST)', fit: '00/00/0000 00:00' },
+          { label: 'New (IST)', fit: '00/00/0000 00:00' },
+        ],
         rows: p.stageUpdated.map((s) => [s.registrationId ?? '—', s.name, istDateTime(s.oldAt), istDateTime(s.newAt)]),
       },
       {
         heading: `C) Audit log rows to shift (${n(p.auditLogs)})`,
-        columns: [{ label: '#' }, { label: 'Action' }, { label: 'Resource' }, { label: 'Old (IST)', fit: '00/00/0000 00:00' }, { label: 'New (IST)', fit: '00/00/0000 00:00' }],
-        rows: p.auditLogs.map((a) => [String(a.id), a.action, [a.resource, a.resourceId].filter(Boolean).join(' '), istDateTime(a.oldAt), istDateTime(a.newAt)]),
+        columns: [
+          { label: '#' },
+          { label: 'Action' },
+          { label: 'Resource' },
+          { label: 'Old (IST)', fit: '00/00/0000 00:00' },
+          { label: 'New (IST)', fit: '00/00/0000 00:00' },
+        ],
+        rows: p.auditLogs.map((a) => [
+          String(a.id),
+          a.action,
+          [a.resource, a.resourceId].filter(Boolean).join(' '),
+          istDateTime(a.oldAt),
+          istDateTime(a.newAt),
+        ]),
       },
       {
         heading: `D) Audit log rows left unchanged — shared with other batches (${n(p.auditLogsShared)})`,
-        columns: [{ label: '#' }, { label: 'Action' }, { label: 'Old (IST)', fit: '00/00/0000 00:00' }, { label: 'Also covers batches' }],
+        columns: [
+          { label: '#' },
+          { label: 'Action' },
+          { label: 'Old (IST)', fit: '00/00/0000 00:00' },
+          { label: 'Also covers batches' },
+        ],
         rows: p.auditLogsShared.map((a) => [String(a.id), a.action, istDateTime(a.oldAt), a.otherBatches.join(', ') || '—']),
       },
       {

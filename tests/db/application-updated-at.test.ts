@@ -4,7 +4,7 @@ import { closeDatabase, resetDatabase } from '../helpers/db';
 import { districtId, makeApplication, makeBatch, makeCentre, makePanelUser, type TestPanelUser } from '../helpers/factory';
 import { post } from '../panel/helpers';
 
-/* applications.updated_at is the date of the stage whenever that date changes, and now() at any other change (0031). */
+/* applications.updated_at is now() at every change (0001, back in 0032); only the approval date edit gives it another date. */
 let admin: TestPanelUser;
 let officer: TestPanelUser;
 let batch: string;
@@ -34,36 +34,28 @@ const PAST = '2026-12-01 10:00:00.123456+05:30';
 const setStageDate = (at: string | null) => pool.query(`UPDATE applications SET stage_updated_at = $2 WHERE id = $1`, [id, at]);
 
 describe('applications.updated_at', () => {
-  it('is exactly the date of the stage when that date is changed, on that row only', async () => {
+  it('is now at every change, the date of the stage too, on that row only', async () => {
     const untouched = await row(other);
-    await setStageDate(PAST);
-    expect(await row()).toMatchObject({ same: true });
-    expect((await one<{ ok: boolean }>(`SELECT updated_at = $2::timestamptz AS ok FROM applications WHERE id = $1`, [id, PAST]))!.ok).toBe(true);
+    for (const change of [
+      `stage_updated_at = '${PAST}'`,
+      `stage_updated_at = '${PAST}', updated_at = '${PAST}'`,
+      'student_active_at = now()',
+    ]) {
+      await pool.query(`UPDATE applications SET ${change} WHERE id = $1`, [id]);
+      const now = await row();
+      expect(now.same).toBe(false);
+      expect(now.age).toBeLessThan(60);
+    }
     expect((await row(other)).updated).toBe(untouched.updated);
-  });
-
-  it('cannot be set to another date in the same change', async () => {
-    await pool.query(`UPDATE applications SET stage_updated_at = $2, updated_at = now() WHERE id = $1`, [id, PAST]);
-    expect((await row()).same).toBe(true);
-  });
-
-  it('is now at any other change: another column, the same stage date again, or the stage date taken away', async () => {
-    await setStageDate(PAST);
-    const { stage } = await row();
-    await pool.query(`UPDATE applications SET student_active_at = now() WHERE id = $1`, [id]);
-    expect(await row()).toMatchObject({ same: false, stage });
-    expect((await row()).age).toBeLessThan(60);
-    await setStageDate('2026-12-02 10:00+05:30');
-    await setStageDate('2026-12-02 10:00+05:30');
-    expect((await row()).age).toBeLessThan(60);
-    await setStageDate(PAST);
-    await setStageDate(null);
-    expect((await row()).age).toBeLessThan(60);
   });
 
   it.each(['approve', 'reject'])('an officer’s %s now gives both the same time', async (action) => {
     await setStageDate(PAST);
-    const res = await post(`/manage/officer/applications/${id}/${action}`, officer.token, action === 'reject' ? { reason: 'The photo is not readable' } : {});
+    const res = await post(
+      `/manage/officer/applications/${id}/${action}`,
+      officer.token,
+      action === 'reject' ? { reason: 'The photo is not readable' } : {},
+    );
     expect(res.status).toBe(200);
     const after = await row();
     expect(after.same).toBe(true);
