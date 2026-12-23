@@ -18,7 +18,7 @@ For the chosen batch and level, with the new date and time the Super Admin picks
   level (one per student). All move to the one new instant.
 - **`applications.stage_updated_at`** — synced, but only for the students where that edited event is the student's latest
   transition (its `seq` is the highest). The row's `updated_at` becomes the same date and
-  time (the trigger of migration `0031`), so it does not show when the correction was made.
+  time, so it does not show when the correction was made.
 - **`audit_logs.created_at`** — the approve rows that recorded those approvals, shifted to the new time. A row is matched when
   its action is `officer.application.approve`, `officer.application.approve_many` or `officer.batch.approve`, it references the
   batch's applications (`resource_id` is an application id, or the batch id, or `details.applicationIds` overlaps the batch),
@@ -46,11 +46,29 @@ server's session time zone is never relied on. (India has no DST, so IST is a fi
 
 ## How the data may change (the triggers)
 
-`approval_events` and `audit_logs` are append-only. Migration `0030_approval_date_edit.sql` relaxes their triggers to allow one
-extra change: an `UPDATE` that changes **only** `created_at`, and only inside a transaction that sets the transaction-local flag
-`app.allow_created_at_edit = 'on'`. The service (`src/modules/officer/approval-dates.service.ts`) is the only caller that sets
-it, inside the apply transaction. Everything else stays append-only, and the other append-only tables (`application_edits`,
-`history_clears`, `batch_transfers`) are untouched.
+The database refuses these changes to everyone: `approval_events` and `audit_logs` are append-only, and a trigger sets
+`applications.updated_at` to the current time at every change. No migration relaxes that. The service
+(`withoutDateRules` in `src/modules/officer/approval-dates.service.ts`) does it in code, inside the apply transaction and only
+after every check has passed:
+
+1. it locks the three tables against other writers (reading goes on);
+2. it switches off the three triggers `applications_updated_at`, `approval_events_append_only` and `audit_logs_append_only`;
+3. it runs the three updates, and switches the triggers on again.
+
+What that means:
+
+- **An error or a crash leaves the triggers on**: switching them is part of the transaction, and no other session sees them off.
+- **Other users who save anything wait** for those few statements (every sign-in and save writes to `audit_logs`).
+- **The change never waits with its locks held**, so it cannot deadlock with an officer's decision: while someone else is saving
+  it lets everything go and tries again, for up to 5 seconds, then answers `409` and changes nothing. A long import, or a
+  vacuum of one of the tables, can cause that too.
+- **While the triggers are off the database checks nothing**: the code in `withoutDateRules` must stay those three updates.
+- **The database user of the API must own the three tables** (it does when it ran the migrations). Otherwise apply fails with a
+  server error and changes nothing; everything else works.
+
+Migrations `0030` and `0031` did this with rules in the database. They were removed, and `0032_approval_date_edit_in_code.sql`
+puts back the rules from before them. It runs on databases with and without those two, and changes no row. A database that ran
+them keeps their names in `schema_migrations`: leave those rows there.
 
 ## API (all Super Admin only; 404 while the switch is off)
 

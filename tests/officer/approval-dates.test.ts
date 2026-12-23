@@ -3,6 +3,7 @@ import { one, pool, rows, transaction } from '../../src/db/pool';
 import { env } from '../../src/config/env';
 import { closeDatabase, resetDatabase } from '../helpers/db';
 import { districtId, makeApplication, makeBatch, makeCentre, makePanelUser, type TestPanelUser } from '../helpers/factory';
+import { BUSY, withoutDateRules } from '../../src/modules/officer/approval-dates.service';
 import { get, post, put } from '../panel/helpers';
 
 /*
@@ -113,8 +114,12 @@ describe('access and the switch', () => {
     await fullBatch();
     setFlag(false);
     expect((await get(`${BASE}/levels`, admin.token)).status).toBe(404);
-    expect((await post(`${BASE}/preview`, admin.token, { batchId: batch, level: 'COEP', at: '2026-12-12T18:00' })).status).toBe(404);
-    expect((await post(`${BASE}/apply`, admin.token, { batchId: batch, level: 'COEP', at: '2026-12-12T18:00' })).status).toBe(404);
+    expect((await post(`${BASE}/preview`, admin.token, { batchId: batch, level: 'COEP', at: '2026-12-12T18:00' })).status).toBe(
+      404,
+    );
+    expect((await post(`${BASE}/apply`, admin.token, { batchId: batch, level: 'COEP', at: '2026-12-12T18:00' })).status).toBe(
+      404,
+    );
   });
 });
 
@@ -140,7 +145,9 @@ describe('preview', () => {
 
   it('gives a printable PDF of the preview', async () => {
     await fullBatch();
-    const res = await post(`${BASE}/preview.pdf`, admin.token, { batchId: batch, level: 'COEP', at: '2026-12-12T18:00' }).buffer(true);
+    const res = await post(`${BASE}/preview.pdf`, admin.token, { batchId: batch, level: 'COEP', at: '2026-12-12T18:00' }).buffer(
+      true,
+    );
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('application/pdf');
   });
@@ -172,7 +179,7 @@ describe('apply', () => {
     expect(ho.every((r) => ms(r.created_at) === want)).toBe(true);
     const ap = await rows<{ stage_updated_at: Date }>(`SELECT stage_updated_at FROM applications WHERE batch_id = $1`, [batch]);
     expect(ap.every((r) => ms(r.stage_updated_at) === want)).toBe(true);
-    /* updated_at is exactly the date of the stage (0031). */
+    /* updated_at is exactly the date of the stage. */
     const apart = await one<{ n: number }>(
       `SELECT count(*)::int AS n FROM applications WHERE batch_id = $1 AND updated_at IS DISTINCT FROM stage_updated_at`,
       [batch],
@@ -194,19 +201,119 @@ describe('apply', () => {
     await fullBatch();
     await expect(pool.query(`UPDATE approval_events SET reason = 'x' WHERE from_stage = 'COEP'`)).rejects.toThrow(/append-only/);
     await expect(pool.query(`DELETE FROM approval_events WHERE from_stage = 'COEP'`)).rejects.toThrow(/append-only/);
-    /* Even a created_at change is refused without the transaction-local flag. */
-    await expect(pool.query(`UPDATE approval_events SET created_at = now() WHERE from_stage = 'COEP'`)).rejects.toThrow(/append-only/);
-    await expect(pool.query(`UPDATE audit_logs SET action = 'x' WHERE action = 'officer.batch.approve'`)).rejects.toThrow(/append-only/);
+    /* Even a created_at change is refused, also with the flag of the removed migration 0030. */
+    await expect(pool.query(`UPDATE approval_events SET created_at = now() WHERE from_stage = 'COEP'`)).rejects.toThrow(
+      /append-only/,
+    );
+    for (const table of ['approval_events', 'audit_logs'])
+      await expect(
+        transaction(async (db) => {
+          await db.query(`SET LOCAL app.allow_created_at_edit = 'on'`);
+          await db.query(`UPDATE ${table} SET created_at = now()`);
+        }),
+      ).rejects.toThrow(/append-only/);
+    await expect(pool.query(`UPDATE audit_logs SET action = 'x' WHERE action = 'officer.batch.approve'`)).rejects.toThrow(
+      /append-only/,
+    );
     await expect(pool.query(`DELETE FROM audit_logs WHERE action = 'officer.batch.approve'`)).rejects.toThrow(/append-only/);
   });
 
   it('undo (old and new swapped) restores the originals exactly', async () => {
     await fullBatch();
     const before = await snapshot();
-    expect((await post(`${BASE}/apply`, admin.token, { batchId: batch, level: 'COEP', at: '2026-12-12T18:00' })).status).toBe(200);
+    expect((await post(`${BASE}/apply`, admin.token, { batchId: batch, level: 'COEP', at: '2026-12-12T18:00' })).status).toBe(
+      200,
+    );
     expect(await snapshot()).not.toBe(before);
-    expect((await post(`${BASE}/apply`, admin.token, { batchId: batch, level: 'COEP', at: '2026-12-12T12:00' })).status).toBe(200);
+    expect((await post(`${BASE}/apply`, admin.token, { batchId: batch, level: 'COEP', at: '2026-12-12T12:00' })).status).toBe(
+      200,
+    );
     expect(await snapshot()).toBe(before);
+  });
+});
+
+/* The code switches three triggers off for the change (docs/APPROVAL_DATE_EDIT.md): they must be on again whatever happens. */
+describe('the rules of the database', () => {
+  const body = { level: 'HEAD_OFFICE', at: '2026-12-14T10:00' };
+  const rulesAreOn = async () => {
+    const found = await rows<{ rule: string }>(
+      `SELECT tgrelid::regclass || ' ' || tgfoid::regproc || ' ' || tgenabled::text AS rule FROM pg_trigger
+        WHERE tgname IN ('applications_updated_at', 'approval_events_append_only', 'audit_logs_append_only') ORDER BY 1`,
+    );
+    expect(found.map((r) => r.rule)).toEqual([
+      'applications set_updated_at O',
+      'approval_events refuse_change_but_clear O',
+      'audit_logs refuse_change O',
+    ]);
+    await expect(pool.query(`UPDATE audit_logs SET created_at = now()`)).rejects.toThrow(/append-only/);
+    await expect(pool.query(`DELETE FROM approval_events`)).rejects.toThrow(/append-only/);
+  };
+
+  it('are on again after a change, after a refusal and after an error half-way', async () => {
+    await fullBatch();
+    await rulesAreOn();
+    expect((await post(`${BASE}/apply`, admin.token, { batchId: batch, ...body })).status).toBe(200);
+    await rulesAreOn();
+    expect((await post(`${BASE}/apply`, admin.token, { batchId: batch, ...body, at: '2027-06-01T10:00' })).status).toBe(409);
+    await rulesAreOn();
+    const before = await snapshot();
+    const broken = transaction((db) =>
+      withoutDateRules(db, async () => {
+        await db.query(`UPDATE audit_logs SET created_at = now()`);
+        throw new Error('half-way');
+      }),
+    );
+    await expect(broken).rejects.toThrow('half-way');
+    expect(await snapshot()).toBe(before);
+    await rulesAreOn();
+  });
+
+  /* Someone else's change of another batch's form, not finished yet. */
+  const otherSaving = async () => {
+    const [mine] = await fullBatch();
+    const theirs = await approvedApp(await makeBatch({ centre, by: admin, size: 10 }));
+    const db = await pool.connect();
+    await db.query('BEGIN');
+    await db.query(`UPDATE applications SET student_active_at = now() WHERE id = $1`, [theirs]);
+    return { db, mine: mine! };
+  };
+
+  it('a change waits for others who are saving, and never makes them fail', async () => {
+    const { db, mine } = await otherSaving();
+    try {
+      const applying = post(`${BASE}/apply`, admin.token, { batchId: batch, ...body }).then((r) => r);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      /* They go on to a form of this batch, then to the other two tables: a deadlock if the change waited with its locks held. */
+      await db.query(`UPDATE applications SET student_active_at = now() WHERE id = $1`, [mine]);
+      await db.query(
+        `INSERT INTO approval_events (application_id, action, from_stage, to_stage, actor_kind, panel_user_id, actor_name, created_at)
+                      SELECT $1, 'APPROVE', 'AUDITOR', 'BATCH', 'PANEL', $2, 'X', now() WHERE false`,
+        [mine, admin.id],
+      );
+      await db.query(`INSERT INTO audit_logs (action, resource, actor_kind) VALUES ('test.other', 'test', 'PANEL')`);
+      await db.query('COMMIT');
+      expect((await applying).body.data).toMatchObject({ approvalEvents: 2, stageUpdated: 2, auditLogs: 1 });
+    } finally {
+      /* Nothing to undo unless a step failed. */
+      await db.query('ROLLBACK');
+      db.release();
+    }
+    await rulesAreOn();
+  });
+
+  it('gives up with a message, and changes nothing, when they do not finish', async () => {
+    const { db } = await otherSaving();
+    try {
+      const before = await snapshot();
+      const res = await post(`${BASE}/apply`, admin.token, { batchId: batch, ...body });
+      expect(res.status).toBe(409);
+      expect(res.body.message).toBe(BUSY);
+      expect(await snapshot()).toBe(before);
+    } finally {
+      await db.query('ROLLBACK');
+      db.release();
+    }
+    await rulesAreOn();
   });
 });
 
@@ -282,7 +389,9 @@ describe('a shared approve_many row', () => {
     const res = await post(`${BASE}/apply`, admin.token, body);
     expect(res.body.data).toMatchObject({ auditLogs: 1, auditLogsLeft: 1 });
     /* The shared row still sits at the old COEP time. */
-    const shared = await one<{ created_at: Date }>(`SELECT created_at FROM audit_logs WHERE action = 'officer.application.approve_many'`);
+    const shared = await one<{ created_at: Date }>(
+      `SELECT created_at FROM audit_logs WHERE action = 'officer.application.approve_many'`,
+    );
     expect(ms(shared!.created_at)).toBe(ms(inst(T.coep)));
   });
 });
@@ -294,7 +403,8 @@ describe('a shared approve_many row', () => {
 describe('real approvals', () => {
   const DAY = 86_400_000;
   /* A whole minute in IST, some days ago. */
-  const ago = (days: number, hm = '10:00') => new Date(Date.now() - days * DAY + 330 * 60_000).toISOString().slice(0, 10) + `T${hm}`;
+  const ago = (days: number, hm = '10:00') =>
+    new Date(Date.now() - days * DAY + 330 * 60_000).toISOString().slice(0, 10) + `T${hm}`;
   const LEVELS = ['DIVISION', 'COEP', 'HEAD_OFFICE'] as const;
   let officers: Record<(typeof LEVELS)[number], TestPanelUser>;
 
@@ -304,16 +414,22 @@ describe('real approvals', () => {
       COEP: await makePanelUser({ permissions: ['officer.view', 'officer.coep'] }),
       HEAD_OFFICE: await makePanelUser({ permissions: ['officer.view', 'officer.head_office'] }),
     };
-    await pool.query(`INSERT INTO panel_user_districts (user_id, district_id) VALUES ($1, $2)`, [officers.DIVISION.id, await districtId()]);
+    await pool.query(`INSERT INTO panel_user_districts (user_id, district_id) VALUES ($1, $2)`, [
+      officers.DIVISION.id,
+      await districtId(),
+    ]);
   });
 
   const back = (days: number) =>
-    transaction(async (db) => {
-      await db.query(`SET LOCAL app.allow_created_at_edit = 'on'`);
-      await db.query(`UPDATE approval_events SET created_at = created_at - $1 * interval '1 day'`, [days]);
-      await db.query(`UPDATE applications SET stage_updated_at = stage_updated_at - $1 * interval '1 day'`, [days]);
-      await db.query(`UPDATE audit_logs SET created_at = created_at - $1 * interval '1 day' WHERE action LIKE 'officer.%'`, [days]);
-    });
+    transaction((db) =>
+      withoutDateRules(db, async () => {
+        await db.query(`UPDATE approval_events SET created_at = created_at - $1 * interval '1 day'`, [days]);
+        await db.query(`UPDATE applications SET stage_updated_at = stage_updated_at - $1 * interval '1 day'`, [days]);
+        await db.query(`UPDATE audit_logs SET created_at = created_at - $1 * interval '1 day' WHERE action LIKE 'officer.%'`, [
+          days,
+        ]);
+      }),
+    );
   const students = async (into: string, n: number) => {
     const ids: string[] = [];
     for (let i = 0; i < n; i++) ids.push((await makeApplication('DIVISION', { centre, by: admin, batch: into })).applicationId);
@@ -344,7 +460,13 @@ describe('real approvals', () => {
     expect(p.auditLogsMissing).toEqual([]);
 
     const res = await post(`${BASE}/apply`, admin.token, { batchId: batch, level: 'HEAD_OFFICE', at });
-    expect(res.body.data).toMatchObject({ approvalEvents: 2, stageUpdated: 2, auditLogs: 1, auditLogsLeft: 0, auditLogsMissing: 0 });
+    expect(res.body.data).toMatchObject({
+      approvalEvents: 2,
+      stageUpdated: 2,
+      auditLogs: 1,
+      auditLogsLeft: 0,
+      auditLogsMissing: 0,
+    });
     const after = await auditRows();
     expect(ms(after[2]!.created_at)).toBe(ms(inst(at)));
     expect(after.slice(0, 2)).toEqual([division, coep]);
@@ -419,7 +541,11 @@ describe('real approvals', () => {
       await officer.query(`SELECT 1 FROM applications WHERE id = $1 FOR UPDATE`, [id]);
       const applying = post(`${BASE}/apply`, admin.token, { batchId: batch, level: 'COEP', at: ago(1) }).then((r) => r);
       /* The change waits for the officer's lock. */
-      await vi.waitFor(async () => expect((await one<{ n: number }>(`SELECT count(*)::int AS n FROM pg_locks WHERE NOT granted`))!.n).toBeGreaterThan(0), 10_000);
+      await vi.waitFor(
+        async () =>
+          expect((await one<{ n: number }>(`SELECT count(*)::int AS n FROM pg_locks WHERE NOT granted`))!.n).toBeGreaterThan(0),
+        10_000,
+      );
       await officer.query(
         `INSERT INTO approval_events (application_id, action, from_stage, to_stage, actor_kind, panel_user_id, actor_name)
          VALUES ($1, 'APPROVE', 'HEAD_OFFICE', 'APPROVED', 'PANEL', $2, 'HO')`,
@@ -443,10 +569,11 @@ describe('real approvals', () => {
   it('names the students whose approval has no audit row at its time', async () => {
     await approvedByAll();
     /* The audit log left behind, as the first version of this tool did. */
-    await transaction(async (db) => {
-      await db.query(`SET LOCAL app.allow_created_at_edit = 'on'`);
-      await db.query(`UPDATE approval_events SET created_at = $1 WHERE from_stage = 'HEAD_OFFICE'`, [inst(ago(2))]);
-    });
+    await transaction((db) =>
+      withoutDateRules(db, () =>
+        db.query(`UPDATE approval_events SET created_at = $1 WHERE from_stage = 'HEAD_OFFICE'`, [inst(ago(2))]),
+      ),
+    );
     const p = (await post(`${BASE}/preview`, admin.token, { batchId: batch, level: 'HEAD_OFFICE', at: ago(1) })).body.data;
     expect(p.canApply).toBe(true);
     expect(p.auditLogs).toEqual([]);
@@ -455,13 +582,19 @@ describe('real approvals', () => {
 });
 
 describe('the date and time', () => {
-  it.each(['2026-02-31T10:00', '2026-04-31T10:00', '2025-02-29T10:00', '0000-01-01T10:00', '2026-12-12T24:00', '2026-12-12T10:00:75', 'yesterday', ''])(
-    'refuses "%s" with a message, not a server error',
-    async (at) => {
-      for (const what of ['preview', 'apply', 'preview.pdf']) {
-        const res = await post(`${BASE}/${what}`, admin.token, { batchId: batch, level: 'COEP', at });
-        expect(res.status).toBe(422);
-      }
-    },
-  );
+  it.each([
+    '2026-02-31T10:00',
+    '2026-04-31T10:00',
+    '2025-02-29T10:00',
+    '0000-01-01T10:00',
+    '2026-12-12T24:00',
+    '2026-12-12T10:00:75',
+    'yesterday',
+    '',
+  ])('refuses "%s" with a message, not a server error', async (at) => {
+    for (const what of ['preview', 'apply', 'preview.pdf']) {
+      const res = await post(`${BASE}/${what}`, admin.token, { batchId: batch, level: 'COEP', at });
+      expect(res.status).toBe(422);
+    }
+  });
 });
