@@ -133,7 +133,7 @@ To replace it, change the line, restart, and enter the new key in the invoicing 
 ## Dissolve approved batch: on or off
 
 `DISSOLVE_APPROVED_BATCH=true` lets the Centre Auditor permanently delete a batch that is final approved and has not
-started. It cannot be undone. Only `true` or `1` switches it on; without the line, or with any other value, it is off.
+started, with every earlier officer approval, rejection and reason of its students. It cannot be undone. Only `true` or `1` switches it on; without the line, or with any other value, it is off.
 
 1. Take a database backup first (guide 07).
 2. API: add or change `DISSOLVE_APPROVED_BATCH=true` with steps 1–5 above (they restart the API).

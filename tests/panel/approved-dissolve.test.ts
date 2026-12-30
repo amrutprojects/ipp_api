@@ -157,6 +157,9 @@ function expectOnlyFreed(d: { gone: Rows; made: Rows }, ids: string[]) {
     expect(after.stage_updated_at).not.toBe(before.stage_updated_at);
   }
 }
+/* The whole event rows of a student, the oldest first. */
+const history = (s: TestApplication) =>
+  rows<Record<string, unknown>>(`SELECT * FROM approval_events WHERE application_id = $1 ORDER BY seq`, [s.applicationId]);
 const steps = async (s: TestApplication) => (await eventsOf(s.student.id)).map((e) => `${e.action} ${e.from_stage}>${e.to_stage}`);
 const actionsOf = (list: Rows) => list.map((r) => r.action).sort();
 const TRIGGERS = [
@@ -320,7 +323,7 @@ describe('Dissolve approved batch', () => {
 /* ------------------------------------------------------------------------------------------------ students of other batches */
 
 describe('students who came from or went to another batch', () => {
-  it('one moved in keeps the history of the batch before; one moved out keeps everything', async () => {
+  it('one moved in loses the history of the batch before too; one moved out keeps everything', async () => {
     const [mover, stays] = await waiting(2);
     const first = await create('First', [mover, stays]);
     const [n1, n2] = await waiting(2);
@@ -334,7 +337,6 @@ describe('students who came from or went to another batch', () => {
     await move(mover, third);
     await move(n1, first);
     await move(mover, second);
-    const historyBefore = await steps(mover);
     await sendOn(mover);
     await approveBatch(second, 'DIVISION', { reason: 'Clear now' });
     await approveBatch(second, 'COEP', { reason: 'Clear now' });
@@ -344,15 +346,8 @@ describe('students who came from or went to another batch', () => {
     await ok(dissolve(second));
     const d = difference(before, await everything());
     expectOnlyFreed(d.applications, apps([mover, n2]));
-    /* The mover's history is as it was when they came. */
-    expect(await steps(mover)).toEqual(historyBefore);
-    expect(historyBefore).toEqual([
-      'APPROVE AUDITOR>BATCH',
-      'APPROVE BATCH>DIVISION',
-      'APPROVE DIVISION>COEP',
-      'REJECT COEP>DIVISION',
-      'REJECT DIVISION>AUDITOR',
-    ]);
+    /* What was decided on the mover in First goes as well. */
+    expect(await steps(mover)).toEqual(['APPROVE AUDITOR>BATCH']);
     expect(await steps(n2)).toEqual(['APPROVE AUDITOR>BATCH']);
     /* n1 left Second: form, stage, batch and events untouched, their rejection there too. */
     expect(await steps(n1)).toEqual(['APPROVE AUDITOR>BATCH', 'APPROVE BATCH>DIVISION', 'REJECT DIVISION>AUDITOR']);
@@ -365,11 +360,15 @@ describe('students who came from or went to another batch', () => {
       'edp.application.batch_transfer',
       'edp.application.batch_transfer',
       'edp.batch.create',
+      'officer.application.approve',
+      'officer.application.reject',
+      'officer.application.reject',
       'officer.batch.approve',
       'officer.batch.approve',
       'officer.batch.approve',
     ]);
     expect(d.audit_logs.made).toEqual([]);
+    expect(d.audit_logs.gone.some((r) => r.resource_id === n1.applicationId)).toBe(false);
     await expectNoTrace(second);
     /* Both can be put in a batch again. */
     await create('Again', [mover, n2]);
@@ -408,7 +407,7 @@ describe('students who came from or went to another batch', () => {
     await expectRulesOn();
   });
 
-  it('one who was in a batch before, was removed and put in this one keeps what happened there', async () => {
+  it('one who was in a batch before, was removed and put in this one: what the officers decided there goes, its removal record stays', async () => {
     const [s] = await waiting(1);
     const first = await create('Before', [s]);
     await approveMany([s.applicationId], 'DIVISION');
@@ -416,24 +415,33 @@ describe('students who came from or went to another batch', () => {
     await reject(s.applicationId, 'DIVISION');
     await ok(post(`/manage/batches/${first}/remove`, auditor.token, { ids: [s.student.id], reason: 'To another batch' }));
     await sendOn(s);
-    const kept = await steps(s);
+    const kept = (await history(s)).at(-1);
+    expect(kept).toMatchObject({ from_stage: 'AUDITOR', to_stage: 'BATCH', reason: 'Corrected' });
     const batch = await create('Now', [s]);
     await approveAll(batch, { reason: 'Clear now' });
     const before = await everything();
     await ok(dissolve(batch));
-    expect(await steps(s)).toEqual(kept);
+    /* The Auditor's latest approval alone, with its reason. */
+    expect(await history(s)).toEqual([kept]);
     const d = difference(before, await everything());
-    /* The audit rows of the decisions in the first batch stay as well. */
-    expect(actionsOf(d.audit_logs.gone)).toEqual(['edp.batch.create', ...Array(3).fill('officer.batch.approve')]);
+    expect(actionsOf(d.audit_logs.gone)).toEqual([
+      'edp.batch.create',
+      'officer.application.approve_many',
+      'officer.application.reject',
+      'officer.application.reject',
+      ...Array(3).fill('officer.batch.approve'),
+    ]);
     expect(d.audit_logs.made).toEqual([]);
+    expect(d.batch_removals).toBeUndefined();
+    expect(await rows(`SELECT batch_id FROM batch_removals`)).toEqual([{ batch_id: first }]);
   });
 
-  it('a cleared history goes only when it was of this batch alone', async () => {
+  it('a cleared history goes, and its record too unless the approval that stays is in it', async () => {
     const [mover, a] = await waiting(2);
     const first = await create('First', [mover, a]);
     await reject(mover.applicationId, 'DIVISION');
     const clear = (s: TestApplication) => ok(post(`/manage/applicants/${s.student.id}/history/clear`, auditor.token, {}));
-    /* Of the first batch: stays. */
+    /* Of the first batch, with the mover's only approval to wait for a batch: stays with it. */
     await clear(mover);
     const [b, c] = await waiting(2);
     const second = await create('Second', [b, c]);
@@ -448,7 +456,7 @@ describe('students who came from or went to another batch', () => {
     await move(mover, second);
     await sendOn(mover);
     await reject(mover.applicationId, 'DIVISION');
-    /* Of this batch alone: goes. */
+    /* Nothing of it stays: goes. */
     await clear(mover);
     await sendOn(mover);
     await approveAll(second, { reason: 'Clear now' });
@@ -459,9 +467,180 @@ describe('students who came from or went to another batch', () => {
     await ok(dissolve(second));
     const d = difference(before, await everything());
     expect(d.history_clears.gone.map((x) => x.id)).toEqual([clears[2].id]);
-    expect(await steps(mover)).toEqual(['APPROVE AUDITOR>BATCH', 'APPROVE BATCH>DIVISION', 'REJECT DIVISION>AUDITOR']);
+    expect(await steps(mover)).toEqual(['APPROVE AUDITOR>BATCH']);
     expect(await steps(b)).toEqual(['APPROVE AUDITOR>BATCH']);
     await expectRulesOn();
+  });
+});
+
+/* --------------------------------------------------------------------------------------- what was decided in earlier batches */
+
+describe('the officers’ earlier decisions on its students', () => {
+  const takeOut = (batch: string, s: TestApplication) =>
+    ok(post(`/manage/batches/${batch}/remove`, auditor.token, { ids: [s.student.id], reason: 'To another batch' }));
+  const why = { reason: 'Clear now' };
+  /* Every row about these students: a row of any table that names their form or account. */
+  const about = (all: Picture, list: TestApplication[]) =>
+    [...all].flatMap(([t, l]) => l.filter((r) => list.some((s) => r.includes(s.applicationId) || r.includes(s.student.id))).map((r) => `${t} ${r}`));
+
+  it('three earlier batches, rejected in each: all of it goes, and no level asks for a reason in the next batch', async () => {
+    const [s, m1, m2, m3, m4] = await waiting(5);
+    /* COEP rejects; COEP rejects; COEP approves, Head Office and COEP reject. */
+    const b1 = await create('Round 1', [s, m1]);
+    await approveBatch(b1, 'DIVISION');
+    for (const level of ['COEP', 'DIVISION'] as const) await reject(s.applicationId, level);
+    await takeOut(b1, s);
+    await sendOn(s);
+    const b2 = await create('Round 2', [s, m2]);
+    await approveMany([m2.applicationId], 'DIVISION');
+    await approveOne(s.applicationId, 'DIVISION', why);
+    for (const level of ['COEP', 'DIVISION'] as const) await reject(s.applicationId, level);
+    await takeOut(b2, s);
+    await sendOn(s);
+    const b3 = await create('Round 3', [s, m3]);
+    await approveBatch(b3, 'DIVISION', why);
+    await ok(post('/manage/officer/approve', officers.COEP.token, { ids: apps([s, m1, m2]), ...why }));
+    for (const level of ['HEAD_OFFICE', 'COEP', 'DIVISION'] as const) await reject(s.applicationId, level);
+    await takeOut(b3, s);
+    await sendOn(s);
+    const b4 = await create('Round 4', [s, m4]);
+    /* Asked for a reason, because of those rounds. */
+    expect((await post(`/manage/officer/batches/${b4}/approve`, officers.DIVISION.token, {})).status).toBe(422);
+    await approveAll(b4, why);
+
+    const last = (await history(s)).filter((e) => e.from_stage === 'AUDITOR').at(-1);
+    const before = await everything();
+    await ok(dissolve(b4));
+    const after = await everything();
+    const d = difference(before, after);
+
+    /* One event left: the Auditor's last approval, the very row. */
+    expect(await history(s)).toEqual([last]);
+    expect(last).toMatchObject({ action: 'APPROVE', to_stage: 'BATCH', reason: 'Corrected' });
+    expectOnlyFreed(d.applications, apps([s, m4]));
+    expect(Object.keys(d).sort()).toEqual(['applications', 'approval_events', 'audit_logs', 'batches', 'panel_notifications']);
+    expect(d.approval_events.made).toEqual([]);
+    expect(d.approval_events.gone.every((e) => apps([s, m4]).includes(e.application_id))).toBe(true);
+    /* The earlier batches keep their rows: themselves, their notifications and their removal records. */
+    expect(d.batches.gone.map((b) => b.id)).toEqual([b4]);
+    expect(d.panel_notifications.gone.every((n) => n.batch_id === b4)).toBe(true);
+    expect((await rows<{ batch_id: string }>(`SELECT batch_id FROM batch_removals ORDER BY seq`)).map((r) => r.batch_id)).toEqual([b1, b2, b3]);
+
+    /* The shared audit rows: Rounds 1 and 3 approved as a whole, and COEP's selection, without the student and counted again. */
+    const shared = d.audit_logs.made.map((r) => [r.action, r.resource_id, r.details]).sort((x, y) => String(x).localeCompare(String(y)));
+    expect(shared).toEqual([
+      ['officer.application.approve_many', null, { approved: 2, skipped: 0, applicationIds: expect.arrayContaining(apps([m1, m2])) }],
+      ...[[b1, m1] as const, [b3, m3] as const]
+        .map(([b, m]) => ['officer.batch.approve', b, { approved: 1, applicationIds: [m.applicationId] }])
+        .sort((x, y) => String(x).localeCompare(String(y))),
+    ]);
+    for (const now of d.audit_logs.made) {
+      const was = d.audit_logs.gone.find((r) => r.id === now.id);
+      expect({ ...now, details: null }).toEqual({ ...was, details: null });
+      expect(was.details.applicationIds).toContain(s.applicationId);
+    }
+    /* No officer's audit row names the student any more. */
+    expect(await rows(`SELECT 1 FROM audit_logs WHERE action LIKE 'officer.%' AND (resource_id = $1 OR details::text LIKE '%' || $1 || '%')`, [s.applicationId])).toEqual([]);
+
+    /* The others of those batches: byte for byte as they were, but for the shared audit rows checked above. */
+    const others = (all: Picture) => about(all, [m1, m2, m3]).filter((r) => !/"action": "officer\.(batch\.approve|application\.approve_many)"/.test(r));
+    expect(others(after)).toEqual(others(before));
+    expect(others(before).length).toBeGreaterThan(10);
+
+    /* The next batch: a first approval at every level, and the pages of the centre and the officers show no old decision. */
+    const page = await ok(get(`/manage/applicants/${s.student.id}`, auditor.token));
+    expect(page.history).toHaveLength(1);
+    const again = await create('Round 5', [s, m4]);
+    for (const level of LEVELS) {
+      expect(JSON.stringify(await ok(get(`/manage/officer/applications/${s.applicationId}`, officers[level].token)))).not.toContain('Photo is not clear');
+      await approveBatch(again, level);
+    }
+    await expectRulesOn();
+  });
+
+  it('a new rejection in the next batch asks for a reason again', async () => {
+    const [s] = await waiting(1);
+    const first = await create('First', [s]);
+    await approveAll(first);
+    await ok(dissolve(first));
+    const next = await create('Next', [s]);
+    await approveBatch(next, 'DIVISION');
+    await reject(s.applicationId, 'COEP');
+    expect((await post(`/manage/officer/batches/${next}/approve`, officers.DIVISION.token, {})).status).toBe(422);
+    await approveBatch(next, 'DIVISION', why);
+  });
+
+  it('removed and added again to the same batch: the first stay goes too', async () => {
+    const [s, m] = await waiting(2);
+    const batch = await create('Twice', [s, m]);
+    await approveBatch(batch, 'DIVISION');
+    for (const level of ['COEP', 'DIVISION'] as const) await reject(s.applicationId, level);
+    await takeOut(batch, s);
+    await sendOn(s);
+    await ok(post(`/manage/batches/${batch}/members`, auditor.token, { ids: [s.student.id] }));
+    await approveOne(s.applicationId, 'DIVISION', why);
+    await approveBatch(batch, 'COEP', why);
+    await approveBatch(batch, 'HEAD_OFFICE');
+    await ok(dissolve(batch));
+    const left = await history(s);
+    expect(left.map((e) => [e.from_stage, e.to_stage, e.reason])).toEqual([['AUDITOR', 'BATCH', 'Corrected']]);
+    expect(await rows(`SELECT 1 FROM audit_logs WHERE action LIKE 'officer.%'`)).toEqual([]);
+    await expectNoTrace(batch);
+    await approveAll(await create('Twice', [s, m]));
+  });
+
+  it('history cleared in an earlier batch goes with its record; a record that also cleared a return stays', async () => {
+    const [s, r] = await waiting(2);
+    const first = await create('First', [s, r]);
+    for (const x of [s, r]) {
+      await reject(x.applicationId, 'DIVISION');
+      await takeOut(first, x);
+      await ok(post(`/manage/applicants/${x.student.id}/history/clear`, auditor.token, {}));
+      await ok(post(`/manage/applicants/${x.student.id}/approve`, auditor.token, { reason: 'Corrected' }));
+    }
+    const clears = await rows<{ id: string; application_id: string }>(`SELECT id, application_id FROM history_clears ORDER BY seq`);
+    expect(clears.map((c) => c.application_id)).toEqual(apps([s, r]));
+    await pool.query(
+      `INSERT INTO application_returns (application_id, reason, panel_user_id, actor_name, resubmitted_at, cleared_at, history_clear_id)
+       VALUES ($1, 'Old return', $2, 'A', now(), now(), $3)`,
+      [r.applicationId, auditor.id, clears[1].id],
+    );
+    const second = await create('Second', [s, r]);
+    await approveAll(second, why);
+    const before = await everything();
+    await ok(dissolve(second));
+    const d = difference(before, await everything());
+    expect(d.history_clears.gone.map((c) => c.id)).toEqual([clears[0].id]);
+    expect(d.application_returns).toBeUndefined();
+    for (const x of [s, r])
+      expect(await rows(`SELECT from_stage, to_stage, cleared_at FROM approval_events WHERE application_id = $1`, [x.applicationId])).toEqual([
+        { from_stage: 'AUDITOR', to_stage: 'BATCH', cleared_at: null },
+      ]);
+    await expectRulesOn();
+  });
+
+  it('when the shared rows cannot be changed, all is undone', async () => {
+    const [s, m] = await waiting(2);
+    const first = await create('First', [s, m]);
+    await approveBatch(first, 'DIVISION');
+    for (const level of ['COEP', 'DIVISION'] as const) await reject(s.applicationId, level);
+    await takeOut(first, s);
+    await sendOn(s);
+    const second = await create('Second', [s]);
+    await approveAll(second, why);
+    await pool.query(
+      `CREATE FUNCTION test_skip() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$;
+       CREATE TRIGGER test_skip BEFORE UPDATE ON audit_logs FOR EACH ROW EXECUTE FUNCTION test_skip()`,
+    );
+    const before = await everything();
+    try {
+      expect((await dissolve(second)).status).toBe(409);
+    } finally {
+      await pool.query(`DROP TRIGGER test_skip ON audit_logs; DROP FUNCTION test_skip()`);
+    }
+    expect(difference(before, await everything())).toEqual({});
+    await expectRulesOn();
+    await ok(dissolve(second));
   });
 });
 
@@ -494,16 +673,19 @@ describe('older data', () => {
     expect(await applicationRow(s.student.id)).toMatchObject({ batch_id: null, approval_stage: 'BATCH' });
   });
 
-  it('the same, but known in another batch before: which events are whose cannot be told, so all are kept', async () => {
+  it('the same, and known in another batch before: the officers’ events go too, the record of that batch stays', async () => {
     const [batch, other] = [await makeBatch({ centre, by: auditor, size: 3 }), await makeBatch({ centre, by: auditor, size: 3 })];
     const s = await imported(batch);
+    await event(s.applicationId, 'APPROVE', 'AUDITOR', 'DIVISION');
+    await event(s.applicationId, 'REJECT', 'DIVISION', 'AUDITOR');
+    await event(s.applicationId, 'APPROVE', 'AUDITOR', 'DIVISION');
     await event(s.applicationId, 'APPROVE', 'DIVISION', 'COEP');
     await pool.query(
       `INSERT INTO batch_removals (batch_id, application_id, action, reason, panel_user_id, actor_name) VALUES ($1, $2, 'REMOVE', 'Old one', $3, 'A')`,
       [other, s.applicationId, auditor.id],
     );
     await ok(dissolve(batch));
-    expect(await steps(s)).toEqual(['APPROVE DIVISION>COEP']);
+    expect(await steps(s)).toEqual(['APPROVE AUDITOR>DIVISION', 'APPROVE AUDITOR>DIVISION']);
     expect(await rows(`SELECT batch_id FROM batch_removals`)).toEqual([{ batch_id: other }]);
   });
 

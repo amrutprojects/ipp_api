@@ -23,7 +23,7 @@ approvedDissolveApi.post(
     auth: 'panel', can: 'batches.remove', scope: { batch: 'id' },
     limited: true,
     summary:
-      'Dissolve approved batch: permanently deletes a batch whose every student is final approved and that has not started, with its approval history and audit log entries; its students wait for a batch again (409 otherwise). It cannot be undone and is recorded nowhere. The e-mail and password of the signed-in user confirm it (422 when wrong). Never the Super Admin (403). 404 while DISSOLVE_APPROVED_BATCH is off',
+      'Dissolve approved batch: permanently deletes a batch whose every student is final approved and that has not started, with its audit log entries and the whole officer history of its students (every approval, rejection and reason, from earlier batches too); its students wait for a batch again (409 otherwise). It cannot be undone and is recorded nowhere. The e-mail and password of the signed-in user confirm it (422 when wrong). Never the Super Admin (403). 404 while DISSOLVE_APPROVED_BATCH is off',
     returns: '{ id, code, name, students }',
     params: batchParams,
     notFound: 'Batch not found',

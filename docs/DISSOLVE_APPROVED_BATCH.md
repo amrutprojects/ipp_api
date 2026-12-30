@@ -1,7 +1,8 @@
 # Dissolve approved batch
 
 The Centre Auditor dissolves a batch the officers have final approved, before it starts. The batch and everything recorded
-about it are **permanently deleted**, and its students wait for a batch again.
+about it are **permanently deleted**, and its students wait for a batch again. **The whole officer history of those students
+goes too, from every batch they were ever in**: each approval, rejection and reason.
 
 This is not **Dissolve batch** (`POST /manage/batches/:id/dissolve`, `batch-removals.service.ts`). That one is for a batch
 whose students were all sent back to the Auditor, asks a reason and keeps its records. The two share no code, text or record.
@@ -16,7 +17,8 @@ whose students were all sent back to the Auditor, asks a reason and keeps its re
 | Permission | `batches.remove` ("Remove students and dissolve"), at the user's own centres only; never the Super Admin (403) |
 
 **It cannot be undone, and no record of it is kept** (who, when, why): the user was told both and decided so. After it, only a
-database backup shows that the batch existed.
+database backup shows that the batch existed, or what the officers decided on its students before. The user was told that these
+earlier rejections and reasons are lost for good, was offered hiding them instead, and chose deletion (December 2026).
 
 ## Switching it on and off
 
@@ -50,47 +52,50 @@ Otherwise nothing changes: 409 with the reason, 422 at the password field, 404 f
 
 `batch_id` becomes empty and `approval_stage` becomes `BATCH` ("Approved: waiting for a batch"), with a new
 `stage_updated_at`. The form, registration ID, documents, document checks, edits, follow-ups and the Auditor's approval
-(`approved_at`, `approved_by`, its event and audit row) stay. In a new batch they go through DO, COEP and HO again, as first
-approvals: no second-approval reason is asked, unless a level had acted on them in an earlier batch, whose history is kept.
+(`approved_at`, `approved_by`, its latest event and its audit rows) stay. In a new batch they go through DO, COEP and HO again,
+as first approvals: **no level asks a second-approval reason**, whatever was decided in earlier batches. A new rejection there
+asks for one again, as always.
 
 ## What is deleted
 
-Only rows of this batch, chosen first and then deleted by their keys. If the number deleted differs, all is undone.
+The rows of this batch, and the officer history of the students in it at that moment. They are chosen first and then deleted by
+their keys. If the number deleted differs, all is undone.
 
 | Table | Rows |
 | --- | --- |
 | `batches` | the batch |
-| `approval_events` | its students' events during their stay in it (below) |
-| `history_clears` | a Clear History that cleared nothing but those events, and that no return refers to |
+| `approval_events` | **all** events of its students, from every batch, cleared ones too, except one (below) |
+| `history_clears` | a Clear History of these students that cleared nothing but deleted events, and that no return refers to |
 | `batch_transfers` | moves from, to or originally of this batch |
 | `batch_removals` | its records of removed students |
 | `panel_notifications` | its notifications; `panel_notification_reads` go with them |
-| `link_outbox`, `link_inbound` | what the old link with Sarthi sent about it and received for its students during their stay |
-| `audit_logs` | the batch made, changed, approved as a whole, students added and removed; moves from or to it; the officers' decisions on its students during their stay |
+| `link_outbox`, `link_inbound` | what the old link with Sarthi sent about it and received for its students while they were in it |
+| `audit_logs` | the batch made, changed, approved as a whole, students added and removed; moves from or to it; the officers' decisions on its students **in every batch** |
 
-One `officer.application.approve_many` audit row can cover several batches. It is deleted only when all its students are of
-this batch; otherwise this batch's students are taken out of `applicationIds` and `approved` is set to the number left.
+One audit row can cover several students: `officer.application.approve_many`, and `officer.batch.approve` of an earlier batch. It
+is deleted only when all its students are of this batch; otherwise this batch's students are taken out of `applicationIds` and
+`approved` is set to the number left.
 
-Students who left the batch earlier keep their form, stage, present batch and events; only the transfer and removal rows that
-name this batch go.
+### The one event that stays
 
-### Which events belong to the batch
+Each student keeps their latest `AUDITOR → BATCH` approval ("Approved: waiting for a batch"), unchanged, with its reason if it
+has one. A student without one (imported, or older data) keeps the Auditor's approvals there are; the officers' events and the
+sending to them go.
 
-`approval_events` and the officers' audit rows name no batch, so each student's present stay is worked out (`staysOf`), from
-the latest of:
+### Not touched: other batches and other students
 
-1. their last `AUDITOR → BATCH` approval, which is kept: what came after it goes, from their being put in the batch;
-2. their last move **into** this batch (Change Batch): from the Auditor's next sending on. What the batch before had stays.
-
-With neither recorded (a form imported from the old system): if no transfer or removal shows the student in another batch,
-the officers' events go and the Auditor's stay. Otherwise it cannot be told, and **nothing** of their events is deleted.
+- Earlier batches keep their own rows: `batches`, their notifications, their `batch_removals` (the records of Dissolve batch and
+  Remove, with their reasons), the `batch_transfers` between other batches, and their link messages.
+- Students who are not in the batch now keep everything, also those who left it earlier, or who shared an earlier batch with its
+  students. Only the transfer and removal rows that name this batch go.
 
 ### Kept, though it may touch the batch
 
 - `edp.application.history_clear` and `edp.application.approve` audit rows: the Auditor's, about the form.
 - The `moved` count of an `officer.chain` audit row: it names no forms.
-- A `history_clears` row that also cleared an event that is kept, with its first count.
-- What happened to a student in an earlier stay in the same batch, before they were removed or moved out and came back.
+- A `history_clears` row that also cleared the event that is kept or a return to the candidate, with its first count.
+- `link_inbound` rows from before this batch: ids of old Sarthi messages, with the action and time but no reason. No screen shows them.
+- A reason typed for the Auditor's kept approval, or for a removal from an earlier batch, even if it mentions a rejection.
 - The server's own log files and the database backups.
 
 ## The append-only triggers
