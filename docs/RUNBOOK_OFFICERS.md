@@ -59,7 +59,8 @@ record of what was done (a dissolved batch has `batches.deleted_at` set and its 
 
 **Dissolve approved batch** is another feature with the same permission and no migration: it permanently deletes a final
 approved batch that has not started, with its history and its own rows in this table, and keeps no record of it. See
-`docs/DISSOLVE_APPROVED_BATCH.md`; the API's database user must own the tables.
+`docs/DISSOLVE_APPROVED_BATCH.md`; the API's database user must own the tables. It is off until `DISSOLVE_APPROVED_BATCH=true` (API)
+and `VITE_DISSOLVE_APPROVED_BATCH=true` (portal build) are set.
 
 ## Before (do these first, in this order)
 

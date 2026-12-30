@@ -1,3 +1,4 @@
+import { env } from '../../config/env';
 import { lockTables, whenFree, withoutRules, type Rule } from '../../db/append-only';
 import { one, rows, transaction, type Db } from '../../db/pool';
 import type { PanelUser } from '../../http/auth';
@@ -22,6 +23,12 @@ import { confirmIdentity } from './users.service';
  * student's present stay in it is worked out (staysOf). When it cannot be told, the rows are kept.
  */
 
+/* The whole feature is behind env.DISSOLVE_APPROVED_BATCH (off by default): while off it is not there, for anyone. */
+export const DISSOLVE_APPROVED_OFF = 'Dissolve approved batch is switched off, so nothing was deleted.';
+export function assertDissolveApprovedOn(): void {
+  if (!env.DISSOLVE_APPROVED_BATCH) throw AppError.notFound(DISSOLVE_APPROVED_OFF);
+}
+
 export const NOT_BY_SUPER_APPROVED = 'Only the Centre Auditor dissolves a batch: the Super Admin does not.';
 export const NOT_STARTED_APPROVED = 'This batch has already started: it can no longer be dissolved.';
 /* The same to a user who is not shown final approvals (program/final-view.ts). */
@@ -45,6 +52,7 @@ const OFFICER_STAGES = `('DIVISION', 'COEP', 'HEAD_OFFICE', 'ADMIN')`;
 const DECISIONS_ON_ONE = ['officer.application.approve', 'officer.application.reject', 'edp.application.decision'];
 
 export async function dissolveApprovedBatch(user: PanelUser, id: string, body: DissolveApprovedBody, as: FinalShownAs = 'APPROVED') {
+  assertDissolveApprovedOn();
   notBySuper(user, NOT_BY_SUPER_APPROVED);
   await confirmIdentity(user, body.email, body.password);
   return whenFree(() => transaction((db) => dissolve(db, id, as)));

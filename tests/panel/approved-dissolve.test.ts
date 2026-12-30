@@ -1,9 +1,16 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { env } from '../../src/config/env';
 import { BUSY } from '../../src/db/append-only';
 import { one, pool, rows, transaction } from '../../src/db/pool';
 import { today } from '../../src/lib/dates';
 import { withoutDateRules } from '../../src/modules/officer/approval-dates.service';
-import { NOT_APPROVED_HIDDEN, NOT_BY_SUPER_APPROVED, NOT_STARTED_APPROVED } from '../../src/modules/panel/approved-dissolve.service';
+import {
+  DISSOLVE_APPROVED_OFF,
+  dissolveApprovedBatch,
+  NOT_APPROVED_HIDDEN,
+  NOT_BY_SUPER_APPROVED,
+  NOT_STARTED_APPROVED,
+} from '../../src/modules/panel/approved-dissolve.service';
 import { closeDatabase, resetDatabase } from '../helpers/db';
 import {
   CENTRE_PERMISSIONS,
@@ -30,7 +37,12 @@ let superAdmin: TestPanelUser;
 let auditor: TestPanelUser;
 let officers: Record<Level, TestPanelUser>;
 let centre: string;
+/* env.DISSOLVE_APPROVED_BATCH: on in every test but those of the switch. */
+const setSwitch = (on: boolean) => {
+  (env as { DISSOLVE_APPROVED_BATCH: boolean }).DISSOLVE_APPROVED_BATCH = on;
+};
 beforeEach(async () => {
+  setSwitch(true);
   await resetDatabase();
   superAdmin = await makePanelUser('ADMIN', { name: 'Super Admin' });
   centre = await makeCentre({ name: 'Nashik Center' });
@@ -42,7 +54,10 @@ beforeEach(async () => {
   };
   await pool.query(`INSERT INTO panel_user_districts (user_id, district_id) VALUES ($1, $2)`, [officers.DIVISION.id, await districtId()]);
 });
-afterAll(closeDatabase);
+afterAll(() => {
+  setSwitch(false);
+  return closeDatabase();
+});
 
 /* ------------------------------------------------------------------------------------------------------------- helpers */
 
@@ -747,5 +762,67 @@ describe('at the same moment', () => {
     expect(both.map((r) => r.status)).toEqual([200, 200]);
     expect(await rows(`SELECT 1 FROM audit_logs WHERE action LIKE 'officer.%' OR action LIKE 'edp.batch.%'`)).toEqual([]);
     await expectRulesOn();
+  });
+});
+
+describe('the switch DISSOLVE_APPROVED_BATCH', () => {
+  /* The setting as the server reads it when it starts. */
+  const read = async (value: string | undefined) => {
+    vi.resetModules();
+    vi.stubEnv('DISSOLVE_APPROVED_BATCH', value);
+    try {
+      return (await import('../../src/config/env')).env.DISSOLVE_APPROVED_BATCH;
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  };
+
+  it('is on only with "true" or "1"; not set, empty or anything else is off', async () => {
+    for (const v of ['true', '1']) expect([v, await read(v)]).toEqual([v, true]);
+    for (const v of [undefined, '', ' ', 'false', '0', 'TRUE', 'True', ' true', 'yes', 'on', '2', 'null'])
+      expect([v, await read(v)]).toEqual([v, false]);
+  });
+
+  it('off: 404 to whoever calls it, whatever they send, and nothing changes; on again, it works', async () => {
+    const batch = await create('Morning Batch', await waiting(2));
+    await approveAll(batch);
+    const without = await makePanelUser({ permissions: CENTRE_PERMISSIONS.filter((p) => p !== 'batches.remove') });
+    const before = await everything();
+    setSwitch(false);
+    const callers: [string | undefined, object][] = [
+      [auditor.token, sign()],
+      [auditor.token, { ...sign(), password: 'wrong' }],
+      [auditor.token, {}],
+      [superAdmin.token, sign(superAdmin)],
+      [officers.HEAD_OFFICE.token, sign(officers.HEAD_OFFICE)],
+      [without.token, sign(without)],
+      ['not-a-token', sign()],
+      [undefined, sign()],
+    ];
+    for (const [token, body] of callers) {
+      const res = await post(`/manage/batches/${batch}/dissolve-approved`, token as string, body);
+      expect([res.status, res.body.message, res.body.error.code]).toEqual([404, DISSOLVE_APPROVED_OFF, 'NOT_FOUND']);
+    }
+    /* Nor by the service itself, were it called some other way. */
+    await expect(dissolveApprovedBatch({ id: auditor.id } as never, batch, sign())).rejects.toMatchObject({ status: 404 });
+    expect(difference(before, await everything())).toEqual({});
+    await expectRulesOn();
+    setSwitch(true);
+    expect((await dissolve(batch)).status).toBe(200);
+  });
+
+  it('off: the other Dissolve batch works as ever, with its records', async () => {
+    setSwitch(false);
+    const list = await waiting(2);
+    const batch = await create('Morning Batch', list);
+    for (const id of apps(list)) await reject(id, 'DIVISION');
+    const res = await post(`/manage/batches/${batch}/dissolve`, auditor.token, { reason: 'Forms to be corrected' });
+    expect(res.status).toBe(200);
+    expect(await rows(`SELECT action, reason FROM batch_removals WHERE batch_id = $1`, [batch])).toEqual([
+      { action: 'DISSOLVE', reason: 'Forms to be corrected' },
+      { action: 'DISSOLVE', reason: 'Forms to be corrected' },
+    ]);
+    expect(await one(`SELECT deleted_at IS NOT NULL AS gone FROM batches WHERE id = $1`, [batch])).toEqual({ gone: true });
   });
 });

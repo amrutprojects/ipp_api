@@ -1,5 +1,6 @@
 import supertest from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { env } from '../../src/config/env';
 import { pool } from '../../src/db/pool';
 import { NOT_ALLOWED, SUPER_ONLY } from '../../src/http/auth';
 import { panelApis } from '../../src/modules/panel';
@@ -152,11 +153,16 @@ const anyOf = (can: Row[3]) => [can ?? []].flat();
 let admin: TestPanelUser;
 let viewer: TestPanelUser;
 beforeAll(async () => {
+  /* Its endpoint is 404 to everyone while this is off (docs/DISSOLVE_APPROVED_BATCH.md); here its guards are checked. */
+  (env as { DISSOLVE_APPROVED_BATCH: boolean }).DISSOLVE_APPROVED_BATCH = true;
   await resetDatabase();
   admin = await makePanelUser('ADMIN');
   viewer = await makePanelUser('VIEWER');
 });
-afterAll(closeDatabase);
+afterAll(() => {
+  (env as { DISSOLVE_APPROVED_BATCH: boolean }).DISSOLVE_APPROVED_BATCH = false;
+  return closeDatabase();
+});
 
 describe('who may call the panel', () => {
   it('has the 122 endpoints of the panel, each with its guard, permissions and scope', () => {

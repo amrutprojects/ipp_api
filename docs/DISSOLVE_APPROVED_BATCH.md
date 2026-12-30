@@ -12,10 +12,31 @@ whose students were all sent back to the Auditor, asks a reason and keeps its re
 | API | `src/modules/panel/approved-dissolve.*.ts`, `src/db/append-only.ts` |
 | Portal | `src/pages/manage/ApprovedDissolve.tsx`, on the batch page beside Start batch |
 | Migration | none |
+| Settings | `DISSOLVE_APPROVED_BATCH` (API), `VITE_DISSOLVE_APPROVED_BATCH` (portal); both off by default |
 | Permission | `batches.remove` ("Remove students and dissolve"), at the user's own centres only; never the Super Admin (403) |
 
 **It cannot be undone, and no record of it is kept** (who, when, why): the user was told both and decided so. After it, only a
 database backup shows that the batch existed.
+
+## Switching it on and off
+
+| Setting | Where | Read |
+| --- | --- | --- |
+| `DISSOLVE_APPROVED_BATCH` | the API's `.env` | when the API starts: **restart it** after a change |
+| `VITE_DISSOLVE_APPROVED_BATCH` | the portal's build settings | at build time: **build and publish the portal again**, a restart is not enough |
+
+Only `true` and `1` (exactly) switch it on. Not set, empty or anything else is off. Set both to the same value.
+
+| API | Portal | What happens |
+| --- | --- | --- |
+| on | on | the button is there and works |
+| off | off | no button; the endpoint answers 404 |
+| off | on | the button is there; confirming deletes nothing and says "Dissolve approved batch is switched off, so nothing was deleted." |
+| on | off | no button for anyone; the endpoint still works for who may use it, with their login details |
+
+Off in the API, the endpoint is 404 to whoever calls it, before the sign-in is even looked at. **The API's setting is the one
+that protects the data**; the portal's only hides the button. What was dissolved while it was on does not come back. The other
+Dissolve batch does not depend on either setting.
 
 ## When it is allowed
 

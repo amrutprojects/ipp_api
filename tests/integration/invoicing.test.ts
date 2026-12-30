@@ -86,10 +86,13 @@ describe('who may read the started batches', () => {
       .flatMap((a) => a.endpoints)
       .filter((e) => e.auth !== 'public' && e.auth !== 'invoicing');
     expect(others.length).toBeGreaterThan(100);
+    /* On, so that its sign-in is what answers: while off it is 404 to everyone (docs/DISSOLVE_APPROVED_BATCH.md). */
+    Object.assign(env, { DISSOLVE_APPROVED_BATCH: true });
     for (const e of others) {
       const res = await request(e.method, e.path.replace(/:docType/g, 'PHOTO').replace(/:[A-Za-z]+/g, UNKNOWN_ID), KEY);
       expect([e.method, e.path, res.status]).toEqual([e.method, e.path, 401]);
     }
+    Object.assign(env, { DISSOLVE_APPROVED_BATCH: false });
     /* And it is the only endpoint of its kind, a reading one. */
     const own = apis()
       .flatMap((a) => a.endpoints)
