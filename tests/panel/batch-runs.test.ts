@@ -167,12 +167,15 @@ describe('starting and ending a batch', () => {
     expect((await start(dates({ email: admin.email.toUpperCase() }))).status).toBe(200);
   });
 
-  it('refuses a From date before today, a To date not after it, a time, missing fields, and a viewer', async () => {
+  it('refuses a To date not after the From date, a time, missing fields, and a viewer', async () => {
     await setStage(pending, 'APPROVED');
-    let res = await start(dates({ start_date: plus(today(), -1) }));
-    expect([res.status, detailsOf(res)]).toEqual([422, [{ field: 'body.start_date', message: 'The start date cannot be before today.' }]]);
-    res = await start(dates({ end_date: today() }));
-    expect(detailsOf(res)).toEqual([{ field: 'body.end_date', message: 'End date must be after the start date' }]);
+    let res = await start(dates({ end_date: today() }));
+    expect([res.status, detailsOf(res)]).toEqual([422, [{ field: 'body.end_date', message: 'End date must be after the start date' }]]);
+    /* Also when both are past. */
+    for (const days of [-20, -21]) {
+      res = await start(dates({ start_date: plus(today(), -20), end_date: plus(today(), days) }));
+      expect([res.status, detailsOf(res)]).toEqual([422, [{ field: 'body.end_date', message: 'End date must be after the start date' }]]);
+    }
     res = await start(dates({ start_date: '2026-02-30', end_date: 'soon' }));
     expect(detailsOf(res)).toEqual([
       { field: 'body.start_date', message: 'Enter a valid start date' },
@@ -189,6 +192,32 @@ describe('starting and ending a batch', () => {
     expect((await start(dates({}, viewer), viewer.token)).status).toBe(403);
     expect((await end()).status).toBe(409);
     expect((await runOf()).runs).toEqual([]);
+  });
+
+  it.each([
+    ['a past From date', -30, 60, 'ONGOING'],
+    ['a past From date and today as the To date', -30, 0, 'END_DUE'],
+    ['both dates past', -400, -310, 'END_DUE'],
+    ['both dates ahead', 200, 290, 'SCHEDULED'],
+  ])('starts with any dates: %s', async (_, fromDays, toDays, execution) => {
+    await setStage(pending, 'APPROVED');
+    const [from, to] = [plus(today(), fromDays), plus(today(), toDays)];
+    const res = await start(dates({ start_date: from, end_date: to }));
+    expect(res.status).toBe(200);
+    /* Started now, whatever its dates; they are the batch's, and the history keeps them. */
+    expect(res.body.data).toMatchObject({ start_date: from, end_date: to, run: { status: 'ONGOING', execution, ends_from: to } });
+    expect(Math.abs(Date.parse(res.body.data.run.started_at) - Date.now())).toBeLessThan(60_000);
+    expect((await runOf()).runs).toMatchObject([{ action: 'START', start_date: from, end_date: to }]);
+    /* The list finds it by that status and by its start date. */
+    const listed = async (query: string) =>
+      ((await get(`/manage/batches?${query}`, admin.token)).body.data as { id: string }[]).map((x) => x.id);
+    expect(await listed(`status=${execution}`)).toEqual([batchId]);
+    expect(await listed(`start_from=${from}&start_to=${from}`)).toEqual([batchId]);
+    expect(await listed(`start_from=${plus(from, 1)}`)).toEqual([]);
+    /* Its end date reached: it may be ended at once, with that end date. Else not yet. */
+    const ended = await end(confirm({ end_date: to }));
+    expect(ended.status).toBe(execution === 'END_DUE' ? 200 : 409);
+    if (execution === 'END_DUE') expect(ended.body.data).toMatchObject({ start_date: from, end_date: to, run: { status: 'ENDED' } });
   });
 
   it('shows its execution status from its dates, and the list filters by the same rule', async () => {

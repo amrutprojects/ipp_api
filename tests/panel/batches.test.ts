@@ -322,6 +322,17 @@ describe('POST /manage/batches', () => {
     expect((await create(ids, { start_date: '2026-06-01', end_date: '2026-06-02' })).status).toBe(201);
   });
 
+  it.each([
+    ['both past', '2020-01-06', '2020-04-06'],
+    ['a past start, an end far ahead', '2020-01-06', '2099-12-31'],
+    ['both far ahead', '2099-01-05', '2099-04-05'],
+  ])('takes any dates: %s', async (_, start_date, end_date) => {
+    await setBatchSize(1);
+    const res = await create(idsOf([await waiting()]), { start_date, end_date });
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({ start_date, end_date });
+  });
+
   it('needs an active technology, by its master ID', async () => {
     await setBatchSize(1);
     const ids = idsOf([await waiting()]);
