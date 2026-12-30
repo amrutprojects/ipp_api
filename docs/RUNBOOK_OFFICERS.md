@@ -57,6 +57,12 @@ Undo, if ever needed (only before anyone used it): stop the API; `DELETE FROM ro
 `schema_migrations`; start the previous API. Once students were removed or a batch dissolved, keep the table: it is the
 record of what was done (a dissolved batch has `batches.deleted_at` set and its students `batch_id` NULL).
 
+**Dissolve approved batch** is another feature with the same permission and no migration: it permanently deletes a final
+approved batch that has not started, with its own rows in this table and the whole officer history of its students (from earlier
+batches too), and keeps no record of it. See
+`docs/DISSOLVE_APPROVED_BATCH.md`; the API's database user must own the tables. It is off until `DISSOLVE_APPROVED_BATCH=true` (API)
+and `VITE_DISSOLVE_APPROVED_BATCH=true` (portal build) are set.
+
 ## Before (do these first, in this order)
 
 1. **Freeze Sarthi decisions.** Tell the officers to stop deciding in Sarthi from the agreed time.

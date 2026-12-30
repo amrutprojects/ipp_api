@@ -130,6 +130,19 @@ answers 503 and everything else works as always.
 
 To replace it, change the line, restart, and enter the new key in the invoicing system.
 
+## Dissolve approved batch: on or off
+
+`DISSOLVE_APPROVED_BATCH=true` lets the Centre Auditor permanently delete a batch that is final approved and has not
+started, with every earlier officer approval, rejection and reason of its students. It cannot be undone. Only `true` or `1` switches it on; without the line, or with any other value, it is off.
+
+1. Take a database backup first (guide 07).
+2. API: add or change `DISSOLVE_APPROVED_BATCH=true` with steps 1–5 above (they restart the API).
+3. Portal: set `VITE_DISSOLVE_APPROVED_BATCH=true` in `/etc/apps/ipp_front.env`, then **build and publish the portal
+   again** (the portal's own `deployment/README.md`). A restart is not enough.
+
+To switch it off, set both to `false` and do the same. The API's setting alone already stops every deletion; the
+portal's only hides the button. More: `docs/DISSOLVE_APPROVED_BATCH.md`.
+
 ## Settings you must never change on a live system
 
 | Setting | Why |

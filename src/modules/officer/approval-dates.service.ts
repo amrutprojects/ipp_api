@@ -1,5 +1,5 @@
-import { DatabaseError } from 'pg';
 import { env } from '../../config/env';
+import { BUSY, whenFree, withoutRules } from '../../db/append-only';
 import { one, pool, rows, transaction, type Db } from '../../db/pool';
 import type { PanelUser } from '../../http/auth';
 import { AppError } from '../../http/errors';
@@ -390,37 +390,9 @@ const DATE_RULES = [
   ['audit_logs', 'audit_logs_append_only'],
 ] as const;
 
-/*
- * Runs `work` with those triggers off. Switching a trigger is part of the transaction: only this transaction sees it off, and
- * an error or a crash leaves it on. The tables are locked against other writers meanwhile (reading goes on), so `work` must be
- * the updates and nothing else. The locks are asked for without waiting: waiting for one while holding another could deadlock
- * with an officer's decision, and would hold up every writer behind it. The database user must own the tables.
- */
-export async function withoutDateRules<T>(db: Db, work: () => Promise<T>): Promise<T> {
-  await db.query(`LOCK TABLE ${DATE_RULES.map(([table]) => table).join(', ')} IN SHARE ROW EXCLUSIVE MODE NOWAIT`);
-  for (const [table, trigger] of DATE_RULES) await db.query(`ALTER TABLE ${table} DISABLE TRIGGER ${trigger}`);
-  const result = await work();
-  for (const [table, trigger] of DATE_RULES) await db.query(`ALTER TABLE ${table} ENABLE TRIGGER ${trigger}`);
-  return result;
-}
-
-/* Tries again, from the start and with every lock let go, while someone else is saving. */
-const BUSY_FOR_MS = 5_000;
-const RETRY_MS = 100;
-export const BUSY = 'Others are saving changes right now, so nothing was changed. Try again in a moment.';
-async function whenFree<T>(attempt: () => Promise<T>): Promise<T> {
-  const until = Date.now() + BUSY_FOR_MS;
-  for (;;) {
-    try {
-      return await attempt();
-    } catch (err) {
-      /* 55P03: a lock asked for with NOWAIT is taken. */
-      if (!(err instanceof DatabaseError && err.code === '55P03')) throw err;
-      if (Date.now() >= until) throw AppError.conflict(BUSY);
-      await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
-    }
-  }
-}
+/* Runs `work`, the updates and nothing else, with those triggers off (db/append-only.ts). */
+export const withoutDateRules = <T>(db: Db, work: () => Promise<T>): Promise<T> => withoutRules(db, DATE_RULES, work);
+export { BUSY };
 
 /*
  * Applies the change in one transaction: it works the set out again from the live data (never a stale preview), refuses with

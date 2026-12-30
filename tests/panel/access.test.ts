@@ -1,5 +1,6 @@
 import supertest from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { env } from '../../src/config/env';
 import { pool } from '../../src/db/pool';
 import { NOT_ALLOWED, SUPER_ONLY } from '../../src/http/auth';
 import { panelApis } from '../../src/modules/panel';
@@ -81,6 +82,7 @@ const ENDPOINTS: Row[] = [
   ['post', '/manage/batches/:id/end', 'panel', 'batches.run', { batch: 'id' }],
   ['post', '/manage/batches/:id/remove', 'panel', 'batches.remove', { batch: 'id' }],
   ['post', '/manage/batches/:id/dissolve', 'panel', 'batches.remove', { batch: 'id' }],
+  ['post', '/manage/batches/:id/dissolve-approved', 'panel', 'batches.remove', { batch: 'id' }],
   ['get', '/manage/batch-removals', 'panel', 'batches.remove'],
   ['get', '/manage/batch-removals/export.xlsx', 'panel', 'batches.remove'],
   ['get', '/manage/batch-removals/export.pdf', 'panel', 'batches.remove'],
@@ -151,17 +153,22 @@ const anyOf = (can: Row[3]) => [can ?? []].flat();
 let admin: TestPanelUser;
 let viewer: TestPanelUser;
 beforeAll(async () => {
+  /* Its endpoint is 404 to everyone while this is off (docs/DISSOLVE_APPROVED_BATCH.md); here its guards are checked. */
+  (env as { DISSOLVE_APPROVED_BATCH: boolean }).DISSOLVE_APPROVED_BATCH = true;
   await resetDatabase();
   admin = await makePanelUser('ADMIN');
   viewer = await makePanelUser('VIEWER');
 });
-afterAll(closeDatabase);
+afterAll(() => {
+  (env as { DISSOLVE_APPROVED_BATCH: boolean }).DISSOLVE_APPROVED_BATCH = false;
+  return closeDatabase();
+});
 
 describe('who may call the panel', () => {
-  it('has the 121 endpoints of the panel, each with its guard, permissions and scope', () => {
+  it('has the 122 endpoints of the panel, each with its guard, permissions and scope', () => {
     const shown = (list: Row[]) => list.map((e) => JSON.stringify(e.slice(0, 4).concat(e[4] ? [e[4]] : []))).sort();
     expect(shown(declared().map((e) => [e.method, e.path, e.auth, e.can ?? null, e.scope] as Row))).toEqual(shown(ENDPOINTS));
-    expect(ENDPOINTS).toHaveLength(121);
+    expect(ENDPOINTS).toHaveLength(122);
   });
 
   it.each(ENDPOINTS.filter(([, , auth]) => auth !== 'public'))('%s %s needs a panel session', async (method, path) => {

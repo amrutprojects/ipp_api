@@ -2,6 +2,7 @@ import type { Api } from '../../http/api';
 import { activityApi } from './activity.routes';
 import { applyNowApi } from './apply-now.routes';
 import { approvalApi } from './approval.routes';
+import { approvedDissolveApi } from './approved-dissolve.routes';
 import { batchRemovalsApi } from './batch-removals.routes';
 import { batchesApi } from './batches.routes';
 import { correctionsApi } from './corrections.routes';
@@ -36,6 +37,7 @@ export const panelApis: Api[] = [
   followUpsApi,
   batchesApi,
   batchRemovalsApi,
+  approvedDissolveApi,
   settingsApi,
   officerApi,
   approvalDatesApi,

@@ -80,7 +80,8 @@ export const PERMISSION_MODULES = [
       { key: 'export', label: 'Export' },
       /*
        * Take students sent back to the Auditor out of a batch that has not started, or dissolve the whole batch, with a reason
-       * (batch-removals.service). Never the Super Admin, whatever their permissions.
+       * (batch-removals.service); or delete a final approved batch that has not started (approved-dissolve.service). Never the
+       * Super Admin, whatever their permissions.
        */
       { key: 'remove', label: 'Remove students and dissolve' },
     ],

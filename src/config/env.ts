@@ -65,6 +65,12 @@ const schema = z.object({
    * by accident.
    */
   APPROVAL_DATE_EDIT: flag(false),
+  /*
+   * Dissolve approved batch (docs/DISSOLVE_APPROVED_BATCH.md): the Centre Auditor permanently deletes a final approved batch that
+   * has not started. Off by default; while off its endpoint answers 404 to everyone. The portal's button has a build setting of
+   * its own (VITE_DISSOLVE_APPROVED_BATCH). The other "Dissolve batch" does not depend on it.
+   */
+  DISSOLVE_APPROVED_BATCH: flag(false),
 
   RATE_LIMIT_WINDOW_MS: z.coerce
     .number()
