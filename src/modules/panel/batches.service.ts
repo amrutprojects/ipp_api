@@ -524,14 +524,13 @@ export const NOT_BY_SUPER_RUN = 'Only the Centre Auditor starts or ends a batch:
 
 /*
  * Starts a batch, after the Auditor confirmed their e-mail and password, with its From and To dates (start_date, end_date:
- * today or later where the program is run, the To date after it). A batch starts once every student in it now is finally
+ * any day, past or future, the To date after the From date). A batch starts once every student in it now is finally
  * approved, however many of its size that is, and only once; it starts now (started_at, the START of batch_runs), and its
  * dates become the ones given, whatever they were. Audited with the dates it had before. Never by the Super Admin.
  */
 export async function startBatch(req: Request, user: PanelUser, id: string, body: BatchStartBody) {
   notBySuper(user, NOT_BY_SUPER_RUN);
   await confirmIdentity(user, body.email, body.password);
-  if (body.start_date < today()) throw invalid('start_date', 'The start date cannot be before today.');
   return transaction(async (db) => {
     if (!(await lockBatch(id, db))) throw AppError.notFound('Batch not found');
     const b = (await findBatch(id, db))!;

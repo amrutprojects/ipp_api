@@ -129,8 +129,8 @@ const runConfirmation = {
 };
 
 /*
- * Starting a batch: the confirmation, and the batch's From and To dates (days, no time). The From date is today or later
- * (checked by the service, where the program is run); the To date is after it.
+ * Starting a batch: the confirmation, and the batch's From and To dates (days, no time). The From date is any day,
+ * past or future; the To date is after it.
  */
 export const batchStartBody = z
   .object({ ...runConfirmation, start_date: requiredDay('Start date'), end_date: requiredDay('End date') })

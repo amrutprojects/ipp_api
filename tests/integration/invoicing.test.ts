@@ -52,7 +52,7 @@ const login = () => ({ email: auditor.email, password: PASSWORD });
 const start = (from: string, to: string, id = batchId) =>
   post(`/manage/batches/${id}/start`, auditor.token, { ...login(), start_date: from, end_date: to });
 const end = (day: string) => post(`/manage/batches/${batchId}/end`, auditor.token, { ...login(), end_date: day });
-/* A started batch that ran already: its dates put back (the start itself takes today or later). */
+/* A started batch that ran already: its dates put back. */
 const setDates = (from: string | null, to: string | null, id = batchId) =>
   pool.query(`UPDATE batches SET start_date = $2, end_date = $3 WHERE id = $1`, [id, from, to]);
 const read = (query = '') => get(`${PATH}${query}`, KEY);
@@ -167,6 +167,16 @@ describe('what it reads', () => {
     expect(res.body.meta).toEqual({ total: 1 });
     expect(res.body.data[0]).toMatchObject({ id: batchId, status: 'ENDED', end_date: real, students: 2 });
     expect(Math.abs(Date.parse(res.body.data[0].ended_at) - Date.now())).toBeLessThan(60_000);
+  });
+
+  it('a batch started now with past dates: its end date reached; started_from goes by its start date, not by when it was started', async () => {
+    const [from, to] = [plus(today(), -100), plus(today(), -10)];
+    expect((await start(from, to)).status).toBe(200);
+    const res = await read();
+    expect(res.body.data).toMatchObject([{ id: batchId, status: 'END_DUE', start_date: from, end_date: to, ended_at: null }]);
+    expect(Math.abs(Date.parse(res.body.data[0].started_at) - Date.now())).toBeLessThan(60_000);
+    expect((await read(`?started_from=${from}`)).body.meta).toEqual({ total: 1 });
+    expect((await read(`?started_from=${today()}`)).body.meta).toEqual({ total: 0 });
   });
 
   it('keeps the ids when the centre and the course are renamed', async () => {
