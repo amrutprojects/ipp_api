@@ -81,6 +81,7 @@ const ENDPOINTS: Row[] = [
   ['post', '/manage/batches/:id/end', 'panel', 'batches.run', { batch: 'id' }],
   ['post', '/manage/batches/:id/remove', 'panel', 'batches.remove', { batch: 'id' }],
   ['post', '/manage/batches/:id/dissolve', 'panel', 'batches.remove', { batch: 'id' }],
+  ['post', '/manage/batches/:id/dissolve-approved', 'panel', 'batches.remove', { batch: 'id' }],
   ['get', '/manage/batch-removals', 'panel', 'batches.remove'],
   ['get', '/manage/batch-removals/export.xlsx', 'panel', 'batches.remove'],
   ['get', '/manage/batch-removals/export.pdf', 'panel', 'batches.remove'],
@@ -158,10 +159,10 @@ beforeAll(async () => {
 afterAll(closeDatabase);
 
 describe('who may call the panel', () => {
-  it('has the 121 endpoints of the panel, each with its guard, permissions and scope', () => {
+  it('has the 122 endpoints of the panel, each with its guard, permissions and scope', () => {
     const shown = (list: Row[]) => list.map((e) => JSON.stringify(e.slice(0, 4).concat(e[4] ? [e[4]] : []))).sort();
     expect(shown(declared().map((e) => [e.method, e.path, e.auth, e.can ?? null, e.scope] as Row))).toEqual(shown(ENDPOINTS));
-    expect(ENDPOINTS).toHaveLength(121);
+    expect(ENDPOINTS).toHaveLength(122);
   });
 
   it.each(ENDPOINTS.filter(([, , auth]) => auth !== 'public'))('%s %s needs a panel session', async (method, path) => {

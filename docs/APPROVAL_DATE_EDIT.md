@@ -48,7 +48,7 @@ server's session time zone is never relied on. (India has no DST, so IST is a fi
 
 The database refuses these changes to everyone: `approval_events` and `audit_logs` are append-only, and a trigger sets
 `applications.updated_at` to the current time at every change. No migration relaxes that. The service
-(`withoutDateRules` in `src/modules/officer/approval-dates.service.ts`) does it in code, inside the apply transaction and only
+(`withoutDateRules` in `src/modules/officer/approval-dates.service.ts`, by `src/db/append-only.ts`) does it in code, inside the apply transaction and only
 after every check has passed:
 
 1. it locks the three tables against other writers (reading goes on);
